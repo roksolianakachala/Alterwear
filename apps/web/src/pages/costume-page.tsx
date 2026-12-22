@@ -30,12 +30,12 @@ export function CostumePage() {
   const [image] = costume.images;
   return (
     <article className="mt-4 grid items-start gap-8 lg:grid-cols-2 lg:gap-14">
-      {image && <img src={image.url} alt={image.alt} className="max-h-[80vh] w-full rounded-3xl object-cover lg:sticky lg:top-6" />}
+      {image && <img src={image.url} alt={image.alt} className="stage max-h-[80vh] w-full rounded-3xl object-cover lg:sticky lg:top-6" />}
       <div>
         <ul className="flex flex-wrap gap-x-4 gap-y-1">
           {costume.themes.map((theme) => (
             <li key={theme.slug}>
-              <Link to={`/catalog?theme=${theme.slug}`} className="font-semibold text-curtain hover:underline">
+              <Link to={`/catalog?theme=${theme.slug}`} className="font-semibold text-accent hover:underline">
                 {theme.name}
               </Link>
             </li>

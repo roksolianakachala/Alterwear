@@ -62,12 +62,12 @@ export function BookingPage() {
       </div>
 
       {booking.holdSecondsLeft !== null && (
-        <section className="mt-6 flex flex-wrap items-center justify-between gap-5 rounded-3xl bg-ink p-6 text-white sm:p-8">
+        <section className="mt-6 flex flex-wrap items-center justify-between gap-5 rounded-3xl border border-accent/50 bg-surface p-6 sm:p-8">
           <div>
-            <p className="text-white/80">Комплект тримаємо для вас ще</p>
+            <p className="text-muted">Комплект тримаємо для вас ще</p>
             <HoldCountdown key={booking.id} secondsLeft={booking.holdSecondsLeft} onExpire={reload} />
           </div>
-          <Button variant="gold" disabled={action.isPending} onClick={() => action.mutate('confirm')}>
+          <Button  disabled={action.isPending} onClick={() => action.mutate('confirm')}>
             Підтвердити бронь
           </Button>
         </section>
@@ -76,7 +76,7 @@ export function BookingPage() {
         <p className="mt-6 rounded-2xl bg-line p-4">Бронь підтверджено вами. Тепер її має схвалити менеджер прокату.</p>
       )}
       {booking.status === 'expired' && (
-        <p className="mt-6 rounded-2xl bg-gold/25 p-4">
+        <p className="mt-6 rounded-2xl bg-accent/15 p-4">
           Час резерву минув, і речі знову вільні.{' '}
           <Link
             className="font-semibold underline"
@@ -93,14 +93,14 @@ export function BookingPage() {
         ))}
       {booking.settlement && <SettlementSummary settlement={booking.settlement} items={booking.items} />}
       {action.isError && (
-        <p role="alert" className="mt-4 text-curtain">
+        <p role="alert" className="mt-4 text-accent">
           {action.error.message}
         </p>
       )}
 
       <div className="mt-8 grid gap-8 sm:grid-cols-[12rem_1fr]">
         {booking.costume.imageUrl && (
-          <img src={booking.costume.imageUrl} alt="" className="w-40 rounded-3xl sm:w-full" />
+          <img src={booking.costume.imageUrl} alt="" className="stage w-40 rounded-3xl sm:w-full" />
         )}
         <div>
           <h2 className="text-xl">

@@ -51,7 +51,7 @@ export function ManagerBookingsPage() {
             type="button"
             aria-pressed={item === tab}
             onClick={() => update({ tab: item })}
-            className="min-h-11 rounded-full border border-line bg-surface px-5 font-semibold transition hover:border-ink aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-white"
+            className="min-h-11 rounded-full border border-line bg-surface px-5 font-semibold transition hover:border-ink aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-ground"
           >
             {tabLabels[item]}
             {data && item !== 'closed' && data.counts[item]! > 0 && <span className="ml-2 opacity-70">{data.counts[item]}</span>}
@@ -100,7 +100,7 @@ function BookingRow({ booking }: { booking: ManagerBooking }) {
         </Link>
         <p className="truncate text-muted">{customer.fullName ?? customer.email}</p>
         {notes.map((note) => (
-          <p key={String(note)} className="font-semibold text-curtain">
+          <p key={String(note)} className="font-semibold text-accent">
             {note}
           </p>
         ))}

@@ -1,13 +1,12 @@
 import type { ButtonHTMLAttributes } from 'react';
 
 const styles = {
-  primary: 'bg-curtain text-white hover:bg-curtain-dark',
+  primary: 'bg-accent text-ground hover:bg-accent-light',
   secondary: 'border border-line bg-surface hover:border-ink',
-  gold: 'bg-gold text-ink hover:brightness-95',
 };
 
 export const buttonClass = (variant: keyof typeof styles = 'primary') =>
-  `inline-flex min-h-11 items-center justify-center rounded-full px-6 font-semibold transition disabled:opacity-50 ${styles[variant]}`;
+  `inline-flex min-h-11 items-center justify-center rounded-lg px-6 font-semibold transition disabled:opacity-50 ${styles[variant]}`;
 
 export function Button({
   variant,

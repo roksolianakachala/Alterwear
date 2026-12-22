@@ -14,7 +14,7 @@ export function ManagerLayout() {
           <NavLink
             key={to}
             to={to}
-            className="border-b-3 border-transparent px-4 py-3 font-semibold text-muted transition hover:text-ink aria-[current=page]:border-curtain aria-[current=page]:text-ink"
+            className="border-b-3 border-transparent px-4 py-3 font-semibold text-muted transition hover:text-ink aria-[current=page]:border-accent aria-[current=page]:text-ink"
           >
             {label}
           </NavLink>

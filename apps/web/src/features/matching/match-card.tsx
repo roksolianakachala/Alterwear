@@ -9,7 +9,7 @@ export function MatchCard({ match, action, isDisabled, error, onBook }: Props) {
   const { costume, items, price, reasons, warnings } = match;
   return (
     <article className="grid gap-6 rounded-3xl bg-surface p-5 sm:grid-cols-[11rem_1fr] sm:p-7">
-      {costume.imageUrl && <img src={costume.imageUrl} alt="" className="w-32 rounded-2xl sm:w-full" />}
+      {costume.imageUrl && <img src={costume.imageUrl} alt="" className="stage w-32 rounded-2xl sm:w-full" />}
       <div className="min-w-0">
         <h2 className="text-xl">
           <Link to={`/costumes/${costume.id}`} className="hover:underline">
@@ -20,7 +20,7 @@ export function MatchCard({ match, action, isDisabled, error, onBook }: Props) {
         <ul aria-label="Чому цей образ" className="mt-3 space-y-1">
           {reasons.map((reason) => (
             <li key={reason} className="flex gap-2.5">
-              <span aria-hidden="true" className="font-bold text-emerald-700">
+              <span aria-hidden="true" className="font-bold text-emerald-400">
                 ✓
               </span>
               {reason}
@@ -28,7 +28,7 @@ export function MatchCard({ match, action, isDisabled, error, onBook }: Props) {
           ))}
           {warnings.map((warning) => (
             <li key={warning} className="flex gap-2.5">
-              <span className="font-bold text-curtain">
+              <span className="font-bold text-accent">
                 <span aria-hidden="true">!</span>
                 <span className="sr-only">Зверніть увагу:</span>
               </span>
@@ -53,7 +53,7 @@ export function MatchCard({ match, action, isDisabled, error, onBook }: Props) {
           <PriceSummary price={price} />
         </div>
         {error && (
-          <p role="alert" className="mt-3 text-curtain">
+          <p role="alert" className="mt-3 text-accent">
             {error}
           </p>
         )}

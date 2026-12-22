@@ -44,7 +44,7 @@ export function MeasurementsForm({ initial, queryKey }: { initial: Measurements 
         <Button type="submit" disabled={save.isPending}>
           Зберегти мірки
         </Button>
-        <p role="status" className={save.isError ? 'text-curtain' : 'text-muted'}>
+        <p role="status" className={save.isError ? 'text-accent' : 'text-muted'}>
           {save.isError ? save.error.message : save.isSuccess ? 'Мірки збережено' : ''}
         </p>
       </div>

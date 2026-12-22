@@ -15,7 +15,7 @@ export function ReplacementDecision({ replacement, onDecided, onError }: Props) 
     onError,
   });
   return (
-    <section className="mt-6 rounded-3xl border-2 border-gold bg-surface p-5 sm:p-7">
+    <section className="mt-6 rounded-3xl border-2 border-accent bg-surface p-5 sm:p-7">
       <h2 className="text-xl">Менеджер пропонує заміну</h2>
       <p className="mt-2 text-muted">{reason}</p>
       <dl className="mt-5 grid gap-3 sm:grid-cols-2">
@@ -34,7 +34,7 @@ export function ReplacementDecision({ replacement, onDecided, onError }: Props) 
       </dl>
       <p className="mt-4 text-sm text-muted">Ціна броні не зміниться.</p>
       {decide.isError && (
-        <p role="alert" className="mt-3 text-curtain">
+        <p role="alert" className="mt-3 text-accent">
           {decide.error.message}
         </p>
       )}

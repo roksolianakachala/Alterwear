@@ -131,7 +131,7 @@ export function ReturnForm({ booking, onDone }: Props) {
         </div>
       </dl>
       {(error ?? accept.error?.message) && (
-        <p role="alert" className="mt-3 text-curtain">
+        <p role="alert" className="mt-3 text-accent">
           {error ?? accept.error?.message}
         </p>
       )}

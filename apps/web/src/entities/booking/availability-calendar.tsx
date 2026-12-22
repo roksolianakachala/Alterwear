@@ -83,7 +83,7 @@ export function AvailabilityCalendar({ month, onMonthChange, busyDates, from, to
               onClick={() => pick(day)}
               className={`h-11 transition ${
                 isSelected
-                  ? `bg-ink font-semibold text-white ${day === from ? 'rounded-l-full' : ''} ${day === to ? 'rounded-r-full' : ''}`
+                  ? `bg-ink font-semibold text-ground ${day === from ? 'rounded-l-full' : ''} ${day === to ? 'rounded-r-full' : ''}`
                   : `rounded-full enabled:hover:bg-line disabled:text-muted/50 ${isBusy ? 'line-through' : ''}`
               }`}
             >

@@ -6,17 +6,31 @@
   --font-sans: 'Manrope Variable', system-ui, sans-serif;
   --font-display: 'Unbounded Variable', system-ui, sans-serif;
 
-  --color-ink: #1d1533;
-  --color-muted: #625a78;
-  --color-line: #d9d4e6;
-  --color-ground: #f4f2f9;
-  --color-surface: #ffffff;
-  --color-curtain: #c92a3a;
-  --color-curtain-dark: #a51f2e;
-  --color-gold: #f5b72e;
+  --color-ink: #f6efe6;
+  --color-muted: #aaa19a;
+  --color-line: #3b3430;
+  --color-ground: #0b0a0a;
+  --color-surface: #171514;
+  --color-accent: #ff9440;
+  --color-accent-light: #ffb072;
+
+  --animate-reveal: reveal 1.4s ease-out;
+  @keyframes reveal {
+    from {
+      opacity: 0;
+    }
+  }
+
+  --radius-xl: 0.5rem;
+  --radius-2xl: 0.625rem;
+  --radius-3xl: 0.75rem;
 }
 
 @layer base {
+  :root {
+    color-scheme: dark;
+    --header: 4.75rem;
+  }
   body {
     @apply bg-ground font-sans text-ink antialiased;
   }
@@ -25,9 +39,14 @@
     @apply font-display font-semibold tracking-tight text-balance;
   }
   :focus-visible {
-    @apply outline-2 outline-offset-2 outline-curtain;
+    @apply outline-2 outline-offset-2 outline-accent;
   }
   button:not(:disabled) {
     @apply cursor-pointer;
   }
+}
+
+/* Тло під костюмом: темна сцена з плямою світла за ним. */
+@utility stage {
+  background: radial-gradient(ellipse 62% 48% at 50% 52%, #6b4a33, #2c211b 62%, #1a1614);
 }

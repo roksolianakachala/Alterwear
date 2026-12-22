@@ -13,11 +13,11 @@ import { Pager } from '@/shared/ui/pager';
 import { SearchBox } from '@/shared/ui/search-box';
 
 const states: Record<ItemState, { label: string; className: string }> = {
-  free: { label: 'На місці', className: 'text-emerald-700' },
+  free: { label: 'На місці', className: 'text-emerald-400' },
   rented: { label: 'У клієнта', className: '' },
-  overdue: { label: 'Не повернули вчасно', className: 'text-curtain' },
+  overdue: { label: 'Не повернули вчасно', className: 'text-accent' },
   cleaning: { label: 'Чиститься', className: 'text-muted' },
-  repair: { label: 'У ремонті', className: 'text-curtain' },
+  repair: { label: 'У ремонті', className: 'text-accent' },
   retired: { label: 'Списано', className: 'text-muted' },
 };
 
@@ -113,7 +113,7 @@ function ItemRow({ item }: { item: InventoryItem }) {
           </p>
         )}
         {change.isError && (
-          <p role="alert" className="text-sm text-curtain">
+          <p role="alert" className="text-sm text-accent">
             {change.error.message}
           </p>
         )}
@@ -125,7 +125,7 @@ function ItemRow({ item }: { item: InventoryItem }) {
             type="button"
             disabled={change.isPending}
             onClick={() => change.mutate(condition)}
-            className="min-h-11 font-semibold text-curtain hover:underline"
+            className="min-h-11 font-semibold text-accent hover:underline"
           >
             {label}
           </button>

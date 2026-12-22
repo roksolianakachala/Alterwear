@@ -37,7 +37,7 @@ export function AuthForm({ mode }: { mode: 'sign-in' | 'sign-up' }) {
 
   if (!supabase) {
     return (
-      <p className="rounded-2xl bg-gold/25 p-4">
+      <p className="rounded-2xl bg-accent/15 p-4">
         Вхід ще не налаштовано. Впишіть адресу проєкту Supabase та ключ у файл <code>apps/web/.env</code>.
       </p>
     );
@@ -62,7 +62,7 @@ export function AuthForm({ mode }: { mode: 'sign-in' | 'sign-up' }) {
 
   if (sentTo) {
     return (
-      <p role="status" className="rounded-2xl bg-gold/25 p-4">
+      <p role="status" className="rounded-2xl bg-accent/15 p-4">
         Ми надіслали лист на <strong>{sentTo}</strong>. Відкрийте посилання в ньому, щоб завершити реєстрацію.
       </p>
     );
@@ -83,7 +83,7 @@ export function AuthForm({ mode }: { mode: 'sign-in' | 'sign-up' }) {
         {...register('password')}
       />
       {errors.root && (
-        <p role="alert" className="text-curtain">
+        <p role="alert" className="text-accent">
           {errors.root.message}
         </p>
       )}

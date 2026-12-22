@@ -102,7 +102,7 @@ export function BookingForm({ costume }: { costume: CostumeDetails }) {
               type="button"
               aria-pressed={item === size}
               onClick={() => change({ size: item })}
-              className="size-11 rounded-full border border-line font-semibold transition hover:border-ink aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-white"
+              className="size-11 rounded-full border border-line font-semibold transition hover:border-ink aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-ground"
             >
               {item}
             </button>
@@ -120,7 +120,7 @@ export function BookingForm({ costume }: { costume: CostumeDetails }) {
               {from ? formatPeriod(from, to) : 'Натисніть день видачі, потім день повернення.'}
             </p>
             {availability.isError ? (
-              <p role="alert" className="text-curtain">
+              <p role="alert" className="text-accent">
                 {availability.error.message}
               </p>
             ) : (
@@ -146,7 +146,7 @@ export function BookingForm({ costume }: { costume: CostumeDetails }) {
                   <label key={component.id} className="flex min-h-11 cursor-pointer items-center gap-3">
                     <input
                       type="checkbox"
-                      className="size-5 accent-curtain"
+                      className="size-5 accent-accent"
                       checked={isChosen}
                       onChange={() =>
                         change({
@@ -168,11 +168,11 @@ export function BookingForm({ costume }: { costume: CostumeDetails }) {
       )}
 
       <div aria-live="polite" className="mt-6">
-        {dateError && <p className="text-curtain">{dateError}</p>}
-        {quote.isError && <p className="text-curtain">{quote.error.message}</p>}
+        {dateError && <p className="text-accent">{dateError}</p>}
+        {quote.isError && <p className="text-accent">{quote.error.message}</p>}
         {request && quote.data?.price && <PriceSummary price={quote.data.price} />}
         {request && quote.data && !quote.data.price && (
-          <div className="rounded-2xl bg-gold/25 p-4">
+          <div className="rounded-2xl bg-accent/15 p-4">
             <p>На ці дати немає повного комплекту.</p>
             {nearestFrom ? (
               <button type="button" className="mt-1 font-semibold underline" onClick={() => moveTo(nearestFrom)}>
@@ -184,7 +184,7 @@ export function BookingForm({ costume }: { costume: CostumeDetails }) {
           </div>
         )}
         {hold.isError && (
-          <p role="alert" className="mt-3 text-curtain">
+          <p role="alert" className="mt-3 text-accent">
             {hold.error.message}
           </p>
         )}

@@ -11,7 +11,7 @@ export function CostumeCard({ costume }: { costume: Costume }) {
             src={costume.imageUrl}
             alt=""
             loading="lazy"
-            className="aspect-5/6 w-full object-cover transition duration-500 group-hover:scale-[1.03] motion-reduce:transition-none"
+            className="stage aspect-5/6 w-full object-cover transition duration-500 group-hover:scale-[1.03] motion-reduce:transition-none"
           />
         )}
       </div>

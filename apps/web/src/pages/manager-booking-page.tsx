@@ -83,7 +83,7 @@ export function ManagerBookingPage() {
         <StatusBadge status={status} />
       </div>
       {daysOverdue > 0 && (
-        <p className="mt-4 font-semibold text-curtain">Клієнт запізнюється на {plural(daysOverdue, 'день', 'дні', 'днів')}</p>
+        <p className="mt-4 font-semibold text-accent">Клієнт запізнюється на {plural(daysOverdue, 'день', 'дні', 'днів')}</p>
       )}
 
       <dl className="mt-6 grid gap-x-10 gap-y-5 rounded-3xl bg-surface p-5 sm:grid-cols-2 sm:p-7">
@@ -108,7 +108,7 @@ export function ManagerBookingPage() {
       </dl>
 
       {action.isError && (
-        <p role="alert" className="mt-5 rounded-2xl bg-curtain/10 p-4 text-curtain">
+        <p role="alert" className="mt-5 rounded-2xl bg-accent/10 p-4 text-accent">
           {action.error.message}
         </p>
       )}
@@ -160,13 +160,13 @@ export function ManagerBookingPage() {
                   <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
                     <span>
                       <span className="font-semibold">{item.name}</span>
-                      {problem && <span className="font-semibold text-curtain"> · {problemLabels[problem]}</span>}
+                      {problem && <span className="font-semibold text-accent"> · {problemLabels[problem]}</span>}
                       <span className="block text-sm text-muted">{describeItem(item)}</span>
                     </span>
                     {isReplaceable && replacing !== item.id && (
                       <button
                         type="button"
-                        className="min-h-11 font-semibold text-curtain hover:underline"
+                        className="min-h-11 font-semibold text-accent hover:underline"
                         onClick={() => setReplacing(item.id)}
                       >
                         {isWaiting ? 'Запропонувати іншу' : 'Запропонувати заміну'}
@@ -199,7 +199,7 @@ export function ManagerBookingPage() {
                 {entry.status === 'pending' && (
                   <button
                     type="button"
-                    className="mt-1 min-h-11 font-semibold text-curtain hover:underline"
+                    className="mt-1 min-h-11 font-semibold text-accent hover:underline"
                     disabled={action.isPending}
                     onClick={() =>
                       action.mutate(() => api(`/replacements/${entry.id}`, { method: 'PATCH', body: { status: 'cancelled' } }))

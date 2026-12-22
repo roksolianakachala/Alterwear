@@ -1,7 +1,7 @@
 import { useId, type InputHTMLAttributes } from 'react';
 
 export const inputClass =
-  'min-h-11 w-full rounded-xl border border-line bg-surface px-3.5 text-base transition hover:border-muted aria-invalid:border-curtain';
+  'min-h-11 w-full rounded-xl border border-line bg-surface px-3.5 text-base transition hover:border-muted aria-invalid:border-accent';
 
 type FieldProps = InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string; error?: string };
 
@@ -21,7 +21,7 @@ export function Field({ label, hint, error, ...props }: FieldProps) {
         {...props}
       />
       {note && (
-        <p id={`${id}-note`} className={`mt-1.5 text-sm ${error ? 'text-curtain' : 'text-muted'}`}>
+        <p id={`${id}-note`} className={`mt-1.5 text-sm ${error ? 'text-accent' : 'text-muted'}`}>
           {note}
         </p>
       )}

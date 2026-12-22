@@ -33,7 +33,7 @@ export function BookingsPage() {
           {bookings.map((booking) => (
             <li key={booking.id} className="relative flex items-center gap-4 py-4 sm:gap-6">
               {booking.costume.imageUrl && (
-                <img src={booking.costume.imageUrl} alt="" className="w-16 rounded-xl sm:w-20" />
+                <img src={booking.costume.imageUrl} alt="" className="stage w-16 rounded-xl sm:w-20" />
               )}
               <div className="min-w-0 flex-1">
                 <Link to={`/bookings/${booking.id}`} className="text-lg font-bold after:absolute after:inset-0">
@@ -44,7 +44,7 @@ export function BookingsPage() {
                 </p>
                 <StatusBadge status={booking.status} />
                 {booking.replacements.some((replacement) => replacement.status === 'pending') && (
-                  <p className="mt-2 font-semibold text-curtain">Менеджер пропонує заміну</p>
+                  <p className="mt-2 font-semibold text-accent">Менеджер пропонує заміну</p>
                 )}
               </div>
               <p className="self-start pt-0.5 font-semibold">{formatPrice(booking.totalPrice)}</p>

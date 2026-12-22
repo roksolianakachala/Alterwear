@@ -1,13 +1,13 @@
 import type { BookingStatus } from '@alterwear/shared';
 
 const statuses: Record<BookingStatus, { label: string; className: string }> = {
-  hold: { label: 'Резерв', className: 'bg-gold text-ink' },
+  hold: { label: 'Резерв', className: 'bg-accent text-ground' },
   pending: { label: 'Чекає на менеджера', className: 'bg-line text-ink' },
-  confirmed: { label: 'Підтверджено', className: 'bg-emerald-700 text-white' },
-  issued: { label: 'Видано', className: 'bg-ink text-white' },
+  confirmed: { label: 'Підтверджено', className: 'bg-emerald-400 text-ground' },
+  issued: { label: 'Видано', className: 'bg-ink text-ground' },
   returned: { label: 'Повернено', className: 'border border-line text-muted' },
   cancelled: { label: 'Скасовано', className: 'border border-line text-muted' },
-  rejected: { label: 'Відхилено', className: 'border border-curtain text-curtain' },
+  rejected: { label: 'Відхилено', className: 'border border-accent text-accent' },
   expired: { label: 'Резерв минув', className: 'border border-line text-muted' },
 };
 

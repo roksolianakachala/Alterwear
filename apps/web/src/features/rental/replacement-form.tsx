@@ -37,20 +37,20 @@ export function ReplacementForm({ bookingId, item, onDone, onCancel }: Props) {
       <fieldset>
         <legend className="font-semibold">Вільні на ці дати</legend>
         {options.isPending && <p className="mt-2 text-muted">Шукаємо…</p>}
-        {options.isError && <p className="mt-2 text-curtain">{options.error.message}</p>}
+        {options.isError && <p className="mt-2 text-accent">{options.error.message}</p>}
         {options.data?.length === 0 && <p className="mt-2 text-muted">Вільних речей цього виду немає.</p>}
         {options.data?.map((option) => (
           <label key={option.id} className="flex min-h-11 cursor-pointer items-center gap-3 py-1">
             <input
               type="radio"
               name="newItem"
-              className="size-5 shrink-0 accent-curtain"
+              className="size-5 shrink-0 accent-accent"
               checked={newItemId === option.id}
               onChange={() => setNewItemId(option.id)}
             />
             <span>
               {describeItem(option)}
-              {!option.isSameSize && <span className="text-curtain"> · інший розмір</span>}
+              {!option.isSameSize && <span className="text-accent"> · інший розмір</span>}
               {option.conflict && <span className="block text-sm text-muted">{option.conflict}</span>}
             </span>
           </label>
@@ -66,7 +66,7 @@ export function ReplacementForm({ bookingId, item, onDone, onCancel }: Props) {
         />
       </div>
       {(error ?? propose.error?.message) && (
-        <p role="alert" className="mt-3 text-curtain">
+        <p role="alert" className="mt-3 text-accent">
           {error ?? propose.error?.message}
         </p>
       )}

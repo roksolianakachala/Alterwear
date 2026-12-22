@@ -26,7 +26,7 @@ export function LoginPage() {
         {isSignUp ? 'Вже маєте акаунт?' : 'Ще немає акаунта?'}{' '}
         <button
           type="button"
-          className="font-semibold text-curtain hover:underline"
+          className="font-semibold text-accent hover:underline"
           onClick={() => setMode(isSignUp ? 'sign-in' : 'sign-up')}
         >
           {isSignUp ? 'Увійти' : 'Зареєструватися'}

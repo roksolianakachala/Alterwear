@@ -10,7 +10,7 @@ import { useUrlState } from '@/shared/lib/use-url-state';
 import { Button } from '@/shared/ui/button';
 import { Message } from '@/shared/ui/message';
 
-const BAR = 'var(--color-curtain)';
+const BAR = 'var(--color-accent)';
 const axis = { stroke: 'var(--color-line)', tick: { fill: 'var(--color-muted)', fontSize: 14 }, tickLine: false } as const;
 const percent = (value: number) => `${value.toLocaleString('uk-UA')}%`;
 
@@ -42,7 +42,7 @@ export function ManagerAnalyticsPage() {
                 type="button"
                 aria-pressed={period === months}
                 onClick={() => update({ months: String(period) })}
-                className="min-h-11 rounded-full border border-line bg-surface px-5 font-semibold transition hover:border-ink aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-white"
+                className="min-h-11 rounded-full border border-line bg-surface px-5 font-semibold transition hover:border-ink aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-ground"
               >
                 {plural(period, 'місяць', 'місяці', 'місяців')}
               </button>
@@ -72,7 +72,7 @@ function Today({ today }: { today: Analytics['today'] }) {
       {tiles.map((tile) => (
         <li key={tile.label}>
           <Link to={tile.to} className="block h-full rounded-2xl bg-surface p-4 transition hover:bg-line">
-            <span className={`block text-3xl font-bold ${tile.isAlert ? 'text-curtain' : ''}`}>{tile.value}</span>
+            <span className={`block text-3xl font-bold ${tile.isAlert ? 'text-accent' : ''}`}>{tile.value}</span>
             <span className="text-muted">{tile.label}</span>
           </Link>
         </li>

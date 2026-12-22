@@ -167,11 +167,11 @@ export function MatchingForm({ initial, savedMeasurements, themes, colors, isPen
         </div>
         <div className="mt-3">
           <label className={checkboxClass}>
-            <input type="checkbox" className="size-5 accent-curtain" {...register('strictBudget')} />
+            <input type="checkbox" className="size-5 accent-accent" {...register('strictBudget')} />
             Не показувати дорожчих за бюджет
           </label>
           <label className={checkboxClass}>
-            <input type="checkbox" className="size-5 accent-curtain" {...register('withExtras')} />
+            <input type="checkbox" className="size-5 accent-accent" {...register('withExtras')} />
             Додавати маски й інші деталі
           </label>
         </div>
