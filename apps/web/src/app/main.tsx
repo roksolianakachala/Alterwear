@@ -4,6 +4,8 @@ import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, RouterProvider } from 'react-router';
 import { RequireSession } from '@/entities/session/require-session';
 import { SessionProvider } from '@/entities/session/session';
+import { BookingPage } from '@/pages/booking-page';
+import { BookingsPage } from '@/pages/bookings-page';
 import { CatalogPage } from '@/pages/catalog-page';
 import { CostumePage } from '@/pages/costume-page';
 import { ErrorPage } from '@/pages/error-page';
@@ -34,7 +36,14 @@ const router = createBrowserRouter([
       { path: 'catalog', element: <CatalogPage /> },
       { path: 'costumes/:id', element: <CostumePage /> },
       { path: 'login', element: <LoginPage /> },
-      { element: <RequireSession />, children: [{ path: 'measurements', element: <MeasurementsPage /> }] },
+      {
+        element: <RequireSession />,
+        children: [
+          { path: 'bookings', element: <BookingsPage /> },
+          { path: 'bookings/:id', element: <BookingPage /> },
+          { path: 'measurements', element: <MeasurementsPage /> },
+        ],
+      },
       { path: '*', element: <NotFoundPage /> },
     ],
   },

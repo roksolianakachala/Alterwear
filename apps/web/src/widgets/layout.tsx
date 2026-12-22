@@ -18,8 +18,11 @@ function AccountLinks() {
   }
   return (
     <>
+      <NavLink to="/bookings" className={linkClass}>
+        Бронювання
+      </NavLink>
       <NavLink to="/measurements" className={linkClass} title={profile.data?.email}>
-        Мої мірки
+        Мірки
       </NavLink>
       <button type="button" className={linkClass} onClick={() => supabase?.auth.signOut()}>
         Вийти

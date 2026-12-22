@@ -1,0 +1,133 @@
+import type { Booking } from '@alterwear/shared';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCallback } from 'react';
+import { Link, useParams } from 'react-router';
+import { bookingOptions, bookingsOptions } from '@/entities/booking/queries';
+import { StatusBadge } from '@/entities/booking/status-badge';
+import { useSession } from '@/entities/session/session';
+import { HoldCountdown } from '@/features/booking/hold-countdown';
+import { api, ApiError } from '@/shared/api/http';
+import { formatPeriod, formatPrice } from '@/shared/lib/format';
+import { usePageTitle } from '@/shared/lib/use-page-title';
+import { Button, buttonClass } from '@/shared/ui/button';
+import { Message } from '@/shared/ui/message';
+
+export function BookingPage() {
+  const { id = '' } = useParams();
+  const { userId } = useSession();
+  const queryClient = useQueryClient();
+  const options = bookingOptions(userId, id);
+  const { data: booking, error, refetch } = useQuery(options);
+  usePageTitle(`Бронь №${id}`);
+
+  const action = useMutation({
+    mutationFn: (kind: 'confirm' | 'cancel') =>
+      kind === 'confirm'
+        ? api<Booking>(`/bookings/${id}/confirm`, { method: 'POST' })
+        : api<Booking>(`/bookings/${id}/status`, { method: 'PATCH', body: { status: 'cancelled' } }),
+    onSuccess: (updated) => {
+      queryClient.setQueryData(options.queryKey, updated);
+      void queryClient.invalidateQueries({ queryKey: bookingsOptions(userId).queryKey, exact: true });
+    },
+    onError: () => void refetch(),
+  });
+  const reload = useCallback(() => void refetch(), [refetch]);
+
+  if (error) {
+    const isMissing = error instanceof ApiError && (error.status === 404 || error.status === 400);
+    return isMissing ? (
+      <Message title="Такої броні немає" action={<Link to="/bookings" className={buttonClass()}>Мої бронювання</Link>} />
+    ) : (
+      <Message title="Бронь не завантажилась" action={<Button onClick={reload}>Спробувати ще раз</Button>}>
+        {error.message}
+      </Message>
+    );
+  }
+  if (!booking) return <p role="status" className="py-20 text-center text-muted">Завантажуємо бронь…</p>;
+
+  const canCancel = ['hold', 'pending', 'confirmed'].includes(booking.status);
+  const cancel = () => {
+    if (window.confirm('Скасувати бронь? Дати одразу стануть вільними для інших.')) action.mutate('cancel');
+  };
+
+  return (
+    <div className="mx-auto mt-6 max-w-3xl">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <h1 className="text-3xl sm:text-4xl">Бронь №{booking.id}</h1>
+        <StatusBadge status={booking.status} />
+      </div>
+
+      {booking.holdSecondsLeft !== null && (
+        <section className="mt-6 flex flex-wrap items-center justify-between gap-5 rounded-3xl bg-ink p-6 text-white sm:p-8">
+          <div>
+            <p className="text-white/80">Комплект тримаємо для вас ще</p>
+            <HoldCountdown key={booking.id} secondsLeft={booking.holdSecondsLeft} onExpire={reload} />
+          </div>
+          <Button variant="gold" disabled={action.isPending} onClick={() => action.mutate('confirm')}>
+            Підтвердити бронь
+          </Button>
+        </section>
+      )}
+      {booking.status === 'pending' && (
+        <p className="mt-6 rounded-2xl bg-line p-4">Бронь підтверджено вами. Тепер її має схвалити менеджер прокату.</p>
+      )}
+      {booking.status === 'expired' && (
+        <p className="mt-6 rounded-2xl bg-gold/25 p-4">
+          Час резерву минув, і речі знову вільні.{' '}
+          <Link
+            className="font-semibold underline"
+            to={`/costumes/${booking.costume.id}?size=${booking.size}&from=${booking.startDate}&to=${booking.endDate}`}
+          >
+            Забронювати ще раз
+          </Link>
+        </p>
+      )}
+      {action.isError && (
+        <p role="alert" className="mt-4 text-curtain">
+          {action.error.message}
+        </p>
+      )}
+
+      <div className="mt-8 grid gap-8 sm:grid-cols-[12rem_1fr]">
+        {booking.costume.imageUrl && (
+          <img src={booking.costume.imageUrl} alt="" className="w-40 rounded-3xl sm:w-full" />
+        )}
+        <div>
+          <h2 className="text-xl">
+            <Link to={`/costumes/${booking.costume.id}`} className="hover:underline">
+              {booking.costume.title}
+            </Link>
+          </h2>
+          <p className="mt-2 text-lg">
+            {formatPeriod(booking.startDate, booking.endDate)}, розмір {booking.size}
+          </p>
+          <ul className="mt-5 divide-y divide-line border-y border-line">
+            {booking.items.map((item) => (
+              <li key={item.code} className="flex justify-between gap-4 py-3">
+                <span className="font-semibold">{item.name}</span>
+                <span className="text-muted">
+                  {item.color}, {item.code}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <dl className="mt-5 flex flex-wrap gap-x-12 gap-y-3">
+            <div>
+              <dt className="text-sm text-muted">До сплати</dt>
+              <dd className="text-2xl font-bold">{formatPrice(booking.totalPrice)}</dd>
+            </div>
+            <div>
+              <dt className="text-sm text-muted">Застава</dt>
+              <dd className="text-2xl font-bold">{formatPrice(booking.deposit)}</dd>
+            </div>
+          </dl>
+          {canCancel && (
+            <Button variant="secondary" className="mt-7" disabled={action.isPending} onClick={cancel}>
+              Скасувати бронь
+            </Button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
