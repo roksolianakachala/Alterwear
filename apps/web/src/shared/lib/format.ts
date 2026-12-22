@@ -17,3 +17,22 @@ export const plural = (count: number, one: string, few: string, many: string) =>
   const form = plurals.select(count);
   return `${count} ${form === 'one' ? one : form === 'few' ? few : many}`;
 };
+
+const dateTime = new Intl.DateTimeFormat('uk-UA', {
+  day: 'numeric',
+  month: 'short',
+  hour: '2-digit',
+  minute: '2-digit',
+  timeZone: 'Europe/Kyiv',
+});
+
+/** Мить часу за Києвом: '22 груд., 15:10' */
+export const formatDateTime = (moment: string) => dateTime.format(new Date(moment));
+
+/** formatMonth('2027-03') => 'березень 2027 р.', коротко: 'бер.' */
+export const formatMonth = (month: string, style: 'long' | 'short' = 'long') =>
+  new Date(`${month}-01`).toLocaleDateString('uk-UA', {
+    month: style,
+    year: style === 'long' ? 'numeric' : undefined,
+    timeZone: 'UTC',
+  });

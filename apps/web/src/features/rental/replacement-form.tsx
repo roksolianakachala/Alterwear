@@ -1,0 +1,83 @@
+import type { KitItem, ManagerBookingDetails, ReplacementOption } from '@alterwear/shared';
+import { replacementRequestSchema } from '@alterwear/shared';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { useState, type FormEvent } from 'react';
+import { describeItem } from '@/entities/booking/item-text';
+import { managerKey } from '@/entities/booking/manager-queries';
+import { api } from '@/shared/api/http';
+import { Button } from '@/shared/ui/button';
+import { Field } from '@/shared/ui/field';
+
+type Props = { bookingId: number; item: KitItem; onDone: (booking: ManagerBookingDetails) => void; onCancel: () => void };
+
+export function ReplacementForm({ bookingId, item, onDone, onCancel }: Props) {
+  const [newItemId, setNewItemId] = useState<number>();
+  const [reason, setReason] = useState('');
+  const [error, setError] = useState<string>();
+  const options = useQuery({
+    queryKey: [...managerKey, 'replacements', bookingId, item.id],
+    queryFn: ({ signal }) => api<ReplacementOption[]>(`/bookings/${bookingId}/items/${item.id}/replacements`, { signal }),
+    staleTime: 0,
+  });
+  const propose = useMutation({
+    mutationFn: (body: object) => api<ManagerBookingDetails>(`/bookings/${bookingId}/replacements`, { method: 'POST', body }),
+    onSuccess: onDone,
+    onError: () => void options.refetch(),
+  });
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const parsed = replacementRequestSchema.safeParse({ oldItemId: item.id, newItemId, reason });
+    setError(parsed.error?.issues[0]?.message);
+    if (parsed.success) propose.mutate(parsed.data);
+  };
+
+  return (
+    <form onSubmit={submit} className="mt-3 rounded-2xl bg-ground p-4">
+      <fieldset>
+        <legend className="font-semibold">Вільні на ці дати</legend>
+        {options.isPending && <p className="mt-2 text-muted">Шукаємо…</p>}
+        {options.isError && <p className="mt-2 text-curtain">{options.error.message}</p>}
+        {options.data?.length === 0 && <p className="mt-2 text-muted">Вільних речей цього виду немає.</p>}
+        {options.data?.map((option) => (
+          <label key={option.id} className="flex min-h-11 cursor-pointer items-center gap-3 py-1">
+            <input
+              type="radio"
+              name="newItem"
+              className="size-5 shrink-0 accent-curtain"
+              checked={newItemId === option.id}
+              onChange={() => setNewItemId(option.id)}
+            />
+            <span>
+              {describeItem(option)}
+              {!option.isSameSize && <span className="text-curtain"> · інший розмір</span>}
+              {option.conflict && <span className="block text-sm text-muted">{option.conflict}</span>}
+            </span>
+          </label>
+        ))}
+      </fieldset>
+      <div className="mt-3">
+        <Field
+          label="Причина для клієнта"
+          placeholder="Наприклад, річ у ремонті"
+          maxLength={300}
+          value={reason}
+          onChange={(event) => setReason(event.target.value)}
+        />
+      </div>
+      {(error ?? propose.error?.message) && (
+        <p role="alert" className="mt-3 text-curtain">
+          {error ?? propose.error?.message}
+        </p>
+      )}
+      <div className="mt-4 flex flex-wrap gap-3">
+        <Button type="submit" disabled={propose.isPending || !options.data?.length}>
+          Надіслати клієнту
+        </Button>
+        <Button variant="secondary" onClick={onCancel}>
+          Закрити
+        </Button>
+      </div>
+    </form>
+  );
+}

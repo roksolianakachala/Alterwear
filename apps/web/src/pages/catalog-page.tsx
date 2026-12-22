@@ -8,6 +8,7 @@ import { usePageTitle } from '@/shared/lib/use-page-title';
 import { Button } from '@/shared/ui/button';
 import { inputClass } from '@/shared/ui/field';
 import { Message } from '@/shared/ui/message';
+import { Pager } from '@/shared/ui/pager';
 
 export function CatalogPage() {
   usePageTitle('Каталог');
@@ -15,7 +16,6 @@ export function CatalogPage() {
   const { params, update, reset, error } = filters;
   const catalog = useQuery({ ...catalogOptions(params.toString()), enabled: error === null });
   const data = catalog.data;
-  const pages = data ? Math.ceil(data.total / data.pageSize) : 0;
 
   return (
     <>
@@ -59,19 +59,7 @@ export function CatalogPage() {
           ) : (
             <div className={catalog.isPlaceholderData ? 'opacity-60 transition-opacity' : ''}>
               <CostumeGrid costumes={data.items} />
-              {pages > 1 && (
-                <nav aria-label="Сторінки каталогу" className="mt-12 flex items-center justify-center gap-4">
-                  <Button variant="secondary" disabled={data.page <= 1} onClick={() => update({ page: String(data.page - 1) })}>
-                    Назад
-                  </Button>
-                  <span className="text-muted">
-                    {data.page} з {pages}
-                  </span>
-                  <Button variant="secondary" disabled={data.page >= pages} onClick={() => update({ page: String(data.page + 1) })}>
-                    Далі
-                  </Button>
-                </nav>
-              )}
+              <Pager {...data} onChange={(page) => update({ page: String(page) })} />
             </div>
           )}
         </section>
