@@ -1,34 +1,18 @@
 import type { INestApplication } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
 import type { CatalogPage } from '@alterwear/shared';
 import { eq, sql } from 'drizzle-orm';
-import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from 'jose';
+import { generateKeyPair } from 'jose';
 import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '../src/db/client.js';
 import * as t from '../src/db/schema.js';
+import { startApp, type TestApp } from './app.js';
 
-const SUPABASE_URL = 'https://test.supabase.co';
 const USER_ID = 'a3a1c1de-0000-4000-8000-000000000001';
-
-// Налаштування мають бути задані до завантаження AppModule.
-process.env.DATABASE_URL = inject('databaseUrl');
-process.env.SUPABASE_URL = SUPABASE_URL;
-process.env.LOG_LEVEL = 'silent';
 
 let app: INestApplication;
 let db: Database;
-let privateKey: CryptoKey;
-
-const token = (overrides: { issuer?: string; audience?: string; expires?: string; key?: CryptoKey } = {}) =>
-  new SignJWT({ email: 'client@example.com', user_metadata: { full_name: 'Тестова Клієнтка', role: 'manager' } })
-    .setProtectedHeader({ alg: 'ES256', kid: 'test' })
-    .setSubject(USER_ID)
-    .setIssuer(overrides.issuer ?? `${SUPABASE_URL}/auth/v1`)
-    .setAudience(overrides.audience ?? 'authenticated')
-    .setIssuedAt()
-    .setExpirationTime(overrides.expires ?? '1h')
-    .sign(overrides.key ?? privateKey);
+let token: TestApp['token'];
 
 const get = (path: string) => request(app.getHttpServer()).get(`/api/v1${path}`);
 const search = async (params: Record<string, string>) => {
@@ -38,23 +22,7 @@ const search = async (params: Record<string, string>) => {
 const titles = (page: CatalogPage) => page.items.map((item) => item.title);
 
 beforeAll(async () => {
-  const keys = await generateKeyPair('ES256');
-  privateKey = keys.privateKey;
-  const jwks = createLocalJWKSet({ keys: [{ ...(await exportJWK(keys.publicKey)), kid: 'test', alg: 'ES256' }] });
-
-  const { AppModule } = await import('../src/app.module.js');
-  const { setupApp } = await import('../src/app.setup.js');
-  const { TokenVerifier } = await import('../src/auth/token-verifier.js');
-  const { DB } = await import('../src/db/database.module.js');
-
-  const module = await Test.createTestingModule({ imports: [AppModule] })
-    .overrideProvider(TokenVerifier)
-    .useValue(new TokenVerifier(SUPABASE_URL, jwks))
-    .compile();
-  app = module.createNestApplication();
-  setupApp(app);
-  await app.init();
-  db = app.get(DB);
+  ({ app, db, token } = await startApp());
 });
 
 afterAll(() => app?.close());
@@ -113,13 +81,13 @@ describe('доступність на дати', () => {
 
   /** Єдиний шолом скафандра зайнятий, тому недоступний увесь комплект. */
   const book = async (status: 'confirmed' | 'hold', holdExpiresAt: Date | null) => {
-    await db.insert(t.profiles).values({ id: USER_ID, email: 'client@example.com' }).onConflictDoNothing();
+    await db.insert(t.profiles).values({ id: USER_ID, email: `${USER_ID}@example.com` }).onConflictDoNothing();
     const [costume] = await db.select().from(t.costumes).where(eq(t.costumes.title, 'Космічна дослідниця'));
     const [helmet] = await db.select().from(t.inventoryItems).where(eq(t.inventoryItems.code, 'SH-001'));
     const [booking] = await db
       .insert(t.bookings)
       .values({
-        customerId: USER_ID, costumeId: costume!.id, startDate: helmetDates.from, endDate: helmetDates.to,
+        customerId: USER_ID, costumeId: costume!.id, startDate: helmetDates.from, endDate: helmetDates.to, size: 'M',
         status, holdExpiresAt, totalPrice: 1, deposit: 1,
       })
       .returning();
@@ -174,19 +142,19 @@ describe('вхід', () => {
     const stranger = await generateKeyPair('ES256');
     await me().expect(401);
     await me('not-a-token').expect(401);
-    await me(await token({ key: stranger.privateKey })).expect(401);
-    await me(await token({ issuer: 'https://evil.example/auth/v1' })).expect(401);
-    await me(await token({ audience: 'anon' })).expect(401);
-    await me(await token({ expires: '-1m' })).expect(401);
+    await me(await token(USER_ID, { key: stranger.privateKey })).expect(401);
+    await me(await token(USER_ID, { issuer: 'https://evil.example/auth/v1' })).expect(401);
+    await me(await token(USER_ID, { audience: 'anon' })).expect(401);
+    await me(await token(USER_ID, { expires: '-1m' })).expect(401);
   });
 
   it('створює профіль клієнта і не довіряє ролі з токена', async () => {
-    const { body } = await me(await token()).expect(200);
-    expect(body).toMatchObject({ id: USER_ID, email: 'client@example.com', role: 'client' });
+    const { body } = await me(await token(USER_ID)).expect(200);
+    expect(body).toMatchObject({ id: USER_ID, email: `${USER_ID}@example.com`, role: 'client' });
   });
 
   it('зберігає мірки й перевіряє межі', async () => {
-    const auth = `Bearer ${await token()}`;
+    const auth = `Bearer ${await token(USER_ID)}`;
     const put = (body: object) =>
       request(app.getHttpServer()).put('/api/v1/me/measurements').set('Authorization', auth).send(body);
     const values = { height: 168, chest: 90, waist: 70, hips: 96 };

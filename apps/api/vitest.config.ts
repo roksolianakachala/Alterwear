@@ -1,5 +1,5 @@
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
-  test: { include: ['test/**/*.test.ts'], globalSetup: './test/database.ts', hookTimeout: 60_000 },
+  test: { include: ['test/**/*.test.ts'], globalSetup: './test/database.ts', hookTimeout: 60_000, fileParallelism: false },
 });
