@@ -13,6 +13,8 @@
 
 Потрібні Node.js 24 або новіший і pnpm (`npm install -g pnpm`).
 
+Якщо PowerShell відповідає, що виконання скриптів вимкнено, пишіть `pnpm.cmd` замість `pnpm`, а `npm.cmd` замість `npm`.
+
 ```powershell
 pnpm install
 Copy-Item apps/api/.env.example apps/api/.env
