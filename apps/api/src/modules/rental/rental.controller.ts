@@ -4,17 +4,21 @@ import {
   bookingSchema,
   clientRequestDecisionSchema,
   extensionOptionsSchema,
+  issueRequestSchema,
   managerBookingDetailsSchema,
   newClientRequestSchema,
   replacementDecisionSchema,
   replacementOptionSchema,
   replacementRequestSchema,
   returnRequestSchema,
+  settleRentSchema,
   type Booking,
   type ClientRequestDecision,
   type ExtensionOptions,
+  type IssueRequest,
   type ManagerBookingDetails,
   type NewClientRequest,
+  type PaymentMethod,
   type Profile,
   type ReplacementDecision,
   type ReplacementOption,
@@ -42,10 +46,29 @@ export class RentalController {
   @RequireRole('manager')
   @Post('bookings/:id/issue')
   @HttpCode(200)
+  @ApiBody({ schema: openApi(issueRequestSchema, 'input') })
   @ApiOkResponse({ schema: openApi(managerBookingDetailsSchema) })
   @ApiConflictResponse({ description: 'Видавати рано, пізно або річ несправна' })
-  async issue(@CurrentUser() user: Profile, @Param('id', ParseIntPipe) id: number): Promise<ManagerBookingDetails> {
-    await this.rental.issue(user, id);
+  async issue(
+    @CurrentUser() user: Profile,
+    @Param('id', ParseIntPipe) id: number,
+    @Body(new ZodPipe(issueRequestSchema)) request: IssueRequest,
+  ): Promise<ManagerBookingDetails> {
+    await this.rental.issue(user, id, request);
+    return this.queries.booking(id);
+  }
+
+  @RequireRole('manager')
+  @Post('bookings/:id/payments')
+  @HttpCode(200)
+  @ApiBody({ schema: openApi(settleRentSchema) })
+  @ApiOkResponse({ schema: openApi(managerBookingDetailsSchema) })
+  async settleRent(
+    @CurrentUser() user: Profile,
+    @Param('id', ParseIntPipe) id: number,
+    @Body(new ZodPipe(settleRentSchema)) { method }: { method: PaymentMethod },
+  ): Promise<ManagerBookingDetails> {
+    await this.rental.settleRent(user, id, method);
     return this.queries.booking(id);
   }
 

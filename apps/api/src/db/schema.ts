@@ -1,3 +1,4 @@
+import { PAYMENT_KINDS, PAYMENT_METHODS } from '@alterwear/shared';
 import { sql } from 'drizzle-orm';
 import {
   bigint,
@@ -413,6 +414,30 @@ export const conditionReports = pgTable(
   (t) => [
     primaryKey({ columns: [t.bookingId, t.inventoryItemId] }),
     check('condition_reports_charge', sql`${t.charge} >= 0 and (${t.state} <> 'ok' or ${t.charge} = 0)`),
+  ],
+).enableRLS();
+
+export const paymentKind = pgEnum('payment_kind', PAYMENT_KINDS);
+export const paymentMethod = pgEnum('payment_method', PAYMENT_METHODS);
+
+/** Рух грошей за бронню. Записи не змінюють: повернення це новий рядок із від'ємною сумою. */
+export const payments = pgTable(
+  'payments',
+  {
+    id: id(),
+    bookingId: bigint({ mode: 'number' })
+      .notNull()
+      .references(() => bookings.id),
+    kind: paymentKind().notNull(),
+    method: paymentMethod().notNull(),
+    amount: integer().notNull(),
+    recordedBy: uuid().references(() => profiles.id),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check('payments_amount', sql`${t.amount} <> 0`),
+    index('payments_booking').on(t.bookingId),
+    index('payments_created').on(t.createdAt),
   ],
 ).enableRLS();
 

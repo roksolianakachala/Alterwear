@@ -9,7 +9,7 @@ import { ItemForm } from '@/features/admin/item-form';
 import { api } from '@/shared/api/http';
 import { usePageTitle } from '@/shared/lib/use-page-title';
 import { useUrlState } from '@/shared/lib/use-url-state';
-import { Button } from '@/shared/ui/button';
+import { Button, buttonClass } from '@/shared/ui/button';
 import { inputClass } from '@/shared/ui/field';
 import { Message } from '@/shared/ui/message';
 import { Pager } from '@/shared/ui/pager';
@@ -51,6 +51,9 @@ export function ManagerItemsPage() {
             ))}
           </select>
           <SearchBox key={q} label="Пошук речі" placeholder="Назва чи код" value={q} onSearch={(value) => update({ q: value })} />
+          <Link to="/manager/labels" className={buttonClass('secondary')}>
+            Етикетки
+          </Link>
           {isAdmin && <Button onClick={() => setIsAdding(true)}>Додати річ</Button>}
         </div>
       </div>

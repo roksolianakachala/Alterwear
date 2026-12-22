@@ -3,18 +3,25 @@ import { ApiBearerAuth, ApiBody, ApiOkResponse, ApiQuery, ApiTags } from '@nestj
 import {
   analyticsQuerySchema,
   analyticsSchema,
+  calendarSchema,
+  cashSchema,
   inventoryItemSchema,
   inventoryPageSchema,
   inventoryQuerySchema,
   itemConditionChangeSchema,
+  itemLabelsSchema,
   managerBookingDetailsSchema,
   managerBookingsPageSchema,
   managerBookingsQuerySchema,
+  monthSchema,
   type Analytics,
+  type Calendar,
+  type Cash,
   type InventoryItem,
   type InventoryPage,
   type InventoryQuery,
   type ItemConditionChange,
+  type KitItem,
   type ManagerBookingDetails,
   type ManagerBookingsPage,
   type ManagerBookingsQuery,
@@ -49,6 +56,26 @@ export class ManagerController {
   @ApiOkResponse({ schema: openApi(inventoryPageSchema) })
   items(@Query(new ZodPipe(inventoryQuerySchema)) query: InventoryQuery): Promise<InventoryPage> {
     return this.queries.items(query);
+  }
+
+  @Get('labels')
+  @ApiOkResponse({ schema: openApi(itemLabelsSchema) })
+  labels(): Promise<KitItem[]> {
+    return this.queries.labels();
+  }
+
+  @Get('calendar')
+  @ApiQuery({ name: 'month', example: '2027-03' })
+  @ApiOkResponse({ schema: openApi(calendarSchema) })
+  calendar(@Query(new ZodPipe(monthSchema)) { month }: { month: string }): Promise<Calendar> {
+    return this.queries.calendar(month);
+  }
+
+  @Get('cash')
+  @ApiQuery({ name: 'month', example: '2027-03' })
+  @ApiOkResponse({ schema: openApi(cashSchema) })
+  cash(@Query(new ZodPipe(monthSchema)) { month }: { month: string }): Promise<Cash> {
+    return this.queries.cash(month);
   }
 
   @Patch('items/:id')

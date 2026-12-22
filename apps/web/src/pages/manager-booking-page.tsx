@@ -6,6 +6,8 @@ import { describeItem, problemLabels } from '@/entities/booking/item-text';
 import { managerBookingOptions, managerKey } from '@/entities/booking/manager-queries';
 import { SettlementSummary } from '@/entities/booking/settlement-summary';
 import { StatusBadge } from '@/entities/booking/status-badge';
+import { BookingPayments } from '@/features/rental/booking-payments';
+import { IssueForm } from '@/features/rental/issue-form';
 import { ReplacementForm } from '@/features/rental/replacement-form';
 import { RequestDecision } from '@/features/rental/request-decision';
 import { ReturnForm } from '@/features/rental/return-form';
@@ -71,9 +73,10 @@ export function ManagerBookingPage() {
       </p>
     );
 
-  const { status, customer, costume, items, problems, replacements, daysOverdue, startDate, endDate } = booking;
+  const { status, customer, measurements, costume, items, problems, replacements, daysOverdue, startDate, endDate } = booking;
   const isReplaceable = status === 'pending' || status === 'confirmed';
   const today = kyivDate();
+  const canIssue = status === 'confirmed' && today >= startDate && today <= endDate;
   const problemOf = (item: KitItem) => problems.find((entry) => entry.itemId === item.id)?.problem;
 
   return (
@@ -113,6 +116,11 @@ export function ManagerBookingPage() {
         <Fact label="Оплата та застава">
           {formatPrice(booking.totalPrice)} + {formatPrice(booking.deposit)}
         </Fact>
+        <Fact label="Мірки клієнта">
+          {measurements
+            ? `Зріст ${measurements.height}, груди ${measurements.chest}, талія ${measurements.waist}, стегна ${measurements.hips} см`
+            : 'Не вказані'}
+        </Fact>
       </dl>
 
       {booking.requests
@@ -148,14 +156,9 @@ export function ManagerBookingPage() {
           </Button>
         </div>
       )}
+      {canIssue && <IssueForm key={items.map(({ code }) => code).join()} booking={booking} onDone={show} />}
       {status === 'confirmed' && (
         <div className="mt-5 flex flex-wrap items-center gap-3">
-          <Button
-            disabled={action.isPending || today < startDate || today > endDate}
-            onClick={() => action.mutate(() => api(`/bookings/${id}/issue`, { method: 'POST' }))}
-          >
-            Видати костюм
-          </Button>
           <Button
             variant="secondary"
             disabled={action.isPending}
@@ -236,6 +239,7 @@ export function ManagerBookingPage() {
         </section>
       )}
 
+      <BookingPayments booking={booking} onDone={show} />
       <section className="mt-8">
         <h2 className="text-xl font-sans font-bold">Історія</h2>
         <ol className="mt-3 space-y-2">

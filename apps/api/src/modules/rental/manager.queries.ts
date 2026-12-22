@@ -3,10 +3,13 @@ import {
   BOOKING_TABS,
   type Analytics,
   type BookingTab,
+  type Calendar,
+  type Cash,
   type InventoryItem,
   type InventoryPage,
   type InventoryQuery,
   type ItemConditionChange,
+  type KitItem,
   type ManagerBooking,
   type ManagerBookingDetails,
   type ManagerBookingsPage,
@@ -19,6 +22,7 @@ import { DB } from '../../db/database.module.js';
 import { audit } from '../admin/audit.js';
 import { bookingColumns, currentStatus } from '../booking/infrastructure/postgres-booking.store.js';
 import { itemIsOverdue } from '../inventory/infrastructure/availability.sql.js';
+import { rentDue } from './payments.js';
 
 const PAGE_SIZE = 20;
 const today = sql`(now() at time zone 'Europe/Kyiv')::date`;
@@ -36,7 +40,11 @@ const managerColumns = sql`${bookingColumns},
   ) else '[]' end as "problems"`;
 
 const from = sql`from bookings b join costumes c on c.id = b.costume_id join profiles p on p.id = b.customer_id`;
-const listOf = (values: readonly string[]) => sql.join(values.map((value) => sql`${value}`), sql`, `);
+const listOf = (values: readonly string[]) =>
+  sql.join(
+    values.map((value) => sql`${value}`),
+    sql`, `,
+  );
 /** Символи % та _ у пошуку мають означати самі себе. */
 const contains = (text: string) => `%${text.replace(/[\\%_]/g, '\\$&')}%`;
 
@@ -76,7 +84,9 @@ export class ManagerQueries {
   async bookings({ tab, q, page }: ManagerBookingsQuery): Promise<ManagerBookingsPage> {
     const filters = [sql`${currentStatus} in (${listOf(BOOKING_TABS[tab])})`];
     if (q) {
-      filters.push(sql`(b.id::text = ${q.replace(/^№/, '')} or p.email ilike ${contains(q)} or p.full_name ilike ${contains(q)})`);
+      filters.push(
+        sql`(b.id::text = ${q.replace(/^№/, '')} or p.email ilike ${contains(q)} or p.full_name ilike ${contains(q)})`,
+      );
     }
     const where = sql.join(filters, sql` and `);
     const [items, total, counts] = await Promise.all([
@@ -101,6 +111,19 @@ export class ManagerQueries {
   async booking(id: number): Promise<ManagerBookingDetails> {
     const { rows } = await this.db.execute<ManagerBookingDetails>(sql`
       select ${managerColumns},
+        ${rentDue} as "rentDue",
+        (
+          select json_build_object('height', m.height, 'chest', m.chest, 'waist', m.waist, 'hips', m.hips)
+          from measurements m where m.profile_id = b.customer_id
+        ) as "measurements",
+        (
+          select coalesce(json_agg(json_build_object(
+            'id', pay.id, 'at', pay.created_at, 'kind', pay.kind, 'method', pay.method, 'amount', pay.amount,
+            'by', coalesce(by.full_name, by.email)
+          ) order by pay.id), '[]')
+          from payments pay left join profiles by on by.id = pay.recorded_by
+          where pay.booking_id = b.id
+        ) as "payments",
         (
           select coalesce(json_agg(json_build_object(
             'status', h.status, 'changedAt', h.changed_at, 'changedBy', coalesce(by.full_name, by.email)
@@ -125,6 +148,66 @@ export class ManagerQueries {
       this.db.execute<{ total: number }>(sql`select count(*)::int as total from inventory_items i where ${where}`),
     ]);
     return { items: items.rows, total: total.rows[0]!.total, page, pageSize: PAGE_SIZE };
+  }
+
+  async labels(): Promise<KitItem[]> {
+    const { rows } = await this.db.execute<KitItem>(sql`
+      select i.id::int as "id", i.code as "code", i.name as "name", i.color as "color", i.size as "size"
+      from inventory_items i where i.condition <> 'retired' order by i.code`);
+    return rows;
+  }
+
+  /** Броні місяця за костюмами. Минулі теж показуємо, скасовані ні. */
+  async calendar(month: string): Promise<Calendar> {
+    const first = sql`(${month} || '-01')::date`;
+    const { rows } = await this.db.execute<Calendar[number]>(sql`
+      select c.id::int as "costumeId", c.title as "title",
+        json_agg(json_build_object('id', b.id, 'startDate', b.start_date, 'endDate', b.end_date, 'status', b.status, 'size', b.size)
+          order by b.start_date, b.id) as "bookings"
+      from bookings b join costumes c on c.id = b.costume_id
+      where b.status in ('pending', 'confirmed', 'issued', 'returned')
+        and b.start_date < ${first} + interval '1 month' and b.end_date >= ${first}
+      group by c.id order by c.title`);
+    return rows;
+  }
+
+  async cash(month: string): Promise<Cash> {
+    const first = sql`(${month} || '-01')::timestamp at time zone 'Europe/Kyiv'`;
+    const next = sql`((${month} || '-01')::timestamp + interval '1 month') at time zone 'Europe/Kyiv'`;
+    const customer = sql`coalesce(p.full_name, nullif(p.email, ''), 'Клієнт')`;
+    const [totals, unsettled, payments] = await Promise.all([
+      this.db.execute<{ cash: number; card: number; withheld: number; depositsHeld: number }>(sql`
+        select
+          (select coalesce(sum(amount), 0)::int from payments
+            where kind = 'rent' and method = 'cash' and created_at >= ${first} and created_at < ${next}) as "cash",
+          (select coalesce(sum(amount), 0)::int from payments
+            where kind = 'rent' and method = 'card' and created_at >= ${first} and created_at < ${next}) as "card",
+          (
+            select coalesce(sum(r.late_fee + (
+              select coalesce(sum(cr.charge), 0) from condition_reports cr where cr.booking_id = r.booking_id
+            )), 0)::int
+            from booking_returns r where r.returned_at >= ${first} and r.returned_at < ${next}
+          ) as "withheld",
+          (
+            select coalesce(sum(pay.amount), 0)::int from payments pay join bookings b on b.id = pay.booking_id
+            where pay.kind = 'deposit' and b.status = 'issued'
+          ) as "depositsHeld"`),
+      this.db.execute<Cash['unsettled'][number]>(sql`
+        select * from (
+          select b.id::int as "bookingId", ${customer} as "customer", ${rentDue} as "rentDue"
+          from bookings b join profiles p on p.id = b.customer_id
+          where b.status in ('issued', 'returned', 'cancelled', 'rejected')
+        ) due where "rentDue" <> 0 order by "bookingId" limit 50`),
+      this.db.execute<Cash['payments'][number]>(sql`
+        select pay.id::int as "id", pay.created_at as "at", pay.kind as "kind", pay.method as "method", pay.amount as "amount",
+          coalesce(by.full_name, by.email) as "by", b.id::int as "bookingId", ${customer} as "customer"
+        from payments pay join bookings b on b.id = pay.booking_id join profiles p on p.id = b.customer_id
+        left join profiles by on by.id = pay.recorded_by
+        where pay.created_at >= ${first} and pay.created_at < ${next}
+        order by pay.created_at desc, pay.id desc limit 500`),
+    ]);
+    const { cash, card, withheld, depositsHeld } = totals.rows[0]!;
+    return { rent: { cash, card }, withheld, depositsHeld, unsettled: unsettled.rows, payments: payments.rows };
   }
 
   async setCondition(manager: Profile, id: number, { condition }: ItemConditionChange): Promise<InventoryItem> {

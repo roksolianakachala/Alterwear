@@ -11,7 +11,7 @@ export function Tabs({ label, links }: { label: string; links: { to: string; lab
   }, [pathname]);
 
   return (
-    <nav ref={nav} aria-label={label} className="relative mb-8 flex gap-1 overflow-x-auto border-b border-line">
+    <nav ref={nav} aria-label={label} className="relative mb-8 flex print:hidden gap-1 overflow-x-auto border-b border-line">
       {links.map((link) => (
         <NavLink
           key={link.to}

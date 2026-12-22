@@ -4,6 +4,8 @@ import {
   kyivDate,
   rentalDays,
   type BookingStatus,
+  type IssueRequest,
+  type PaymentMethod,
   type Profile,
   type ReplacementDecision,
   type ReplacementOption,
@@ -20,10 +22,11 @@ import {
   itemIsOverdue,
   occupiedPeriod,
 } from '../inventory/infrastructure/availability.sql.js';
+import { recordPayment, settleRent } from './payments.js';
 import { recordEvent } from '../notifications/outbox.js';
 import { PostgresInventory } from '../inventory/infrastructure/postgres-inventory.js';
 
-type RentedItem = { id: number; name: string; isUsable: boolean };
+type RentedItem = { id: number; code: string; name: string; isUsable: boolean };
 export type LockedBooking = { id: number; customerId: string; status: BookingStatus; startDate: string; endDate: string; deposit: number };
 
 /** Усе, що відбувається з комплектом після бронювання: заміна, видача, повернення. */
@@ -31,7 +34,7 @@ export type LockedBooking = { id: number; customerId: string; status: BookingSta
 export class RentalService {
   constructor(@Inject(DB) private readonly db: Database) {}
 
-  async issue(manager: Profile, bookingId: number): Promise<void> {
+  async issue(manager: Profile, bookingId: number, { codes, method }: IssueRequest): Promise<void> {
     await this.inBooking(bookingId, async (tx, booking) => {
       if (booking.status === 'issued') return;
       if (!canChangeStatus(booking.status, 'issued', manager.role)) {
@@ -41,12 +44,22 @@ export class RentalService {
       if (today < booking.startDate) throw new ConflictException('Строк оренди ще не почався');
       if (today > booking.endDate) throw new ConflictException('Строк оренди вже минув');
 
-      const unusable = (await this.lockItems(tx, bookingId)).filter((item) => !item.isUsable);
+      const items = await this.lockItems(tx, bookingId);
+      const unusable = items.filter((item) => !item.isUsable);
       if (unusable.length > 0) {
         const names = unusable.map((item) => item.name).join(', ');
         throw new ConflictException(`Цих речей немає або вони несправні: ${names}. Запропонуйте клієнту заміну.`);
       }
+      const foreign = codes.find((code) => !items.some((item) => item.code === code));
+      if (foreign) throw new BadRequestException(`Річ ${foreign} не з цієї броні`);
+      const unchecked = items.filter((item) => !codes.includes(item.code));
+      if (unchecked.length > 0) {
+        throw new BadRequestException(`Ще не перевірено: ${unchecked.map((item) => item.name).join(', ')}`);
+      }
+
       await new PostgresBookingTransaction(tx).changeStatus(bookingId, 'issued', manager.id);
+      await settleRent(tx, manager, bookingId, method);
+      await recordPayment(tx, manager, { bookingId, kind: 'deposit', method, amount: booking.deposit });
     });
   }
 
@@ -85,6 +98,20 @@ export class RentalService {
       }
       await this.closeOccupancy(tx, bookingId, today);
       await new PostgresBookingTransaction(tx).changeStatus(bookingId, 'returned', manager.id);
+      await recordPayment(tx, manager, {
+        bookingId,
+        kind: 'deposit',
+        method: request.method,
+        amount: withheld - booking.deposit,
+      });
+    });
+  }
+
+  /** Приймає решту оплати до видачі чи після продовження або повертає гроші за скасовану бронь. */
+  async settleRent(manager: Profile, bookingId: number, method: PaymentMethod): Promise<void> {
+    await this.inBooking(bookingId, async (tx) => {
+      const amount = await settleRent(tx, manager, bookingId, method);
+      if (amount === 0) throw new ConflictException('За цю бронь уже розрахувалися');
     });
   }
 
@@ -222,7 +249,7 @@ export class RentalService {
 
   private async lockItems(tx: DatabaseExecutor, bookingId: number): Promise<RentedItem[]> {
     const { rows } = await tx.execute<RentedItem>(sql`
-      select i.id::int as "id", i.name as "name", i.condition = 'available' and not ${itemIsOverdue} as "isUsable"
+      select i.id::int as "id", i.code as "code", i.name as "name", i.condition = 'available' and not ${itemIsOverdue} as "isUsable"
       from inventory_allocations a join inventory_items i on i.id = a.inventory_item_id
       where a.booking_id = ${bookingId} and a.released_at is null
       order by i.id

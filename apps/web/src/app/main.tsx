@@ -24,6 +24,8 @@ import { LoginPage } from '@/pages/login-page';
 import { LooksPage } from '@/pages/looks-page';
 import { ManagerBookingPage } from '@/pages/manager-booking-page';
 import { ManagerBookingsPage } from '@/pages/manager-bookings-page';
+import { ManagerCalendarPage } from '@/pages/manager-calendar-page';
+import { ManagerCashPage } from '@/pages/manager-cash-page';
 import { ManagerItemsPage } from '@/pages/manager-items-page';
 import { ManagerReviewsPage } from '@/pages/manager-reviews-page';
 import { MatchingPage } from '@/pages/matching-page';
@@ -85,6 +87,12 @@ const router = createBrowserRouter([
                   { path: 'bookings', element: <ManagerBookingsPage /> },
                   { path: 'bookings/:id', element: <ManagerBookingPage /> },
                   { path: 'items', element: <ManagerItemsPage /> },
+                  { path: 'calendar', element: <ManagerCalendarPage /> },
+                  { path: 'cash', element: <ManagerCashPage /> },
+                  {
+                    path: 'labels',
+                    lazy: async () => ({ Component: (await import('@/pages/manager-labels-page')).ManagerLabelsPage }),
+                  },
                   { path: 'reviews', element: <ManagerReviewsPage /> },
                   {
                     element: <RequireRole role="admin" />,

@@ -4,7 +4,9 @@ import { Tabs } from '@/shared/ui/tabs';
 
 const managerLinks = [
   { to: '/manager/bookings', label: 'Бронювання' },
+  { to: '/manager/calendar', label: 'Календар' },
   { to: '/manager/items', label: 'Склад' },
+  { to: '/manager/cash', label: 'Каса' },
   { to: '/manager/reviews', label: 'Відгуки' },
   { to: '/manager/analytics', label: 'Аналітика' },
 ];

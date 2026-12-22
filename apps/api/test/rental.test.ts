@@ -3,6 +3,8 @@ import {
   addDays,
   kyivDate,
   type Analytics,
+  type Calendar,
+  type Cash,
   type InventoryPage,
   type ManagerBookingDetails,
   type ManagerBookingsPage,
@@ -40,10 +42,15 @@ async function booked(from = today, to = today, status: 'pending' | 'confirmed' 
   return { client, id: body.id as number, items: body.items as { id: number; name: string; size: string }[] };
 }
 const details = async (id: number) => (await manager.get(`/manager/bookings/${id}`).expect(200)).body as ManagerBookingDetails;
+const issue = async (id: number, status = 200) =>
+  manager.post(`/bookings/${id}/issue`, { codes: (await details(id)).items.map(({ code }) => code) }).expect(status);
 const allOk = (items: { id: number }[]) => items.map(({ id }) => ({ itemId: id, state: 'ok' }));
 /** Ніби костюм мали повернути два дні тому. */
 const makeOverdue = async (id: number) => {
-  await test.db.update(t.bookings).set({ startDate: addDays(today, -4), endDate: addDays(today, -2) }).where(eq(t.bookings.id, id));
+  await test.db
+    .update(t.bookings)
+    .set({ startDate: addDays(today, -4), endDate: addDays(today, -2) })
+    .where(eq(t.bookings.id, id));
   await test.db.execute(sql`
     update inventory_allocations set occupied_period = tstzrange(now() - interval '4 days', now() - interval '1 hour')
     where booking_id = ${id}`);
@@ -89,12 +96,12 @@ describe('доступ до кабінету', () => {
 describe('видача', () => {
   it('дозволена лише для підтвердженої броні й лише у строк оренди', async () => {
     const pending = await booked(today, today, 'pending');
-    await manager.post(`/bookings/${pending.id}/issue`).expect(409);
+    await issue(pending.id, 409);
     const early = await booked(addDays(today, 10), addDays(today, 10));
-    await manager.post(`/bookings/${early.id}/issue`).expect(409);
+    await issue(early.id, 409);
 
     await manager.patch(`/bookings/${pending.id}/status`, { status: 'confirmed' }).expect(200);
-    const { body } = await manager.post(`/bookings/${pending.id}/issue`).expect(200);
+    const { body } = await issue(pending.id);
     expect(body.status).toBe('issued');
     expect(body.history.map((entry: { status: string }) => entry.status)).toEqual(['hold', 'pending', 'confirmed', 'issued']);
     await pending.client.patch(`/bookings/${pending.id}/status`, { status: 'cancelled' }).expect(409);
@@ -104,7 +111,7 @@ describe('видача', () => {
     const { id, items } = await booked();
     await manager.patch(`/manager/items/${items[0]!.id}`, { condition: 'repair' }).expect(200);
     expect((await details(id)).problems).toEqual([{ itemId: items[0]!.id, problem: 'repair' }]);
-    const { body } = await manager.post(`/bookings/${id}/issue`).expect(409);
+    const { body } = await issue(id, 409);
     expect(body.message).toContain(items[0]!.name);
   });
 });
@@ -112,7 +119,7 @@ describe('видача', () => {
 describe('повернення', () => {
   it('пошкоджену річ відправляє на ремонт і рахує залишок застави', async () => {
     const { client, id, items } = await booked();
-    await manager.post(`/bookings/${id}/issue`).expect(200);
+    await issue(id);
     const [dress, ...rest] = items;
     const report = [{ itemId: dress!.id, state: 'damaged', note: 'Надірвано поділ', charge: 30000 }, ...allOk(rest)];
 
@@ -141,14 +148,14 @@ describe('повернення', () => {
     const order = { costumeId, items: items.map((item) => item.id), from: addDays(today, 3), to: addDays(today, 3) };
     const next = await as(randomUUID());
     await next.hold(order).expect(409);
-    await manager.post(`/bookings/${id}/issue`).expect(200);
+    await issue(id);
     await manager.post(`/bookings/${id}/return`, { items: allOk(items) }).expect(200);
     await next.hold(order).expect(200);
   });
 
   it('неповернену річ не можна забронювати чи видати іншому', async () => {
     const late = await booked();
-    await manager.post(`/bookings/${late.id}/issue`).expect(200);
+    await issue(late.id);
     const items = late.items.map((item) => item.id);
     const next = await as(randomUUID());
     const { body: following } = await next.hold({ costumeId, items, from: addDays(today, 5), to: addDays(today, 5) }).expect(200);
@@ -167,7 +174,7 @@ describe('повернення', () => {
 
   it('пізнє повернення не заходить на наступну бронь', async () => {
     const late = await booked();
-    await manager.post(`/bookings/${late.id}/issue`).expect(200);
+    await issue(late.id);
     const items = late.items.map((item) => item.id);
     await makeOverdue(late.id);
     await test.db.execute(sql`update bookings set end_date = ${addDays(today, -1)} where id = ${late.id}`);
@@ -176,7 +183,15 @@ describe('повернення', () => {
     await test.db.insert(t.profiles).values({ id: customer, email: 'next@example.com' });
     const [row] = await test.db
       .insert(t.bookings)
-      .values({ customerId: customer, costumeId, startDate: today, endDate: today, status: 'confirmed', totalPrice: 1, deposit: 1 })
+      .values({
+        customerId: customer,
+        costumeId,
+        startDate: today,
+        endDate: today,
+        status: 'confirmed',
+        totalPrice: 1,
+        deposit: 1,
+      })
       .returning();
     await test.db.execute(sql`
       insert into inventory_allocations (booking_id, inventory_item_id, occupied_period)
@@ -236,8 +251,11 @@ describe('заміна деталі', () => {
     const dress = items.find((item) => item.name === 'Королівська сукня')!;
     const other = (await options(id, dress.id)).find((option) => !option.isSameSize)!;
     const propose = async () =>
-      (await manager.post(`/bookings/${id}/replacements`, { oldItemId: dress.id, newItemId: other.id, reason: 'Інший розмір' }).expect(200))
-        .body.replacements[0].id as number;
+      (
+        await manager
+          .post(`/bookings/${id}/replacements`, { oldItemId: dress.id, newItemId: other.id, reason: 'Інший розмір' })
+          .expect(200)
+      ).body.replacements[0].id as number;
 
     const declined = (await client.patch(`/replacements/${await propose()}`, { status: 'declined' }).expect(200)).body;
     expect(declined.items.map((item: { id: number }) => item.id)).toContain(dress.id);
@@ -260,14 +278,19 @@ describe('заміна деталі', () => {
     await client.patch(path, { status: 'accepted' }).expect(409);
     expect((await details(id)).items.map((item) => item.id)).toContain(dress.id);
 
-    await test.db.update(t.bookings).set({ holdExpiresAt: new Date(Date.now() - 1000) }).where(eq(t.bookings.id, hold.id));
+    await test.db
+      .update(t.bookings)
+      .set({ holdExpiresAt: new Date(Date.now() - 1000) })
+      .where(eq(t.bookings.id, hold.id));
     await client.patch(path, { status: 'accepted' }).expect(200);
   });
 
   it('скасування броні закриває пропозицію', async () => {
     const { client, id, items } = await booked(addDays(today, 3), addDays(today, 3));
     const [best] = await options(id, items[0]!.id);
-    await manager.post(`/bookings/${id}/replacements`, { oldItemId: items[0]!.id, newItemId: best!.id, reason: 'Причина' }).expect(200);
+    await manager
+      .post(`/bookings/${id}/replacements`, { oldItemId: items[0]!.id, newItemId: best!.id, reason: 'Причина' })
+      .expect(200);
     const { body } = await client.patch(`/bookings/${id}/status`, { status: 'cancelled' }).expect(200);
     expect(body.replacements[0].status).toBe('cancelled');
   });
@@ -282,12 +305,70 @@ describe('аналітика', () => {
     expect(before.revenue.at(-1)).toEqual({ month: today.slice(0, 7), total: 0, bookings: 0 });
     expect(before.today).toMatchObject({ toIssue: 1, issued: 0 });
 
-    await manager.post(`/bookings/${id}/issue`).expect(200);
+    await issue(id);
     const after = await load();
     const { totalPrice } = await details(id);
     expect(after.revenue.at(-1)).toEqual({ month: today.slice(0, 7), total: totalPrice, bookings: 1 });
     expect(after.topCostumes).toEqual([{ id: costumeId, title: 'Королівська маскарадна сукня', bookings: 1, total: totalPrice }]);
     expect(after.occupancy[0]!.percent).toBeGreaterThan(0);
     await manager.get('/manager/analytics').query({ months: 5 }).expect(400);
+  });
+});
+
+describe('гроші', () => {
+  it('видача приймає оренду й заставу, повернення віддає заставу без утриманого', async () => {
+    const { id, items } = await booked();
+    const before = await details(id);
+    expect([before.rentDue, before.payments]).toEqual([before.totalPrice, []]);
+    // Клієнт заплатив оренду наперед.
+    await manager.post(`/bookings/${id}/payments`, { method: 'card' }).expect(200);
+    await manager.post(`/bookings/${id}/payments`, { method: 'card' }).expect(409);
+
+    await manager.post(`/bookings/${id}/issue`, {}).expect(400);
+    const wrong = await manager.post(`/bookings/${id}/issue`, { codes: ['НЕ-ТОЙ'] }).expect(400);
+    expect(wrong.body.message).toContain('НЕ-ТОЙ');
+    await manager.post(`/bookings/${id}/issue`, { codes: [before.items[0]!.code] }).expect(400);
+    await manager.post(`/bookings/${id}/issue`, { codes: before.items.map(({ code }) => code.toLowerCase()) }).expect(200);
+
+    const report = [{ itemId: items[0]!.id, state: 'damaged', note: 'Пляма', charge: 5000 }, ...allOk(items.slice(1))];
+    const month = today.slice(0, 7);
+    const cash = async () => (await manager.get('/manager/cash').query({ month }).expect(200)).body as Cash;
+    expect((await cash()).depositsHeld).toBe(before.deposit);
+    const { body } = await manager.post(`/bookings/${id}/return`, { items: report }).expect(200);
+    expect((body as ManagerBookingDetails).payments.map(({ kind, method, amount }) => [kind, method, amount])).toEqual([
+      ['rent', 'card', before.totalPrice],
+      ['deposit', 'cash', before.deposit],
+      ['deposit', 'cash', 5000 - before.deposit],
+    ]);
+    expect(await cash()).toMatchObject({
+      rent: { cash: 0, card: before.totalPrice },
+      withheld: 5000,
+      depositsHeld: 0,
+      unsettled: [],
+    });
+  });
+
+  it('за скасовану сплачену бронь показує, скільки повернути', async () => {
+    const { id } = await booked(addDays(today, 5), addDays(today, 5));
+    const { totalPrice } = await details(id);
+    await manager.post(`/bookings/${id}/payments`, { method: 'cash' }).expect(200);
+    await manager.patch(`/bookings/${id}/status`, { status: 'cancelled' }).expect(200);
+    const { unsettled } = (await manager.get('/manager/cash').query({ month: today.slice(0, 7) })).body as Cash;
+    expect(unsettled).toMatchObject([{ bookingId: id, rentDue: -totalPrice }]);
+    const { body } = await manager.post(`/bookings/${id}/payments`, { method: 'cash' }).expect(200);
+    expect(body.rentDue).toBe(0);
+  });
+});
+
+describe('календар', () => {
+  it('показує броні, які зачіпають місяць', async () => {
+    const { id } = await booked(today, addDays(today, 2));
+    const month = async (value: string) =>
+      (await manager.get('/manager/calendar').query({ month: value }).expect(200)).body as Calendar;
+    expect(await month(today.slice(0, 7))).toMatchObject([
+      { costumeId, bookings: [{ id, startDate: today, status: 'confirmed' }] },
+    ]);
+    expect(await month('2020-01')).toEqual([]);
+    await manager.get('/manager/calendar').query({ month: '2020-13' }).expect(400);
   });
 });

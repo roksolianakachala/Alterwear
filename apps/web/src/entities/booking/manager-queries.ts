@@ -1,4 +1,12 @@
-import type { Analytics, InventoryPage, ManagerBookingDetails, ManagerBookingsPage } from '@alterwear/shared';
+import type {
+  Analytics,
+  Calendar,
+  Cash,
+  KitItem,
+  InventoryPage,
+  ManagerBookingDetails,
+  ManagerBookingsPage,
+} from '@alterwear/shared';
 import { keepPreviousData, queryOptions } from '@tanstack/react-query';
 import { api } from '@/shared/api/http';
 
@@ -34,4 +42,24 @@ export const analyticsOptions = (months: string) =>
     queryFn: ({ signal }) => api<Analytics>(`/manager/analytics?months=${months}`, { signal }),
     staleTime: 0,
     placeholderData: keepPreviousData,
+  });
+
+export const labelsOptions = queryOptions({
+  queryKey: [...managerKey, 'labels'],
+  queryFn: ({ signal }) => api<KitItem[]>('/manager/labels', { signal }),
+  staleTime: 0,
+});
+
+export const calendarOptions = (month: string) =>
+  queryOptions({
+    queryKey: [...managerKey, 'calendar', month],
+    queryFn: ({ signal }) => api<Calendar>(`/manager/calendar?month=${month}`, { signal }),
+    staleTime: 0,
+  });
+
+export const cashOptions = (month: string) =>
+  queryOptions({
+    queryKey: [...managerKey, 'cash', month],
+    queryFn: ({ signal }) => api<Cash>(`/manager/cash?month=${month}`, { signal }),
+    staleTime: 0,
   });

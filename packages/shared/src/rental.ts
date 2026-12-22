@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { measurementsSchema } from './customers.js';
+import { PAYMENT_METHODS, paymentSchema } from './payments.js';
 import { BOOKING_STATUSES, bookingSchema, kitItemSchema } from './bookings.js';
 
 /** Вкладки кабінету: які статуси показує кожна. */
@@ -28,6 +30,10 @@ export const managerBookingSchema = bookingSchema.extend({
 });
 
 export const managerBookingDetailsSchema = managerBookingSchema.extend({
+  payments: z.array(paymentSchema),
+  /** Скільки оренди ще не сплачено. Від'ємне: стільки треба повернути. */
+  rentDue: z.number().int(),
+  measurements: measurementsSchema.nullable(),
   history: z.array(z.object({ status: z.enum(BOOKING_STATUSES), changedAt: z.string(), changedBy: z.string().nullable() })),
 });
 
@@ -63,6 +69,8 @@ export const returnRequestSchema = z.object({
     .min(1)
     .max(20),
   lateFee: z.number().int().nonnegative('Сума не може бути від’ємною').default(0),
+  /** Як віддали заставу. */
+  method: z.enum(PAYMENT_METHODS).default('cash'),
 });
 
 export const replacementRequestSchema = z.object({
@@ -103,11 +111,16 @@ export const inventoryPageSchema = z.object({
   page: z.number().int(),
   pageSize: z.number().int(),
 });
+/** Усе для друку етикеток. */
+export const itemLabelsSchema = z.array(kitItemSchema);
 export const itemConditionChangeSchema = z.object({ condition: z.enum(ITEM_CONDITIONS) });
 
 export const ANALYTICS_PERIODS = [3, 6, 12] as const;
 export const analyticsQuerySchema = z.object({
-  months: z.coerce.number().pipe(z.literal([...ANALYTICS_PERIODS])).default(6),
+  months: z.coerce
+    .number()
+    .pipe(z.literal([...ANALYTICS_PERIODS]))
+    .default(6),
 });
 
 export const analyticsSchema = z.object({
@@ -122,7 +135,9 @@ export const analyticsSchema = z.object({
   revenue: z.array(z.object({ month: z.string(), total: z.number().int(), bookings: z.number().int() })),
   /** Частка днів, коли речі цього виду були в оренді. */
   occupancy: z.array(z.object({ name: z.string(), percent: z.number(), items: z.number().int() })),
-  topCostumes: z.array(z.object({ id: z.number().int(), title: z.string(), bookings: z.number().int(), total: z.number().int() })),
+  topCostumes: z.array(
+    z.object({ id: z.number().int(), title: z.string(), bookings: z.number().int(), total: z.number().int() }),
+  ),
 });
 
 export type ManagerBookingsQuery = z.infer<typeof managerBookingsQuerySchema>;

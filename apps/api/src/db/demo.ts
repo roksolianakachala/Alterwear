@@ -29,7 +29,7 @@ const pick = <T>(items: readonly T[]): T => items[Math.floor(random() * items.le
 
 async function remove(tx: DatabaseExecutor) {
   const demo = sql`(select id from bookings where customer_id in (${sql.join(CUSTOMERS.map(({ id }) => sql`${id}`), sql`, `)}))`;
-  for (const table of ['condition_reports', 'booking_returns', 'booking_status_history', 'inventory_allocations']) {
+  for (const table of ['payments', 'condition_reports', 'booking_returns', 'booking_status_history', 'inventory_allocations']) {
     await tx.execute(sql`delete from ${sql.identifier(table)} where booking_id in ${demo}`);
   }
   await tx.execute(sql`delete from bookings where id in ${demo}`);
@@ -89,6 +89,11 @@ async function create(tx: DatabaseExecutor): Promise<number> {
         (${id}, 'pending', ${customer}, ${addDays(from, -3)}::date + interval '12 hours'),
         (${id}, 'issued', null, ${from}::date + interval '10 hours'),
         (${id}, 'returned', null, ${to}::date + interval '18 hours')`);
+    await tx.execute(sql`
+      insert into payments (booking_id, kind, method, amount, created_at) values
+        (${id}, 'rent', ${pick(['cash', 'card'])}, ${total}, ${from}::date + interval '10 hours'),
+        (${id}, 'deposit', 'cash', ${costume.deposit}, ${from}::date + interval '10 hours'),
+        (${id}, 'deposit', 'cash', ${-costume.deposit}, ${to}::date + interval '18 hours')`);
     created += 1;
   }
   return created;
