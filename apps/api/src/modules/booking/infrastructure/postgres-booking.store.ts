@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { HOLD_MINUTES, type Booking } from '@alterwear/shared';
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import type { Database, DatabaseExecutor } from '../../../db/client.js';
 import { DB } from '../../../db/database.module.js';
 import { PostgresInventory } from '../../inventory/infrastructure/postgres-inventory.js';
@@ -16,7 +16,57 @@ const codeOf = (error: unknown): string | undefined => {
 };
 
 /** Статус з урахуванням часу: прострочений резерв є expired, навіть якщо фонова задача ще не дійшла до нього. */
-const currentStatus = sql`case when b.status = 'hold' and b.hold_expires_at <= clock_timestamp() then 'expired' else b.status::text end`;
+export const currentStatus = sql`case when b.status = 'hold' and b.hold_expires_at <= clock_timestamp() then 'expired' else b.status::text end`;
+
+const itemJson = (alias: SQL) => sql`json_build_object(
+  'id', ${alias}.id, 'code', ${alias}.code, 'name', ${alias}.name, 'color', ${alias}.color, 'size', ${alias}.size
+)`;
+
+/** Поля броні для клієнта й менеджера. Псевдоніми: b для bookings, c для costumes. */
+export const bookingColumns = sql`
+  b.id::int as "id",
+  ${currentStatus} as "status",
+  json_build_object('id', c.id, 'title', c.title, 'imageUrl', (
+    select m.url from media_assets m
+    where m.costume_id = c.id and m.kind = 'photo'
+    order by m.position, m.id limit 1
+  )) as "costume",
+  b.size as "size",
+  to_char(b.start_date, 'YYYY-MM-DD') as "startDate",
+  to_char(b.end_date, 'YYYY-MM-DD') as "endDate",
+  b.total_price as "totalPrice",
+  b.deposit as "deposit",
+  case when b.status = 'hold' and b.hold_expires_at > now()
+    then ceil(extract(epoch from b.hold_expires_at - now()))::int
+  end as "holdSecondsLeft",
+  (
+    select coalesce(json_agg(${itemJson(sql`i`)} order by i.component_type_id), '[]')
+    from inventory_allocations a join inventory_items i on i.id = a.inventory_item_id
+    where a.booking_id = b.id
+  ) as "items",
+  (
+    select coalesce(json_agg(json_build_object(
+      'id', rr.id, 'status', rr.status, 'reason', rr.reason,
+      'oldItem', ${itemJson(sql`old`)}, 'newItem', ${itemJson(sql`new`)}
+    ) order by rr.id desc), '[]')
+    from replacement_requests rr
+    join inventory_items old on old.id = rr.old_item_id
+    join inventory_items new on new.id = rr.new_item_id
+    where rr.booking_id = b.id
+  ) as "replacements",
+  (
+    select json_build_object(
+      'lateDays', ret.late_days,
+      'lateFee', ret.late_fee,
+      'damages', coalesce(json_agg(json_build_object(
+        'itemId', cr.inventory_item_id, 'state', cr.state, 'note', cr.note, 'charge', cr.charge
+      ) order by cr.inventory_item_id) filter (where cr.state <> 'ok'), '[]'),
+      'refund', b.deposit - ret.late_fee - coalesce(sum(cr.charge), 0)
+    )
+    from booking_returns ret left join condition_reports cr on cr.booking_id = ret.booking_id
+    where ret.booking_id = b.id
+    group by ret.booking_id
+  ) as "settlement"`;
 
 @Injectable()
 export class PostgresBookingStore implements BookingStore {
@@ -61,28 +111,7 @@ export class PostgresBookingStore implements BookingStore {
 
   async find({ id, customerId }: { id?: number; customerId?: string }): Promise<Booking[]> {
     const { rows } = await this.db.execute<Booking>(sql`
-      select b.id::int as "id",
-        ${currentStatus} as "status",
-        json_build_object('id', c.id, 'title', c.title, 'imageUrl', (
-          select m.url from media_assets m
-          where m.costume_id = c.id and m.kind = 'photo'
-          order by m.position, m.id limit 1
-        )) as "costume",
-        b.size as "size",
-        to_char(b.start_date, 'YYYY-MM-DD') as "startDate",
-        to_char(b.end_date, 'YYYY-MM-DD') as "endDate",
-        b.total_price as "totalPrice",
-        b.deposit as "deposit",
-        case when b.status = 'hold' and b.hold_expires_at > now()
-          then ceil(extract(epoch from b.hold_expires_at - now()))::int
-        end as "holdSecondsLeft",
-        (
-          select coalesce(json_agg(json_build_object(
-            'id', i.id, 'code', i.code, 'name', i.name, 'color', i.color, 'size', i.size
-          ) order by i.id), '[]')
-          from inventory_allocations a join inventory_items i on i.id = a.inventory_item_id
-          where a.booking_id = b.id
-        ) as "items"
+      select ${bookingColumns}
       from bookings b join costumes c on c.id = b.costume_id
       where ${id === undefined ? sql`true` : sql`b.id = ${id}`}
         and ${customerId === undefined ? sql`true` : sql`b.customer_id = ${customerId}`}
@@ -100,7 +129,7 @@ export class PostgresBookingStore implements BookingStore {
   }
 }
 
-class PostgresBookingTransaction implements BookingTransaction {
+export class PostgresBookingTransaction implements BookingTransaction {
   readonly inventory: PostgresInventory;
 
   constructor(private readonly tx: DatabaseExecutor) {
@@ -153,6 +182,11 @@ class PostgresBookingTransaction implements BookingTransaction {
 
   async changeStatus(id: number, status: BookingState['status'], changedBy: string | null) {
     await this.tx.execute(sql`update bookings set status = ${status}, hold_expires_at = null where id = ${id}`);
+    if (status !== 'pending' && status !== 'confirmed') {
+      await this.tx.execute(sql`
+        update replacement_requests set status = 'cancelled', decided_at = now()
+        where booking_id = ${id} and status = 'pending'`);
+    }
     await this.record(id, status, changedBy);
   }
 

@@ -42,7 +42,11 @@ export class PostgresInventory implements InventoryReservationPort {
       order by i.id
       for update of i`);
     // 2. Знімаємо прострочені резерви, інакше обмеження в базі вважало б речі зайнятими.
-    await this.releaseExpiredFor(request);
+    await this.releaseExpiredHolds(sql`exists (
+      select 1
+      from inventory_items i join kit_requirements r on r.component_type_id = i.component_type_id
+      where i.id = a.inventory_item_id and r.costume_id = ${request.costumeId} and ${isNeeded(request.extras)}
+    )`);
     // 3. Новий запит бачить усе, що встигли записати інші, поки ми чекали на блокування.
     return this.findKit(request);
   }
@@ -79,22 +83,19 @@ export class PostgresInventory implements InventoryReservationPort {
   }
 
   /**
+   * Звільняє речі прострочених резервів. scope: умова на рядок a з inventory_allocations.
    * Спершу блокуємо самі броні: якщо клієнт саме зараз підтверджує резерв,
    * чекаємо на результат і не забираємо речі в підтвердженої броні.
    */
-  private async releaseExpiredFor({ costumeId, extras }: KitRequest): Promise<void> {
+  async releaseExpiredHolds(scope: SQL): Promise<void> {
     await this.db.execute(sql`
       with expired as (
         select b.id
         from bookings b
         where b.status = 'hold' and b.hold_expires_at <= clock_timestamp()
           and exists (
-            select 1
-            from inventory_allocations a
-            join inventory_items i on i.id = a.inventory_item_id
-            join kit_requirements r on r.component_type_id = i.component_type_id
-            where a.booking_id = b.id and a.released_at is null
-              and r.costume_id = ${costumeId} and ${isNeeded(extras)}
+            select 1 from inventory_allocations a
+            where a.booking_id = b.id and a.released_at is null and ${scope}
           )
         order by b.id
         for update of b

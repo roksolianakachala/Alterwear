@@ -8,5 +8,6 @@ import { PostgresBookingStore } from './infrastructure/postgres-booking.store.js
 @Module({
   controllers: [BookingController],
   providers: [BookingService, HoldExpiryJob, { provide: BOOKING_STORE, useClass: PostgresBookingStore }],
+  exports: [BookingService],
 })
 export class BookingModule {}

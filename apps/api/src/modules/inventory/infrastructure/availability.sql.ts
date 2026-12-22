@@ -9,6 +9,16 @@ export const occupiedPeriod = (from: SQL | string, to: SQL | string): SQL => sql
   ((${to})::date + ${1 + CLEANING_DAYS}::int)::timestamp at time zone 'Europe/Kyiv'
 )`;
 
+/** Річ видано, а строк оренди минув. Коли її повернуть, невідомо. */
+export const itemIsOverdue: SQL = sql`exists (
+  select 1
+  from inventory_allocations late
+  join bookings lb on lb.id = late.booking_id
+  where late.inventory_item_id = i.id
+    and lb.status = 'issued'
+    and lb.end_date < (now() at time zone 'Europe/Kyiv')::date
+)`;
+
 /** Річ із псевдонімом i вільна. Резерв, строк якого минув, уже не заважає. */
 export const itemIsFree = (period: SQL): SQL => sql`not exists (
   select 1
@@ -18,7 +28,7 @@ export const itemIsFree = (period: SQL): SQL => sql`not exists (
     and a.released_at is null
     and a.occupied_period && ${period}
     and not (b.status = 'hold' and b.hold_expires_at <= now())
-)`;
+) and not ${itemIsOverdue}`;
 
 export const itemFits = (size: SQL | string): SQL => sql`i.condition = 'available' and i.size in ((${size})::text, 'ONE')`;
 

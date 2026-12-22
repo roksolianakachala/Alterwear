@@ -96,6 +96,25 @@ export const kitItemSchema = z.object({
   size: z.string(),
 });
 
+export const replacementSchema = z.object({
+  id: z.number().int(),
+  status: z.enum(['pending', 'accepted', 'declined', 'cancelled']),
+  reason: z.string(),
+  oldItem: kitItemSchema,
+  newItem: kitItemSchema,
+});
+
+/** Підсумок повернення: що утримано із застави. */
+export const settlementSchema = z.object({
+  lateDays: z.number().int(),
+  lateFee: z.number().int(),
+  damages: z.array(
+    z.object({ itemId: z.number().int(), state: z.enum(['damaged', 'lost']), note: z.string(), charge: z.number().int() }),
+  ),
+  /** Скільки застави повернуто клієнту. */
+  refund: z.number().int(),
+});
+
 export const bookingSchema = z.object({
   id: z.number().int(),
   status: z.enum(BOOKING_STATUSES),
@@ -109,9 +128,11 @@ export const bookingSchema = z.object({
   /** Рахує сервер, тому неправильний годинник на комп'ютері клієнта не заважає. */
   holdSecondsLeft: z.number().int().nullable(),
   items: z.array(kitItemSchema),
+  replacements: z.array(replacementSchema),
+  settlement: settlementSchema.nullable(),
 });
 
-/** Видачу й повернення додасть модуль прокату. */
+/** Видача й повернення мають окремі запити, бо потребують додаткових перевірок. */
 export const bookingStatusChangeSchema = z.object({ status: z.enum(['confirmed', 'rejected', 'cancelled']) });
 
 export type BookingStatus = (typeof BOOKING_STATUSES)[number];
@@ -121,5 +142,7 @@ export type Quote = z.infer<typeof quoteSchema>;
 export type AvailabilityQuery = z.infer<typeof availabilityQuerySchema>;
 export type Availability = z.infer<typeof availabilitySchema>;
 export type KitItem = z.infer<typeof kitItemSchema>;
+export type Replacement = z.infer<typeof replacementSchema>;
+export type Settlement = z.infer<typeof settlementSchema>;
 export type Booking = z.infer<typeof bookingSchema>;
 export type BookingStatusChange = z.infer<typeof bookingStatusChangeSchema>;

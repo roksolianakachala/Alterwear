@@ -1,0 +1,178 @@
+import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BOOKING_TABS,
+  type Analytics,
+  type BookingTab,
+  type InventoryItem,
+  type InventoryPage,
+  type InventoryQuery,
+  type ItemConditionChange,
+  type ManagerBooking,
+  type ManagerBookingDetails,
+  type ManagerBookingsPage,
+  type ManagerBookingsQuery,
+} from '@alterwear/shared';
+import { sql, type SQL } from 'drizzle-orm';
+import type { Database } from '../../db/client.js';
+import { DB } from '../../db/database.module.js';
+import { bookingColumns, currentStatus } from '../booking/infrastructure/postgres-booking.store.js';
+import { itemIsOverdue } from '../inventory/infrastructure/availability.sql.js';
+
+const PAGE_SIZE = 20;
+const today = sql`(now() at time zone 'Europe/Kyiv')::date`;
+
+const managerColumns = sql`${bookingColumns},
+  json_build_object('fullName', p.full_name, 'email', p.email) as "customer",
+  case when b.status = 'issued' then greatest(0, ${today} - b.end_date) else 0 end as "daysOverdue",
+  case when b.status in ('pending', 'confirmed') then (
+    select coalesce(json_agg(json_build_object(
+      'itemId', i.id,
+      'problem', case when i.condition <> 'available' then i.condition::text else 'overdue' end
+    ) order by i.id), '[]')
+    from inventory_allocations a join inventory_items i on i.id = a.inventory_item_id
+    where a.booking_id = b.id and (i.condition <> 'available' or ${itemIsOverdue})
+  ) else '[]' end as "problems"`;
+
+const from = sql`from bookings b join costumes c on c.id = b.costume_id join profiles p on p.id = b.customer_id`;
+const listOf = (values: readonly string[]) => sql.join(values.map((value) => sql`${value}`), sql`, `);
+/** Символи % та _ у пошуку мають означати самі себе. */
+const contains = (text: string) => `%${text.replace(/[\\%_]/g, '\\$&')}%`;
+
+const itemState = sql`case
+  when i.condition <> 'available' then i.condition::text
+  when ${itemIsOverdue} then 'overdue'
+  when exists (
+    select 1 from inventory_allocations a join bookings b on b.id = a.booking_id
+    where a.inventory_item_id = i.id and b.status = 'issued'
+  ) then 'rented'
+  when exists (
+    select 1 from inventory_allocations a join bookings b on b.id = a.booking_id
+    where a.inventory_item_id = i.id and b.status = 'returned' and a.occupied_period @> now()
+  ) then 'cleaning'
+  else 'free'
+end`;
+
+const itemColumns = sql`
+  i.id::int as "id", i.code as "code", i.name as "name", i.color as "color", i.size as "size",
+  i.daily_price as "dailyPrice", i.condition as "condition", ${itemState} as "state",
+  case when i.condition <> 'available' then (
+    select nullif(cr.note, '') from condition_reports cr
+    where cr.inventory_item_id = i.id and cr.state <> 'ok'
+    order by cr.booking_id desc limit 1
+  ) end as "note",
+  (
+    select coalesce(json_agg(b.id order by b.start_date), '[]')
+    from inventory_allocations a join bookings b on b.id = a.booking_id
+    where a.inventory_item_id = i.id and a.released_at is null and b.status in ('pending', 'confirmed')
+  ) as "bookingIds"`;
+
+/** Читання для кабінету менеджера. Зміни виконує RentalService. */
+@Injectable()
+export class ManagerQueries {
+  constructor(@Inject(DB) private readonly db: Database) {}
+
+  async bookings({ tab, q, page }: ManagerBookingsQuery): Promise<ManagerBookingsPage> {
+    const filters = [sql`${currentStatus} in (${listOf(BOOKING_TABS[tab])})`];
+    if (q) {
+      filters.push(sql`(b.id::text = ${q.replace(/^№/, '')} or p.email ilike ${contains(q)} or p.full_name ilike ${contains(q)})`);
+    }
+    const where = sql.join(filters, sql` and `);
+    const [items, total, counts] = await Promise.all([
+      this.db.execute<ManagerBooking>(sql`
+        select ${managerColumns} ${from} where ${where}
+        order by ${this.order(tab)} limit ${PAGE_SIZE} offset ${(page - 1) * PAGE_SIZE}`),
+      this.db.execute<{ total: number }>(sql`select count(*)::int as total ${from} where ${where}`),
+      this.db.execute<{ status: string; count: number }>(sql`
+        select ${currentStatus} as status, count(*)::int as count from bookings b group by 1`),
+    ]);
+    const countOf = (statuses: readonly string[]) =>
+      counts.rows.filter((row) => statuses.includes(row.status)).reduce((sum, row) => sum + row.count, 0);
+    return {
+      items: items.rows,
+      total: total.rows[0]!.total,
+      page,
+      pageSize: PAGE_SIZE,
+      counts: Object.fromEntries(Object.entries(BOOKING_TABS).map(([name, statuses]) => [name, countOf(statuses)])),
+    };
+  }
+
+  async booking(id: number): Promise<ManagerBookingDetails> {
+    const { rows } = await this.db.execute<ManagerBookingDetails>(sql`
+      select ${managerColumns},
+        (
+          select coalesce(json_agg(json_build_object(
+            'status', h.status, 'changedAt', h.changed_at, 'changedBy', coalesce(by.full_name, by.email)
+          ) order by h.id), '[]')
+          from booking_status_history h left join profiles by on by.id = h.changed_by
+          where h.booking_id = b.id
+        ) as "history"
+      ${from} where b.id = ${id}`);
+    if (!rows[0]) throw new NotFoundException('Такої броні немає');
+    return rows[0];
+  }
+
+  async items({ q, state, page }: InventoryQuery): Promise<InventoryPage> {
+    const filters = [sql`true`];
+    if (q) filters.push(sql`(i.name ilike ${contains(q)} or i.code ilike ${contains(q)} or i.color ilike ${contains(q)})`);
+    if (state) filters.push(sql`${itemState} = ${state}`);
+    const where = sql.join(filters, sql` and `);
+    const [items, total] = await Promise.all([
+      this.db.execute<InventoryItem>(sql`
+        select ${itemColumns} from inventory_items i where ${where}
+        order by i.name, i.code limit ${PAGE_SIZE} offset ${(page - 1) * PAGE_SIZE}`),
+      this.db.execute<{ total: number }>(sql`select count(*)::int as total from inventory_items i where ${where}`),
+    ]);
+    return { items: items.rows, total: total.rows[0]!.total, page, pageSize: PAGE_SIZE };
+  }
+
+  async setCondition(id: number, { condition }: ItemConditionChange): Promise<InventoryItem> {
+    await this.db.execute(sql`update inventory_items set condition = ${condition} where id = ${id}`);
+    const { rows } = await this.db.execute<InventoryItem>(sql`select ${itemColumns} from inventory_items i where i.id = ${id}`);
+    if (!rows[0]) throw new NotFoundException('Такої речі немає');
+    return rows[0];
+  }
+
+  async analytics(months: number): Promise<Analytics> {
+    const start = sql`(date_trunc('month', ${today}) - make_interval(months => ${months - 1}))::date`;
+    const paid = sql`b.status in ('issued', 'returned') and b.start_date between ${start} and ${today}`;
+    const [now, revenue, occupancy, topCostumes] = await Promise.all([
+      this.db.execute<Analytics['today']>(sql`
+        select count(*) filter (where status = 'pending')::int as "pending",
+          count(*) filter (where status = 'confirmed' and ${today} between start_date and end_date)::int as "toIssue",
+          count(*) filter (where status = 'issued')::int as "issued",
+          count(*) filter (where status = 'issued' and end_date < ${today})::int as "overdue",
+          (select count(*)::int from inventory_items where condition = 'repair') as "inRepair"
+        from bookings`),
+      this.db.execute<Analytics['revenue'][number]>(sql`
+        select to_char(m, 'YYYY-MM') as "month", coalesce(sum(b.total_price), 0)::int as "total", count(b.id)::int as "bookings"
+        from generate_series(${start}::timestamp, ${today}::timestamp, interval '1 month') m
+        left join bookings b on ${paid} and date_trunc('month', b.start_date::timestamp) = m
+        group by m order by m`),
+      this.db.execute<Analytics['occupancy'][number]>(sql`
+        select ct.name as "name", count(*)::int as "items",
+          round(100.0 * sum(coalesce(busy.days, 0)) / (count(*) * (${today} - ${start} + 1)), 1)::float as "percent"
+        from inventory_items i
+        join component_types ct on ct.id = i.component_type_id
+        left join lateral (
+          select sum(least(b.end_date, ${today}) - greatest(b.start_date, ${start}) + 1) as days
+          from inventory_allocations a join bookings b on b.id = a.booking_id
+          where a.inventory_item_id = i.id and b.status in ('issued', 'returned')
+            and b.start_date <= ${today} and b.end_date >= ${start}
+        ) busy on true
+        where i.condition <> 'retired'
+        group by ct.id order by "percent" desc, ct.name limit 10`),
+      this.db.execute<Analytics['topCostumes'][number]>(sql`
+        select c.id::int as "id", c.title as "title", count(*)::int as "bookings", sum(b.total_price)::int as "total"
+        from bookings b join costumes c on c.id = b.costume_id
+        where ${paid}
+        group by c.id order by "bookings" desc, "total" desc, c.id limit 5`),
+    ]);
+    return { today: now.rows[0]!, revenue: revenue.rows, occupancy: occupancy.rows, topCostumes: topCostumes.rows };
+  }
+
+  private order(tab: BookingTab): SQL {
+    if (tab === 'closed') return sql`b.id desc`;
+    // Згори те, що горить: найближча видача або найдавніше повернення.
+    return tab === 'issued' ? sql`b.end_date, b.id` : sql`b.start_date, b.id`;
+  }
+}

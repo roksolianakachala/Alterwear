@@ -1,0 +1,142 @@
+import { z } from 'zod';
+import { BOOKING_STATUSES, bookingSchema, kitItemSchema } from './bookings.js';
+
+/** Вкладки кабінету: які статуси показує кожна. */
+export const BOOKING_TABS = {
+  pending: ['pending'],
+  confirmed: ['confirmed'],
+  issued: ['issued'],
+  closed: ['returned', 'cancelled', 'rejected', 'expired'],
+} as const;
+export type BookingTab = keyof typeof BOOKING_TABS;
+
+export const managerBookingsQuerySchema = z.object({
+  tab: z.enum(Object.keys(BOOKING_TABS) as [BookingTab, ...BookingTab[]]).default('pending'),
+  /** Номер броні, ім'я або пошта клієнта. */
+  q: z.string().trim().max(80).optional(),
+  page: z.coerce.number().int().min(1).max(1000).default(1),
+});
+
+/** Чому річ не можна видати. */
+export const ITEM_PROBLEMS = ['repair', 'retired', 'overdue'] as const;
+
+export const managerBookingSchema = bookingSchema.extend({
+  customer: z.object({ fullName: z.string().nullable(), email: z.string() }),
+  /** Скільки днів клієнт тримає костюм понад строк. */
+  daysOverdue: z.number().int(),
+  problems: z.array(z.object({ itemId: z.number().int(), problem: z.enum(ITEM_PROBLEMS) })),
+});
+
+export const managerBookingDetailsSchema = managerBookingSchema.extend({
+  history: z.array(z.object({ status: z.enum(BOOKING_STATUSES), changedAt: z.string(), changedBy: z.string().nullable() })),
+});
+
+export const managerBookingsPageSchema = z.object({
+  items: z.array(managerBookingSchema),
+  total: z.number().int(),
+  page: z.number().int(),
+  pageSize: z.number().int(),
+  /** Кількість броней у кожній вкладці без урахування пошуку. */
+  counts: z.record(z.string(), z.number().int()),
+});
+
+export const RETURN_STATES = ['ok', 'damaged', 'lost'] as const;
+
+export const returnRequestSchema = z.object({
+  items: z
+    .array(
+      z
+        .object({
+          itemId: z.number().int().positive(),
+          state: z.enum(RETURN_STATES),
+          note: z.string().trim().max(300).default(''),
+          /** Скільки утримати із застави за цю річ, у копійках. */
+          charge: z.number().int().nonnegative('Сума не може бути від’ємною').default(0),
+        })
+        .superRefine(({ state, note, charge }, ctx) => {
+          if (state === 'damaged' && !note) ctx.addIssue({ code: 'custom', path: ['note'], message: 'Опишіть пошкодження' });
+          if (state === 'ok' && charge > 0) {
+            ctx.addIssue({ code: 'custom', path: ['charge'], message: 'За справну річ нічого не утримують' });
+          }
+        }),
+    )
+    .min(1)
+    .max(20),
+  lateFee: z.number().int().nonnegative('Сума не може бути від’ємною').default(0),
+});
+
+export const replacementRequestSchema = z.object({
+  oldItemId: z.number().int().positive(),
+  newItemId: z.number({ error: 'Виберіть річ на заміну' }).int().positive(),
+  reason: z.string().trim().min(3, 'Поясніть клієнту причину').max(300),
+});
+/** Клієнт погоджує або відхиляє, менеджер може відкликати. */
+export const replacementDecisionSchema = z.object({ status: z.enum(['accepted', 'declined', 'cancelled']) });
+
+export const replacementOptionSchema = kitItemSchema.extend({
+  isSameSize: z.boolean(),
+  /** Чому річ не пасує до решти комплекту. */
+  conflict: z.string().nullable(),
+});
+
+export const ITEM_STATES = ['free', 'rented', 'overdue', 'cleaning', 'repair', 'retired'] as const;
+export const ITEM_CONDITIONS = ['available', 'repair', 'retired'] as const;
+
+export const inventoryQuerySchema = z.object({
+  q: z.string().trim().max(80).optional(),
+  state: z.enum(ITEM_STATES).optional(),
+  page: z.coerce.number().int().min(1).max(1000).default(1),
+});
+
+export const inventoryItemSchema = kitItemSchema.extend({
+  dailyPrice: z.number().int(),
+  condition: z.enum(ITEM_CONDITIONS),
+  state: z.enum(ITEM_STATES),
+  /** Остання примітка про пошкодження. */
+  note: z.string().nullable(),
+  /** Майбутні броні з цією річчю. */
+  bookingIds: z.array(z.number().int()),
+});
+export const inventoryPageSchema = z.object({
+  items: z.array(inventoryItemSchema),
+  total: z.number().int(),
+  page: z.number().int(),
+  pageSize: z.number().int(),
+});
+export const itemConditionChangeSchema = z.object({ condition: z.enum(ITEM_CONDITIONS) });
+
+export const ANALYTICS_PERIODS = [3, 6, 12] as const;
+export const analyticsQuerySchema = z.object({
+  months: z.coerce.number().pipe(z.literal([...ANALYTICS_PERIODS])).default(6),
+});
+
+export const analyticsSchema = z.object({
+  today: z.object({
+    pending: z.number().int(),
+    toIssue: z.number().int(),
+    issued: z.number().int(),
+    overdue: z.number().int(),
+    inRepair: z.number().int(),
+  }),
+  /** Лише видані й повернені костюми. Місяць визначає дата видачі. */
+  revenue: z.array(z.object({ month: z.string(), total: z.number().int(), bookings: z.number().int() })),
+  /** Частка днів, коли речі цього виду були в оренді. */
+  occupancy: z.array(z.object({ name: z.string(), percent: z.number(), items: z.number().int() })),
+  topCostumes: z.array(z.object({ id: z.number().int(), title: z.string(), bookings: z.number().int(), total: z.number().int() })),
+});
+
+export type ManagerBookingsQuery = z.infer<typeof managerBookingsQuerySchema>;
+export type ManagerBooking = z.infer<typeof managerBookingSchema>;
+export type ManagerBookingDetails = z.infer<typeof managerBookingDetailsSchema>;
+export type ManagerBookingsPage = z.infer<typeof managerBookingsPageSchema>;
+export type ReturnRequest = z.infer<typeof returnRequestSchema>;
+export type ReplacementRequest = z.infer<typeof replacementRequestSchema>;
+export type ReplacementDecision = z.infer<typeof replacementDecisionSchema>;
+export type ReplacementOption = z.infer<typeof replacementOptionSchema>;
+export type ItemState = (typeof ITEM_STATES)[number];
+export type ItemProblem = (typeof ITEM_PROBLEMS)[number];
+export type InventoryQuery = z.infer<typeof inventoryQuerySchema>;
+export type InventoryItem = z.infer<typeof inventoryItemSchema>;
+export type InventoryPage = z.infer<typeof inventoryPageSchema>;
+export type ItemConditionChange = z.infer<typeof itemConditionChangeSchema>;
+export type Analytics = z.infer<typeof analyticsSchema>;
