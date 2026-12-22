@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router';
 import { costumeOptions } from '@/entities/costume/queries';
+import { BookingForm } from '@/features/booking/booking-form';
 import { ApiError } from '@/shared/api/http';
 import { formatPrice } from '@/shared/lib/format';
 import { usePageTitle } from '@/shared/lib/use-page-title';
@@ -29,7 +30,7 @@ export function CostumePage() {
   const [image] = costume.images;
   return (
     <article className="mt-4 grid items-start gap-8 lg:grid-cols-2 lg:gap-14">
-      {image && <img src={image.url} alt={image.alt} className="max-h-[80vh] w-full rounded-3xl object-cover" />}
+      {image && <img src={image.url} alt={image.alt} className="max-h-[80vh] w-full rounded-3xl object-cover lg:sticky lg:top-6" />}
       <div>
         <ul className="flex flex-wrap gap-x-4 gap-y-1">
           {costume.themes.map((theme) => (
@@ -58,7 +59,9 @@ export function CostumePage() {
           </div>
         </dl>
 
-        <h2 className="mt-8 text-xl">Що входить</h2>
+        <BookingForm key={costume.id} costume={costume} />
+
+        <h2 className="mt-10 text-xl">Що входить</h2>
         <ul className="mt-3 divide-y divide-line">
           {costume.components.map((component) => (
             <li key={component.name} className="flex flex-wrap items-baseline justify-between gap-x-4 py-3">

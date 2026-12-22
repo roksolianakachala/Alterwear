@@ -1,4 +1,4 @@
-import { SIZES } from '@alterwear/shared';
+import { kyivDate, SIZES } from '@alterwear/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { themesOptions } from '@/entities/costume/queries';
@@ -12,7 +12,6 @@ const priceOptions = [
   { label: 'До 500 грн', value: '50000' },
 ];
 
-const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Kyiv' });
 const labelClass = 'mb-1.5 block text-sm font-semibold';
 
 export function CatalogFilters({ filters }: { filters: ReturnType<typeof useCatalogFilters> }) {
@@ -70,7 +69,7 @@ export function CatalogFilters({ filters }: { filters: ReturnType<typeof useCata
             <input
               type="date"
               className={`${inputClass} text-ink`}
-              min={today()}
+              min={kyivDate()}
               value={value('from')}
               onChange={(e) => {
                 const from = e.target.value;
@@ -84,7 +83,7 @@ export function CatalogFilters({ filters }: { filters: ReturnType<typeof useCata
             <input
               type="date"
               className={`${inputClass} text-ink`}
-              min={value('from') || today()}
+              min={value('from') || kyivDate()}
               value={value('to')}
               onChange={(e) => {
                 const to = e.target.value;
