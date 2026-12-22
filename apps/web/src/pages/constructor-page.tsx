@@ -1,16 +1,19 @@
-import { HOLD_MINUTES, kyivDate, lookRequestSchema, SIZES, type LookChoice, type LookResult } from '@alterwear/shared';
+import { lookRequestSchema, SIZES, type LookChoice, type LookResult } from '@alterwear/shared';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { lazy, Suspense } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { modelOf, pictureOf } from '@/entities/costume/models';
 import { catalogOptions } from '@/entities/costume/queries';
 import { decodeChoices, encodeChoices } from '@/entities/look/looks';
+import { useRules } from '@/entities/rules/rules';
 import { useSession } from '@/entities/session/session';
+import { AvailabilityPanel } from '@/features/booking/availability-panel';
 import { PriceSummary } from '@/features/booking/price-summary';
 import { useHold } from '@/features/booking/use-hold';
 import { PartPicker } from '@/features/look-builder/part-picker';
 import { SaveLook } from '@/features/look-builder/save-look';
 import { api } from '@/shared/api/http';
+import { plural } from '@/shared/lib/format';
 import { usePageTitle } from '@/shared/lib/use-page-title';
 import { Button } from '@/shared/ui/button';
 import { inputClass } from '@/shared/ui/field';
@@ -27,6 +30,7 @@ export function ConstructorPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const hold = useHold();
+  const { holdMinutes } = useRules();
   const catalog = useQuery(catalogOptions('pageSize=48'));
 
   const costumes = catalog.data?.items.filter((item) => item.sizes.length > 0) ?? [];
@@ -96,7 +100,6 @@ export function ConstructorPage() {
       )
     )?.color;
   const colors = new Map(data?.parts.map((part) => [part.name, colorOf(part.componentId) ?? '']));
-  const dateError = (from || to) && !parsed.success ? parsed.error.issues[0]?.message : null;
 
   const book = () => {
     if (status !== 'signed-in') navigate(`/login?next=${encodeURIComponent(location.pathname + location.search)}`);
@@ -166,37 +169,7 @@ export function ConstructorPage() {
                 ))}
               </div>
             </fieldset>
-            <label>
-              <span className={labelClass}>Видача</span>
-              <input
-                type="date"
-                className={inputClass}
-                min={kyivDate()}
-                value={from}
-                onChange={(event) => {
-                  const start = event.target.value;
-                  update({ from: start, to: start && to >= start ? to : start });
-                }}
-              />
-            </label>
-            <label>
-              <span className={labelClass}>Повернення</span>
-              <input
-                type="date"
-                className={inputClass}
-                min={from || kyivDate()}
-                value={to}
-                onChange={(event) =>
-                  update({ to: event.target.value, from: event.target.value ? from || event.target.value : '' })
-                }
-              />
-            </label>
           </div>
-          {dateError && (
-            <p role="alert" className="mt-2 text-accent">
-              {dateError}
-            </p>
-          )}
 
           <div className="mt-7">
             {data?.parts.map((part) => (
@@ -214,9 +187,26 @@ export function ConstructorPage() {
             ))}
           </div>
 
-          <section aria-live="polite" className="rounded-3xl bg-surface p-5 sm:p-7">
+          <fieldset className="mb-7 border-t border-line pt-5">
+            <legend className="float-left w-full font-semibold">Дати</legend>
+            <div className="clear-both">
+              <AvailabilityPanel
+                key={costume.id}
+                costumeId={costume.id}
+                size={size}
+                choices={choices}
+                from={from}
+                to={to}
+                onDates={(start, end) => update({ from: start, to: end })}
+                onVariant={(variant) => update({ size: variant.size, parts: encodeChoices(variant.choices) })}
+              />
+            </div>
+          </fieldset>
+
+          <section aria-live="polite" className="rounded-3xl bg-surface p-5 empty:hidden sm:p-7">
             {composed.isError && <p className="text-accent">{composed.error.message}</p>}
-            {problems.length > 0 && (
+            {/* Коли дати вибрано, причини й варіанти показує календар. */}
+            {problems.length > 0 && !(from && to) && (
               <div className="mb-5 rounded-2xl bg-accent/15 p-4">
                 <p className="font-semibold">Цей образ зібрати не вийде</p>
                 <ul className="mt-1">
@@ -234,7 +224,7 @@ export function ConstructorPage() {
                     </Button>
                   </>
                 ) : (
-                  <p className="mt-3">Іншого варіанта на ці дати теж немає. Спробуйте інші дати або розмір.</p>
+                  <p className="mt-3">Іншого варіанта на ці дати немає. Спробуйте інший розмір.</p>
                 )}
               </div>
             )}
@@ -250,7 +240,7 @@ export function ConstructorPage() {
                     {hold.isPending
                       ? 'Резервуємо…'
                       : status === 'signed-in'
-                        ? `Зарезервувати на ${HOLD_MINUTES} хвилин`
+                        ? `Зарезервувати на ${plural(holdMinutes, 'хвилину', 'хвилини', 'хвилин')}`
                         : 'Увійти й забронювати'}
                   </Button>
                 ) : (

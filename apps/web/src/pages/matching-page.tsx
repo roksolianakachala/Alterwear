@@ -1,15 +1,10 @@
-import {
-  HOLD_MINUTES,
-  type Match,
-  type MatchingOptions,
-  type MatchingRequest,
-  type MatchingResult,
-} from '@alterwear/shared';
+import { type Match, type MatchingOptions, type MatchingRequest, type MatchingResult } from '@alterwear/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { themesOptions } from '@/entities/costume/queries';
 import { measurementsOptions } from '@/entities/session/measurements';
+import { useRules } from '@/entities/rules/rules';
 import { useSession } from '@/entities/session/session';
 import { useHold } from '@/features/booking/use-hold';
 import { MatchCard } from '@/features/matching/match-card';
@@ -100,6 +95,7 @@ function Matches({ request, matches }: { request: MatchingRequest; matches: Matc
   const navigate = useNavigate();
   const location = useLocation();
   const hold = useHold();
+  const { holdMinutes } = useRules();
 
   const book = ({ costume, items }: Match) => {
     if (status !== 'signed-in') {
@@ -127,7 +123,7 @@ function Matches({ request, matches }: { request: MatchingRequest; matches: Matc
                     ? 'Увійти й забронювати'
                     : hold.isPending && isThis
                       ? 'Резервуємо…'
-                      : `Зарезервувати на ${HOLD_MINUTES} хвилин`
+                      : `Зарезервувати на ${plural(holdMinutes, 'хвилину', 'хвилини', 'хвилин')}`
                 }
                 error={isThis && hold.isError ? hold.error.message : undefined}
                 onBook={() => book(match)}

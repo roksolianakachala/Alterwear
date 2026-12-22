@@ -1,23 +1,12 @@
-import {
-  addDays,
-  bookingRequestSchema,
-  HOLD_MINUTES,
-  kyivDate,
-  rentalDays,
-  SIZES,
-  type CostumeDetails,
-  type Quote,
-  type Size,
-} from '@alterwear/shared';
+import { bookingRequestSchema, SIZES, type CostumeDetails, type Quote, type Size } from '@alterwear/shared';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
-import { AvailabilityCalendar, lastDayOf, monthOf } from '@/entities/booking/availability-calendar';
-import { availabilityOptions } from '@/entities/booking/queries';
+import { useRules } from '@/entities/rules/rules';
 import { useSession } from '@/entities/session/session';
-import { api } from '@/shared/api/http';
-import { formatDate, formatPeriod, formatPrice } from '@/shared/lib/format';
+import { api, ApiError } from '@/shared/api/http';
+import { formatPrice, plural } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/button';
+import { AvailabilityPanel } from './availability-panel';
 import { PriceSummary } from './price-summary';
 import { useHold } from './use-hold';
 
@@ -32,7 +21,7 @@ export function BookingForm({ costume }: { costume: CostumeDetails }) {
   const from = params.get('from') ?? '';
   const to = params.get('to') ?? '';
   const extras = (params.get('extras') ?? '').split(',').filter(Boolean).map(Number);
-  const [month, setMonth] = useState(() => monthOf(from > kyivDate() ? from : kyivDate()));
+  const { holdMinutes } = useRules();
 
   const update = (changes: Record<string, string>) =>
     setParams(
@@ -51,10 +40,6 @@ export function BookingForm({ costume }: { costume: CostumeDetails }) {
   const request = parsed.success ? parsed.data : null;
   const requestJson = JSON.stringify(request);
 
-  const availability = useQuery({
-    ...availabilityOptions(costume.id, size ?? 'M', month, lastDayOf(month)),
-    enabled: size !== undefined,
-  });
   const quote = useQuery({
     queryKey: ['quote', requestJson],
     queryFn: ({ signal }) => api<Quote>('/bookings/quote', { method: 'POST', body: request, signal }),
@@ -69,10 +54,6 @@ export function BookingForm({ costume }: { costume: CostumeDetails }) {
     hold.reset();
     update(changes);
   };
-  const moveTo = (start: string) => {
-    change({ from: start, to: addDays(start, rentalDays(from, to) - 1) });
-    setMonth(monthOf(start));
-  };
   const submit = () => {
     if (status !== 'signed-in') {
       navigate(`/login?next=${encodeURIComponent(location.pathname + location.search)}`);
@@ -86,8 +67,6 @@ export function BookingForm({ costume }: { costume: CostumeDetails }) {
   }
 
   const optional = costume.components.filter((component) => !component.required);
-  const nearestFrom = quote.data?.nearestFrom;
-  const dateError = size && from && !parsed.success ? parsed.error.issues[0]?.message : null;
 
   return (
     <section className="mt-8 rounded-3xl bg-surface p-5 sm:p-7">
@@ -114,29 +93,6 @@ export function BookingForm({ costume }: { costume: CostumeDetails }) {
 
       {size && (
         <>
-          <fieldset className="mt-6">
-            <legend className="font-semibold">Дати</legend>
-            <p className="mb-2 text-sm text-muted">
-              {from ? formatPeriod(from, to) : 'Натисніть день видачі, потім день повернення.'}
-            </p>
-            {availability.isError ? (
-              <p role="alert" className="text-accent">
-                {availability.error.message}
-              </p>
-            ) : (
-              <div className={availability.data ? '' : 'pointer-events-none opacity-50'}>
-                <AvailabilityCalendar
-                  month={month}
-                  onMonthChange={setMonth}
-                  busyDates={new Set(availability.data?.busyDates)}
-                  from={from}
-                  to={to}
-                  onSelect={(start, end) => change({ from: start, to: end })}
-                />
-              </div>
-            )}
-          </fieldset>
-
           {optional.length > 0 && (
             <fieldset className="mt-6">
               <legend className="mb-1 font-semibold">Додати до образу</legend>
@@ -150,10 +106,7 @@ export function BookingForm({ costume }: { costume: CostumeDetails }) {
                       checked={isChosen}
                       onChange={() =>
                         change({
-                          extras: (isChosen
-                            ? extras.filter((id) => id !== component.id)
-                            : [...extras, component.id]
-                          ).join(','),
+                          extras: (isChosen ? extras.filter((id) => id !== component.id) : [...extras, component.id]).join(','),
                         })
                       }
                     />
@@ -164,25 +117,36 @@ export function BookingForm({ costume }: { costume: CostumeDetails }) {
               })}
             </fieldset>
           )}
+
+          <fieldset className="mt-6">
+            <legend className="font-semibold">Дати</legend>
+            <AvailabilityPanel
+              costumeId={costume.id}
+              size={size}
+              choices={extras.map((componentId) => ({ componentId }))}
+              from={from}
+              to={to}
+              onDates={(start, end) => change({ from: start, to: end })}
+              onVariant={(variant) =>
+                change({
+                  size: variant.size,
+                  extras: optional
+                    .filter(({ id }) => variant.choices.some(({ componentId }) => componentId === id))
+                    .map(({ id }) => id)
+                    .join(','),
+                })
+              }
+            />
+          </fieldset>
         </>
       )}
 
       <div aria-live="polite" className="mt-6">
-        {dateError && <p className="text-accent">{dateError}</p>}
-        {quote.isError && <p className="text-accent">{quote.error.message}</p>}
-        {request && quote.data?.price && <PriceSummary price={quote.data.price} />}
-        {request && quote.data && !quote.data.price && (
-          <div className="rounded-2xl bg-accent/15 p-4">
-            <p>На ці дати немає повного комплекту.</p>
-            {nearestFrom ? (
-              <button type="button" className="mt-1 font-semibold underline" onClick={() => moveTo(nearestFrom)}>
-                Вибрати найближчі вільні: з {formatDate(nearestFrom)}
-              </button>
-            ) : (
-              <p className="mt-1">Найближчі пів року теж зайняті. Спробуйте інший розмір.</p>
-            )}
-          </div>
+        {/* Помилку в датах уже пояснив календар. */}
+        {request && quote.isError && !(quote.error instanceof ApiError && quote.error.status === 400) && (
+          <p className="text-accent">{quote.error.message}</p>
         )}
+        {request && quote.data?.price && <PriceSummary price={quote.data.price} />}
         {hold.isError && (
           <p role="alert" className="mt-3 text-accent">
             {hold.error.message}
@@ -196,7 +160,7 @@ export function BookingForm({ costume }: { costume: CostumeDetails }) {
             {hold.isPending
               ? 'Резервуємо…'
               : status === 'signed-in'
-                ? `Зарезервувати на ${HOLD_MINUTES} хвилин`
+                ? `Зарезервувати на ${plural(holdMinutes, 'хвилину', 'хвилини', 'хвилин')}`
                 : 'Увійти й забронювати'}
           </Button>
           <p className="mt-3 text-center text-sm text-muted">Оплата під час видачі костюма.</p>

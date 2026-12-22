@@ -30,10 +30,10 @@ export const usersOptions = (search: string) =>
     staleTime: 0,
     placeholderData: keepPreviousData,
   });
-export const logOptions = (page: string) =>
+export const logOptions = (by: string, page: string) =>
   queryOptions({
-    queryKey: [...adminKey, 'log', page],
-    queryFn: ({ signal }) => api<LogPage>(`/admin/log?page=${page}`, { signal }),
+    queryKey: [...adminKey, 'log', by, page],
+    queryFn: ({ signal }) => api<LogPage>(`/admin/log?by=${by}&page=${page}`, { signal }),
     staleTime: 0,
     placeholderData: keepPreviousData,
   });

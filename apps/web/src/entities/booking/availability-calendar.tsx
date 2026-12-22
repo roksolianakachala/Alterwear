@@ -1,4 +1,4 @@
-import { addDays, BOOKING_HORIZON_DAYS, kyivDate } from '@alterwear/shared';
+import { addDays, kyivDate, type Availability, type DayStatus } from '@alterwear/shared';
 import { formatDate } from '@/shared/lib/format';
 
 const WEEKDAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд'];
@@ -13,22 +13,38 @@ const shiftMonth = (month: string, delta: number) => {
 };
 export const lastDayOf = (month: string) => addDays(shiftMonth(month, 1), -1);
 
+/** Стан видно не лише за кольором: у часткових днів пунктирна рамка, зайняті закреслено. */
+const statuses: Record<DayStatus, { label: string; className: string }> = {
+  free: { label: 'вільно', className: 'bg-emerald-400/20 text-emerald-200' },
+  alternative: {
+    label: 'є з іншою комплектацією',
+    className: 'border border-dashed border-yellow-300 bg-yellow-300/15 text-yellow-100',
+  },
+  busy: { label: 'зайнято', className: 'bg-red-500/25 text-red-200 line-through' },
+  closed: { label: 'вибрати не можна', className: 'text-muted/50' },
+};
+
 type Props = {
   month: string;
   onMonthChange: (month: string) => void;
-  busyDates: ReadonlySet<string>;
+  days: Availability['days'] | undefined;
+  /** Останній день, на який приймають бронь. */
+  horizon: string;
   from: string;
   to: string;
   onSelect: (from: string, to: string) => void;
 };
 
-/** Перше натискання вибирає день видачі, друге день повернення. */
-export function AvailabilityCalendar({ month, onMonthChange, busyDates, from, to, onSelect }: Props) {
+/**
+ * Перше натискання вибирає день видачі, друге день повернення.
+ * Зайнятий день теж можна вибрати: тоді сайт порадить інші дати й комплекти.
+ */
+export function AvailabilityCalendar({ month, onMonthChange, days, horizon, from, to, onSelect }: Props) {
   const today = kyivDate();
-  const horizon = addDays(today, BOOKING_HORIZON_DAYS);
   const last = lastDayOf(month);
-  const days = Array.from({ length: Number(last.slice(8)) }, (_, index) => addDays(month, index));
+  const dates = Array.from({ length: Number(last.slice(8)) }, (_, index) => addDays(month, index));
   const offset = (new Date(month).getUTCDay() + 6) % 7;
+  const statusOf = new Map(days?.map(({ date, status }) => [date, status]));
 
   const pick = (day: string) => {
     const startsAgain = !from || from !== to || day < from;
@@ -61,30 +77,29 @@ export function AvailabilityCalendar({ month, onMonthChange, busyDates, from, to
           →
         </button>
       </div>
-      <div className="mt-1 grid grid-cols-7 text-center text-sm text-muted" aria-hidden="true">
+      <div className="mt-1 grid grid-cols-7 gap-1 text-center text-sm text-muted" aria-hidden="true">
         {WEEKDAYS.map((day) => (
           <span key={day} className="py-1">
             {day}
           </span>
         ))}
       </div>
-      <div className="grid grid-cols-7 gap-y-1">
-        {days.map((day, index) => {
-          const isBusy = busyDates.has(day);
+      <div className="grid grid-cols-7 gap-1">
+        {dates.map((day, index) => {
+          const status = statusOf.get(day) ?? 'closed';
+          const { label, className } = statuses[status];
           const isSelected = Boolean(from) && day >= from && day <= to;
           return (
             <button
               key={day}
               type="button"
               style={index === 0 ? { gridColumnStart: offset + 1 } : undefined}
-              disabled={isBusy || day < today || day > horizon}
+              disabled={status === 'closed'}
               aria-pressed={isSelected}
-              aria-label={`${formatDate(day)}${isBusy ? ', зайнято' : ''}`}
+              aria-label={`${formatDate(day)}, ${label}`}
               onClick={() => pick(day)}
-              className={`h-11 transition ${
-                isSelected
-                  ? `bg-ink font-semibold text-ground ${day === from ? 'rounded-l-full' : ''} ${day === to ? 'rounded-r-full' : ''}`
-                  : `rounded-full enabled:hover:bg-line disabled:text-muted/50 ${isBusy ? 'line-through' : ''}`
+              className={`h-11 rounded-lg transition enabled:hover:brightness-150 ${className} ${
+                isSelected ? 'font-bold ring-2 ring-ink' : ''
               }`}
             >
               {Number(day.slice(8))}
@@ -92,6 +107,16 @@ export function AvailabilityCalendar({ month, onMonthChange, busyDates, from, to
           );
         })}
       </div>
+      <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-sm text-muted">
+        {Object.entries(statuses).map(([status, { label, className }]) => (
+          <li key={status} className="flex items-center gap-2">
+            <span aria-hidden="true" className={`grid size-6 place-items-center rounded-md text-xs ${className}`}>
+              7
+            </span>
+            {label}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

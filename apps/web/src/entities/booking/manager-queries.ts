@@ -2,16 +2,35 @@ import type {
   Analytics,
   Calendar,
   Cash,
+  ExceptionsPage,
   KitItem,
   InventoryPage,
   ManagerBookingDetails,
   ManagerBookingsPage,
+  Overview,
 } from '@alterwear/shared';
 import { keepPreviousData, queryOptions } from '@tanstack/react-query';
 import { api } from '@/shared/api/http';
 
 /** Ключ починається з 'me', тому після виходу ці дані зникають із пам'яті. */
 export const managerKey = ['me', 'manager'] as const;
+
+/** Огляд відкритий увесь день, тому оновлюється сам. */
+export const overviewOptions = queryOptions({
+  queryKey: [...managerKey, 'overview'],
+  queryFn: ({ signal }) => api<Overview>('/manager/overview', { signal }),
+  staleTime: 0,
+  refetchInterval: 60_000,
+});
+
+export const exceptionsOptions = (state: 'open' | 'resolved', page: string) =>
+  queryOptions({
+    queryKey: [...managerKey, 'exceptions', state, page],
+    queryFn: ({ signal }) => api<ExceptionsPage>(`/manager/exceptions?state=${state}&page=${page}`, { signal }),
+    staleTime: 0,
+    refetchInterval: 60_000,
+    placeholderData: keepPreviousData,
+  });
 
 export const managerBookingsOptions = (search: string) =>
   queryOptions({
