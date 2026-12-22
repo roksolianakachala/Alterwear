@@ -1,10 +1,15 @@
 import { z } from 'zod';
+import { withPassword } from './db/connection-string.js';
 
 /** Сервер не запуститься з неправильними налаштуваннями й одразу скаже, що не так. */
 const environmentSchema = z.object({
   PORT: z.coerce.number().int().default(3000),
-  WEB_ORIGIN: z.url().default('http://localhost:5173'),
+  WEB_ORIGIN: z
+    .url()
+    .default('http://localhost:5173')
+    .transform((url) => new URL(url).origin),
   DATABASE_URL: z.string().min(1, 'Немає DATABASE_URL. Скопіюйте .env.example у .env'),
+  DATABASE_PASSWORD: z.string().optional(),
   SUPABASE_URL: z
     .union([z.literal(''), z.url()])
     .optional()
@@ -14,5 +19,6 @@ const environmentSchema = z.object({
 export function validateEnvironment(raw: Record<string, unknown>) {
   const result = environmentSchema.safeParse(raw);
   if (!result.success) throw new Error(`Помилка в налаштуваннях:\n${z.prettifyError(result.error)}`);
-  return result.data;
+  const { DATABASE_PASSWORD, ...settings } = result.data;
+  return { ...settings, DATABASE_URL: withPassword(settings.DATABASE_URL, DATABASE_PASSWORD) };
 }

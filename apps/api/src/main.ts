@@ -4,8 +4,9 @@ import { NestFactory } from '@nestjs/core';
 import { Logger } from 'nestjs-pino';
 import { AppModule } from './app.module.js';
 import { setupApp } from './app.setup.js';
-import { applyMigrations, isLocalDatabase } from './db/apply-migrations.js';
+import { applyMigrations } from './db/apply-migrations.js';
 import type { Database } from './db/client.js';
+import { isLocalDatabase } from './db/connection-string.js';
 import { DB } from './db/database.module.js';
 
 const app = await NestFactory.create(AppModule, { bufferLogs: true });

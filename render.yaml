@@ -1,0 +1,27 @@
+# Сервер на Render. Сайт збирає Vercel за файлом vercel.json.
+services:
+  - type: web
+    name: alterwear-api
+    runtime: node
+    plan: free
+    region: frankfurt
+    branch: development
+    # Інструменти збірки записані в devDependencies, тому ставимо і їх.
+    buildCommand: pnpm install --frozen-lockfile --prod=false && pnpm --filter @alterwear/shared build && pnpm --filter @alterwear/api build
+    # На безкоштовному тарифі немає кроку перед розгортанням, тому базу оновлюємо перед запуском.
+    startCommand: pnpm --filter @alterwear/api start:cloud
+    healthCheckPath: /health/live
+    envVars:
+      - key: NODE_VERSION
+        value: 26.15.1
+      - key: NODE_ENV
+        value: production
+      # Render спитає ці значення під час створення. У git їх немає.
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_PASSWORD
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: WEB_ORIGIN
+        sync: false

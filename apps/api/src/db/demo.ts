@@ -2,7 +2,7 @@ import { addDays, kyivDate, SIZES } from '@alterwear/shared';
 import { sql } from 'drizzle-orm';
 import { calculatePrice } from '../modules/booking/domain/pricing.js';
 import { occupiedPeriod } from '../modules/inventory/infrastructure/availability.sql.js';
-import { isLocalDatabase } from './apply-migrations.js';
+import { isLocalDatabase } from './connection-string.js';
 import { createDatabase, type DatabaseExecutor } from './client.js';
 import { databaseUrl } from './env.js';
 

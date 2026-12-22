@@ -56,6 +56,24 @@ pnpm dev
 pnpm db:manager name@example.com
 ```
 
+## Розгортання
+
+Обидва сервіси беруть код із гілки `development` і оновлюються після кожного push.
+
+- **Сервер:** Render, налаштування в `render.yaml`. Перед запуском сервер сам оновлює таблиці, а порожню базу наповнює каталогом.
+- **Сайт:** Vercel, налаштування в `vercel.json`.
+- **База та вхід:** Supabase, підключення через Session pooler.
+
+| Де | Змінна | Значення |
+| --- | --- | --- |
+| Render | `DATABASE_URL` | рядок Session pooler із Supabase |
+| Render | `DATABASE_PASSWORD` | пароль бази |
+| Render | `SUPABASE_URL` | Project URL |
+| Render | `WEB_ORIGIN` | адреса сайту на Vercel |
+| Vercel | `VITE_API_URL` | адреса сервера на Render |
+| Vercel | `VITE_SUPABASE_URL` | Project URL |
+| Vercel | `VITE_SUPABASE_PUBLISHABLE_KEY` | ключ Publishable |
+
 ## Команди
 
 | Команда | Що робить |
