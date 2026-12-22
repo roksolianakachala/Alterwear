@@ -1,0 +1,30 @@
+{
+  "name": "alterwear",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.30.1",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @alterwear/shared build && pnpm --parallel --filter \"./apps/*\" dev",
+    "build": "pnpm -r build",
+    "start": "pnpm --filter @alterwear/api start",
+    "test": "pnpm --filter @alterwear/shared build && pnpm -r test",
+    "typecheck": "pnpm --filter @alterwear/shared build && pnpm -r typecheck",
+    "lint": "eslint .",
+    "db:start": "pnpm --filter @alterwear/api db:start",
+    "db:generate": "pnpm --filter @alterwear/api db:generate",
+    "db:migrate": "pnpm --filter @alterwear/api db:migrate",
+    "db:seed": "pnpm --filter @alterwear/api db:seed"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "^8.76.0"
+  }
+}
