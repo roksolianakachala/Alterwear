@@ -64,6 +64,7 @@ export const profiles = pgTable('profiles', {
   fullName: text(),
   phone: text(),
   role: userRole().notNull().default('client'),
+  wantsEmails: boolean().notNull().default(true),
   createdAt: createdAt(),
   /** Клієнт видалив свої дані. Рядок лишається, бо на нього посилаються старі броні. */
   deletedAt: timestamp({ withTimezone: true }),
@@ -528,9 +529,15 @@ export const notifications = pgTable(
     link: text(),
     createdAt: createdAt(),
     readAt: timestamp({ withTimezone: true }),
+    /** Лист із тим самим текстом. Невдалий повторюємо, щоразу рідше. */
+    emailedAt: timestamp({ withTimezone: true }),
+    emailAttempts: integer().notNull().default(0),
+    emailNextAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    emailError: text(),
   },
   (t) => [
     uniqueIndex('notifications_once').on(t.profileId, t.dedupeKey),
+    index('notifications_to_email').on(t.createdAt).where(sql`${t.emailedAt} is null`),
     index('notifications_unread').on(t.profileId).where(sql`${t.readAt} is null`),
   ],
 ).enableRLS();

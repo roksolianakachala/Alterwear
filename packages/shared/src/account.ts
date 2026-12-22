@@ -8,6 +8,7 @@ export const profileUpdateSchema = z.object({
     .string()
     .transform((text) => text.replace(/[\s()-]/g, '').replace(/^0(?=\d{9}$)/, '+380'))
     .pipe(z.string().regex(/^(\+\d{10,14})?$/, 'Номер на зразок +380 67 123 45 67')),
+  wantsEmails: z.boolean().optional(),
 });
 
 export const notificationSchema = z.object({

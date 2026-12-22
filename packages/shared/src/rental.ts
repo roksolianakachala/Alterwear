@@ -123,6 +123,13 @@ export const analyticsQuerySchema = z.object({
     .default(6),
 });
 
+const costumeResultSchema = z.object({
+  id: z.number().int(),
+  title: z.string(),
+  bookings: z.number().int(),
+  total: z.number().int(),
+});
+
 export const analyticsSchema = z.object({
   today: z.object({
     pending: z.number().int(),
@@ -135,9 +142,26 @@ export const analyticsSchema = z.object({
   revenue: z.array(z.object({ month: z.string(), total: z.number().int(), bookings: z.number().int() })),
   /** Частка днів, коли речі цього виду були в оренді. */
   occupancy: z.array(z.object({ name: z.string(), percent: z.number(), items: z.number().int() })),
-  topCostumes: z.array(
-    z.object({ id: z.number().int(), title: z.string(), bookings: z.number().int(), total: z.number().int() }),
-  ),
+  topCostumes: z.array(costumeResultSchema),
+  /** За доходом разом з утриманим із застав. */
+  profitable: z.array(costumeResultSchema),
+  themes: z.array(z.object({ name: z.string(), bookings: z.number().int(), total: z.number().int() })),
+  /** Чим закінчилися броні, створені за період. */
+  outcomes: z.object({
+    all: z.number().int(),
+    cancelledByClient: z.number().int(),
+    cancelledByManager: z.number().int(),
+    rejected: z.number().int(),
+    expired: z.number().int(),
+  }),
+  replacements: z.object({ all: z.number().int(), accepted: z.number().int(), declined: z.number().int() }),
+  damages: z.object({
+    damaged: z.number().int(),
+    lost: z.number().int(),
+    charged: z.number().int(),
+    /** Види речей, які псують найчастіше. */
+    items: z.array(z.object({ name: z.string(), count: z.number().int() })),
+  }),
 });
 
 export type ManagerBookingsQuery = z.infer<typeof managerBookingsQuerySchema>;

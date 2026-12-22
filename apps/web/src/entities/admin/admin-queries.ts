@@ -1,4 +1,4 @@
-import type { AdminCostume, AdminCostumeRow, LogPage, References, UsersPage } from '@alterwear/shared';
+import type { AdminCostume, AdminCostumeRow, LogPage, References, SystemStatus, UsersPage } from '@alterwear/shared';
 import { keepPreviousData, queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
 import { managerKey } from '@/entities/booking/manager-queries';
 import { api } from '@/shared/api/http';
@@ -37,6 +37,12 @@ export const logOptions = (page: string) =>
     staleTime: 0,
     placeholderData: keepPreviousData,
   });
+
+export const systemOptions = queryOptions({
+  queryKey: [...adminKey, 'system'],
+  queryFn: ({ signal }) => api<SystemStatus>('/admin/system', { signal }),
+  staleTime: 0,
+});
 
 type Change = { path: string; method: 'POST' | 'PUT' | 'PATCH' | 'DELETE'; body?: unknown };
 

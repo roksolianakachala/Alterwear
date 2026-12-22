@@ -121,6 +121,16 @@ export const roleChangeSchema = z.object({ role: z.enum(ROLES) });
 export const logEntrySchema = z.object({ at: z.string(), actor: z.string(), text: z.string(), link: z.string().nullable() });
 export const logPageSchema = z.object({ items: z.array(logEntrySchema), ...page });
 
+/** Стан фонових задач: події, які ще не стали сповіщеннями, і листи. */
+export const systemStatusSchema = z.object({
+  emailsEnabled: z.boolean(),
+  waiting: z.number().int(),
+  failedEvents: z.number().int(),
+  failedEmails: z.number().int(),
+  lastError: z.string().nullable(),
+});
+
+export type SystemStatus = z.infer<typeof systemStatusSchema>;
 export type CostumeInput = z.infer<typeof costumeInputSchema>;
 export type AdminCostume = z.infer<typeof adminCostumeSchema>;
 export type AdminCostumeRow = z.infer<typeof adminCostumeRowSchema>;

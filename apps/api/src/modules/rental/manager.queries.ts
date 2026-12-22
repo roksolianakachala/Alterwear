@@ -225,7 +225,9 @@ export class ManagerQueries {
   async analytics(months: number): Promise<Analytics> {
     const start = sql`(date_trunc('month', ${today}) - make_interval(months => ${months - 1}))::date`;
     const paid = sql`b.status in ('issued', 'returned') and b.start_date between ${start} and ${today}`;
-    const [now, revenue, occupancy, topCostumes] = await Promise.all([
+    const created = sql`b.status <> 'hold' and (b.created_at at time zone 'Europe/Kyiv')::date between ${start} and ${today}`;
+    const returned = sql`(r.returned_at at time zone 'Europe/Kyiv')::date between ${start} and ${today}`;
+    const [now, revenue, occupancy, topCostumes, profitable, themes, outcomes, replacements, damages] = await Promise.all([
       this.db.execute<Analytics['today']>(sql`
         select count(*) filter (where status = 'pending')::int as "pending",
           count(*) filter (where status = 'confirmed' and ${today} between start_date and end_date)::int as "toIssue",
@@ -256,8 +258,60 @@ export class ManagerQueries {
         from bookings b join costumes c on c.id = b.costume_id
         where ${paid}
         group by c.id order by "bookings" desc, "total" desc, c.id limit 5`),
+      this.db.execute<Analytics['profitable'][number]>(sql`
+        select c.id::int as "id", c.title as "title", count(*)::int as "bookings",
+          sum(b.total_price + coalesce(r.late_fee, 0) + coalesce((
+            select sum(cr.charge) from condition_reports cr where cr.booking_id = b.id
+          ), 0))::int as "total"
+        from bookings b join costumes c on c.id = b.costume_id left join booking_returns r on r.booking_id = b.id
+        where ${paid}
+        group by c.id order by "total" desc, c.id limit 5`),
+      this.db.execute<Analytics['themes'][number]>(sql`
+        select t.name as "name", count(*)::int as "bookings", sum(b.total_price)::int as "total"
+        from bookings b join costume_themes ct on ct.costume_id = b.costume_id join themes t on t.id = ct.theme_id
+        where ${paid}
+        group by t.id order by "bookings" desc, "total" desc, t.id`),
+      this.db.execute<Analytics['outcomes']>(sql`
+        select count(*)::int as "all",
+          count(*) filter (where b.status = 'cancelled' and h.changed_by = b.customer_id)::int as "cancelledByClient",
+          count(*) filter (where b.status = 'cancelled' and h.changed_by is distinct from b.customer_id)::int as "cancelledByManager",
+          count(*) filter (where b.status = 'rejected')::int as "rejected",
+          count(*) filter (where b.status = 'expired')::int as "expired"
+        from bookings b
+        left join lateral (
+          select changed_by from booking_status_history where booking_id = b.id order by id desc limit 1
+        ) h on true
+        where ${created}`),
+      this.db.execute<Analytics['replacements']>(sql`
+        select count(*)::int as "all", count(*) filter (where status = 'accepted')::int as "accepted",
+          count(*) filter (where status = 'declined')::int as "declined"
+        from replacement_requests where (created_at at time zone 'Europe/Kyiv')::date between ${start} and ${today}`),
+      this.db.execute<Analytics['damages']>(sql`
+        with reports as (
+          select cr.state, cr.charge, ct.name
+          from condition_reports cr join booking_returns r on r.booking_id = cr.booking_id
+          join inventory_items i on i.id = cr.inventory_item_id join component_types ct on ct.id = i.component_type_id
+          where cr.state <> 'ok' and ${returned}
+        )
+        select count(*) filter (where state = 'damaged')::int as "damaged", count(*) filter (where state = 'lost')::int as "lost",
+          coalesce(sum(charge), 0)::int as "charged",
+          (
+            select coalesce(json_agg(top), '[]')
+            from (select name, count(*)::int as count from reports group by name order by 2 desc, 1 limit 5) top
+          ) as "items"
+        from reports`),
     ]);
-    return { today: now.rows[0]!, revenue: revenue.rows, occupancy: occupancy.rows, topCostumes: topCostumes.rows };
+    return {
+      today: now.rows[0]!,
+      revenue: revenue.rows,
+      occupancy: occupancy.rows,
+      topCostumes: topCostumes.rows,
+      profitable: profitable.rows,
+      themes: themes.rows,
+      outcomes: outcomes.rows[0]!,
+      replacements: replacements.rows[0]!,
+      damages: damages.rows[0]!,
+    };
   }
 
   private order(tab: BookingTab): SQL {

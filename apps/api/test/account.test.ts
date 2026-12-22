@@ -2,8 +2,9 @@ import { randomUUID } from 'node:crypto';
 import { addDays, kyivDate, type Booking, type ExtensionOptions, type Notifications } from '@alterwear/shared';
 import { eq, sql } from 'drizzle-orm';
 import request from 'supertest';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import * as t from '../src/db/schema.js';
+import { Mailer, type Mail } from '../src/modules/notifications/mailer.js';
 import { NotificationsService } from '../src/modules/notifications/notifications.service.js';
 import { startApp, type TestApp } from './app.js';
 
@@ -186,5 +187,41 @@ describe('дані клієнта', () => {
     expect(await test.db.select().from(t.measurements).where(eq(t.measurements.profileId, client.userId))).toHaveLength(0);
     expect(await test.db.select().from(t.bookings).where(eq(t.bookings.id, id))).toHaveLength(1);
     await manager.send('delete', '/me').expect(409);
+  });
+});
+
+describe('листи', () => {
+  it('дублюють сповіщення, повторюються після збою й вимикаються клієнтом', async () => {
+    const mailer = test.app.get(Mailer);
+    const sent: Mail[] = [];
+    let isBroken = true;
+    vi.spyOn(mailer, 'isEnabled', 'get').mockReturnValue(true);
+    vi.spyOn(mailer, 'send').mockImplementation(async (mail) => {
+      if (isBroken) throw new Error('пошта не відповідає');
+      sent.push(mail);
+    });
+    const add = (profileId: string, key: string) =>
+      test.db.insert(t.notifications).values({ profileId, dedupeKey: key, title: 'Лист', body: key, link: '/bookings/1' });
+    await test.db.delete(t.notifications);
+    const id = randomUUID();
+    await test.db.insert(t.profiles).values({ id, email: 'letters@example.com' });
+
+    await add(id, 'перший');
+    await service.sendEmails();
+    expect(await service.status()).toMatchObject({ failedEmails: 1, lastError: 'Error: пошта не відповідає' });
+    isBroken = false;
+    // Наступна спроба не раніше, ніж за хвилину.
+    await service.sendEmails();
+    expect(sent).toEqual([]);
+    await service.retryFailed();
+    await service.sendEmails();
+    await service.sendEmails();
+    expect(sent).toMatchObject([{ to: 'letters@example.com', body: 'перший' }]);
+
+    await test.db.update(t.profiles).set({ wantsEmails: false }).where(eq(t.profiles.id, id));
+    await add(id, 'другий');
+    await service.sendEmails();
+    expect(sent).toHaveLength(1);
+    vi.restoreAllMocks();
   });
 });

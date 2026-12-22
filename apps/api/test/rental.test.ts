@@ -311,6 +311,17 @@ describe('аналітика', () => {
     expect(after.revenue.at(-1)).toEqual({ month: today.slice(0, 7), total: totalPrice, bookings: 1 });
     expect(after.topCostumes).toEqual([{ id: costumeId, title: 'Королівська маскарадна сукня', bookings: 1, total: totalPrice }]);
     expect(after.occupancy[0]!.percent).toBeGreaterThan(0);
+    expect(after.themes.map(({ bookings }) => bookings)).toEqual([1, 1]);
+
+    const { items } = await details(id);
+    const report = [{ itemId: items[0]!.id, state: 'lost', charge: 7000 }, ...allOk(items.slice(1))];
+    await manager.post(`/bookings/${id}/return`, { items: report }).expect(200);
+    const dropped = await booked(addDays(today, 20), addDays(today, 20));
+    await dropped.client.patch(`/bookings/${dropped.id}/status`, { status: 'cancelled' }).expect(200);
+    const last = await load();
+    expect(last.profitable).toMatchObject([{ id: costumeId, total: totalPrice + 7000 }]);
+    expect(last.outcomes).toEqual({ all: 2, cancelledByClient: 1, cancelledByManager: 0, rejected: 0, expired: 0 });
+    expect(last.damages).toMatchObject({ damaged: 0, lost: 1, charged: 7000, items: [{ count: 1 }] });
     await manager.get('/manager/analytics').query({ months: 5 }).expect(400);
   });
 });

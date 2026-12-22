@@ -1,13 +1,18 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { Notification, Notifications } from '@alterwear/shared';
+import type { Notification, Notifications, SystemStatus } from '@alterwear/shared';
 import { sql, type SQL } from 'drizzle-orm';
 import type { Database, DatabaseExecutor } from '../../db/client.js';
 import { DB } from '../../db/database.module.js';
+import { Mailer, type Mail } from './mailer.js';
 import { messageFor, reminderFor, type BookingFacts, type Message, type OutboxEvent, type ReminderKind } from './messages.js';
 
 const LIST_SIZE = 50;
 const BATCH_SIZE = 50;
 const MAX_ATTEMPTS = 8;
+const MAX_EMAIL_ATTEMPTS = 6;
+/** Старі сповіщення листами не наздоганяємо, наприклад коли пошту щойно підключили. */
+const emailIsDue = sql`n.emailed_at is null and n.created_at > now() - interval '1 day'
+  and p.wants_emails and p.deleted_at is null and p.email <> ''`;
 const today = sql`(now() at time zone 'Europe/Kyiv')::date`;
 
 const bookingFacts = sql`
@@ -30,7 +35,10 @@ const reminders: { kind: ReminderKind; when: SQL }[] = [
 
 @Injectable()
 export class NotificationsService {
-  constructor(@Inject(DB) private readonly db: Database) {}
+  constructor(
+    @Inject(DB) private readonly db: Database,
+    @Inject(Mailer) private readonly mailer: Mailer,
+  ) {}
 
   async list(profileId: string): Promise<Notifications> {
     const [items, unread] = await Promise.all([
@@ -68,6 +76,57 @@ export class NotificationsService {
       }
     }
     return rows.length;
+  }
+
+  /** Спробу записуємо до відправлення: збій посеред роботи не засипле людину однаковими листами. */
+  async sendEmails(): Promise<void> {
+    if (!this.mailer.isEnabled) return;
+    const { rows } = await this.db.execute<Mail & { id: number }>(sql`
+      update notifications n
+      set email_attempts = n.email_attempts + 1,
+        email_next_at = now() + make_interval(mins => power(2, n.email_attempts)::int)
+      from profiles p
+      where p.id = n.profile_id and n.id in (
+        select n.id from notifications n join profiles p on p.id = n.profile_id
+        where ${emailIsDue} and n.email_attempts < ${MAX_EMAIL_ATTEMPTS} and n.email_next_at <= now()
+        order by n.id limit ${BATCH_SIZE} for update of n skip locked
+      )
+      returning n.id::int as "id", p.email as "to", p.full_name as "name", n.title as "title", n.body as "body", n.link as "link"`);
+    for (const { id, ...mail } of rows) {
+      try {
+        await this.mailer.send(mail);
+        await this.db.execute(sql`update notifications set emailed_at = now(), email_error = null where id = ${id}`);
+      } catch (error) {
+        await this.db.execute(sql`update notifications set email_error = ${String(error).slice(0, 500)} where id = ${id}`);
+      }
+    }
+  }
+
+  async status(): Promise<SystemStatus> {
+    const { rows } = await this.db.execute<Omit<SystemStatus, 'emailsEnabled'>>(sql`
+      select
+        (select count(*)::int from outbox_events where processed_at is null and attempts < ${MAX_ATTEMPTS}) as "waiting",
+        (select count(*)::int from outbox_events where processed_at is null and attempts >= ${MAX_ATTEMPTS}) as "failedEvents",
+        (
+          select count(*)::int from notifications n join profiles p on p.id = n.profile_id
+          where ${emailIsDue} and n.email_error is not null
+        ) as "failedEmails",
+        coalesce(
+          (select last_error from outbox_events where processed_at is null and last_error is not null order by id desc limit 1),
+          (
+            select n.email_error from notifications n join profiles p on p.id = n.profile_id
+            where ${emailIsDue} and n.email_error is not null order by n.id desc limit 1
+          )
+        ) as "lastError"`);
+    return { emailsEnabled: this.mailer.isEnabled, ...rows[0]! };
+  }
+
+  /** Дає невдалим задачам ще одне коло спроб, коли причину усунули. */
+  async retryFailed(): Promise<void> {
+    await this.db.execute(sql`
+      update outbox_events set attempts = 0, next_attempt_at = now() where processed_at is null and last_error is not null`);
+    await this.db.execute(sql`
+      update notifications set email_attempts = 0, email_next_at = now() where emailed_at is null and email_error is not null`);
   }
 
   /** Одне нагадування кожного виду на бронь і дату: після продовження оренди нагадаємо ще раз. */

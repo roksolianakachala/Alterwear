@@ -15,6 +15,9 @@ const environmentSchema = z.object({
     .union([z.literal(''), z.email()])
     .optional()
     .transform((email) => email?.toLowerCase() || undefined),
+  /** Ключ API Brevo й підтверджена там адреса відправника. Без них сповіщення лишаються тільки на сайті. */
+  BREVO_API_KEY: z.string().optional(),
+  MAIL_FROM: z.union([z.literal(''), z.email()]).optional(),
   SUPABASE_URL: z
     .union([z.literal(''), z.url()])
     .optional()

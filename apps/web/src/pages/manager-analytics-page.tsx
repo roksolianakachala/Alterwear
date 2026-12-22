@@ -51,7 +51,15 @@ export function ManagerAnalyticsPage() {
           <div className="mt-5 grid gap-5 lg:grid-cols-2">
             <Revenue revenue={data.revenue} />
             <Occupancy occupancy={data.occupancy} />
-            <TopCostumes costumes={data.topCostumes} />
+            <CostumeList title="Популярні костюми" note="П’ять костюмів, які брали найчастіше" costumes={data.topCostumes} />
+            <CostumeList
+              title="Найприбутковіші костюми"
+              note="Оренда разом з утриманим за пошкодження й запізнення"
+              costumes={data.profitable}
+            />
+            <Themes themes={data.themes} />
+            <Outcomes outcomes={data.outcomes} />
+            <Care damages={data.damages} replacements={data.replacements} />
           </div>
         </>
       )}
@@ -114,7 +122,12 @@ function Revenue({ revenue }: { revenue: Analytics['revenue'] }) {
             <ResponsiveContainer width="100%" height={280}>
               <BarChart data={revenue} margin={{ left: 8, right: 8, top: 8 }} accessibilityLayer={false}>
                 <CartesianGrid vertical={false} stroke="var(--color-line)" />
-                <XAxis dataKey="month" tickFormatter={(month: string) => formatMonth(month, 'short')} {...axis} />
+                <XAxis
+                  dataKey="month"
+                  interval="equidistantPreserveStart"
+                  tickFormatter={(month: string) => formatMonth(month, 'short')}
+                  {...axis}
+                />
                 <YAxis width={76} axisLine={false} tickFormatter={formatPrice} {...axis} />
                 <Tooltip
                   cursor={{ fill: 'var(--color-ground)' }}
@@ -141,6 +154,32 @@ function Revenue({ revenue }: { revenue: Analytics['revenue'] }) {
   );
 }
 
+type BarRow = { name: string; value: number; details: string };
+
+/** Горизонтальні смуги з підписом: для назв, які не вміщаються під стовпчиками. */
+function Bars({ rows, format }: { rows: BarRow[]; format: (value: number) => string }) {
+  return (
+    <div aria-hidden="true">
+      <ResponsiveContainer width="100%" height={rows.length * 36 + 8}>
+        <BarChart data={rows} layout="vertical" margin={{ right: 56 }} accessibilityLayer={false}>
+          <XAxis type="number" hide domain={[0, 'dataMax']} />
+          <YAxis type="category" dataKey="name" width={150} axisLine={false} {...axis} />
+          <Tooltip
+            cursor={{ fill: 'var(--color-ground)' }}
+            content={({ payload }) => {
+              const row = payload?.[0]?.payload as BarRow | undefined;
+              return row ? <ChartTooltip title={row.name}>{row.details}</ChartTooltip> : null;
+            }}
+          />
+          <Bar dataKey="value" fill={BAR} radius={[0, 4, 4, 0]} maxBarSize={20} isAnimationActive={false}>
+            <LabelList dataKey="value" position="right" fill="var(--color-ink)" formatter={(value) => format(Number(value))} />
+          </Bar>
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
 function Occupancy({ occupancy }: { occupancy: Analytics['occupancy'] }) {
   const used = occupancy.filter((row) => row.percent > 0);
   return (
@@ -149,33 +188,14 @@ function Occupancy({ occupancy }: { occupancy: Analytics['occupancy'] }) {
         <Empty />
       ) : (
         <>
-          <div aria-hidden="true">
-            <ResponsiveContainer width="100%" height={used.length * 36 + 8}>
-              <BarChart data={used} layout="vertical" margin={{ right: 56 }} accessibilityLayer={false}>
-                <XAxis type="number" hide domain={[0, 'dataMax']} />
-                <YAxis type="category" dataKey="name" width={150} axisLine={false} {...axis} />
-                <Tooltip
-                  cursor={{ fill: 'var(--color-ground)' }}
-                  content={({ payload }) => {
-                    const row = payload?.[0]?.payload as Analytics['occupancy'][number] | undefined;
-                    return row ? (
-                      <ChartTooltip title={row.name}>
-                        {percent(row.percent)}, {plural(row.items, 'річ', 'речі', 'речей')} на складі
-                      </ChartTooltip>
-                    ) : null;
-                  }}
-                />
-                <Bar dataKey="percent" fill={BAR} radius={[0, 4, 4, 0]} maxBarSize={20} isAnimationActive={false}>
-                  <LabelList
-                    dataKey="percent"
-                    position="right"
-                    fill="var(--color-ink)"
-                    formatter={(value) => percent(Number(value))}
-                  />
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+          <Bars
+            format={percent}
+            rows={used.map(({ name, percent: value, items }) => ({
+              name,
+              value,
+              details: `${percent(value)}, ${plural(items, 'річ', 'речі', 'речей')} на складі`,
+            }))}
+          />
           <DataTable
             head={['Вид речі', 'Завантаженість', 'Речей']}
             rows={used.map((row) => [row.name, percent(row.percent), row.items])}
@@ -186,9 +206,94 @@ function Occupancy({ occupancy }: { occupancy: Analytics['occupancy'] }) {
   );
 }
 
-function TopCostumes({ costumes }: { costumes: Analytics['topCostumes'] }) {
+function Themes({ themes }: { themes: Analytics['themes'] }) {
   return (
-    <Card title="Популярні костюми" note="П’ять костюмів, які брали найчастіше">
+    <Card title="Популярні тематики" note="Кількість оренд. Костюм може належати до кількох тематик">
+      {themes.length === 0 ? (
+        <Empty />
+      ) : (
+        <>
+          <Bars
+            format={String}
+            rows={themes.map(({ name, bookings, total }) => ({
+              name,
+              value: bookings,
+              details: `${plural(bookings, 'оренда', 'оренди', 'оренд')}, ${formatPrice(total)}`,
+            }))}
+          />
+          <DataTable
+            head={['Тематика', 'Оренди', 'Дохід']}
+            rows={themes.map((row) => [row.name, row.bookings, formatPrice(row.total)])}
+          />
+        </>
+      )}
+    </Card>
+  );
+}
+
+function Outcomes({ outcomes }: { outcomes: Analytics['outcomes'] }) {
+  const { all, cancelledByClient, cancelledByManager, rejected, expired } = outcomes;
+  const failed = cancelledByClient + cancelledByManager + rejected + expired;
+  const share = (count: number) => `${count} (${percent(Math.round((count / all) * 100))})`;
+  return (
+    <Card title="Скасування" note={`Усього за період створено ${plural(all, 'бронь', 'броні', 'броней')}`}>
+      {all === 0 ? (
+        <Empty />
+      ) : (
+        <Facts
+          rows={[
+            ['Скасував клієнт', share(cancelledByClient)],
+            ['Скасував менеджер', share(cancelledByManager)],
+            ['Відхилено', share(rejected)],
+            ['Резерв минув', share(expired)],
+            ['Разом не відбулося', share(failed)],
+          ]}
+        />
+      )}
+    </Card>
+  );
+}
+
+function Care({ damages, replacements }: Pick<Analytics, 'damages' | 'replacements'>) {
+  return (
+    <Card title="Пошкодження й заміни" note="Пошкодження за датою повернення, заміни за датою пропозиції">
+      <Facts
+        rows={[
+          ['Пошкоджено речей', damages.damaged],
+          ['Втрачено речей', damages.lost],
+          ['Утримано за речі', formatPrice(damages.charged)],
+          ['Запропоновано замін', replacements.all],
+          ['Клієнт погодився', replacements.accepted],
+          ['Клієнт відмовився', replacements.declined],
+        ]}
+      />
+      {damages.items.length > 0 && (
+        <p className="mt-4 text-muted">
+          Найчастіше псуються: {damages.items.map(({ name, count }) => `${name.toLowerCase()} (${count})`).join(', ')}.
+        </p>
+      )}
+    </Card>
+  );
+}
+
+function Facts({ rows }: { rows: [string, string | number][] }) {
+  return (
+    <dl className="divide-y divide-line">
+      {rows.map(([label, value]) => (
+        <div key={label} className="flex justify-between gap-4 py-2.5">
+          <dt>{label}</dt>
+          <dd className="font-semibold whitespace-nowrap">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+type CostumeListProps = { title: string; note: string; costumes: Analytics['topCostumes'] };
+
+function CostumeList({ title, note, costumes }: CostumeListProps) {
+  return (
+    <Card title={title} note={note}>
       {costumes.length === 0 ? (
         <Empty />
       ) : (

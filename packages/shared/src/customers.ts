@@ -24,6 +24,8 @@ export const profileSchema = z.object({
   email: z.string(),
   fullName: z.string().nullable(),
   phone: z.string().nullable(),
+  /** Чи дублювати сповіщення листами. */
+  wantsEmails: z.boolean(),
   role: z.enum(ROLES),
 });
 

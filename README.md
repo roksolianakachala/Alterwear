@@ -73,6 +73,7 @@ pnpm db:admin name@example.com
 | Render | `SUPABASE_URL` | Project URL |
 | Render | `WEB_ORIGIN` | адреса сайту на Vercel |
 | Render | `ADMIN_EMAIL` | пошта, з якою зареєструється перший адміністратор |
+| Render | `BREVO_API_KEY`, `MAIL_FROM` | ключ API Brevo й підтверджена там адреса відправника, щоб надсилати листи |
 | Vercel | `VITE_API_URL` | адреса сервера на Render |
 | Vercel | `VITE_SUPABASE_URL` | Project URL |
 | Vercel | `VITE_SUPABASE_PUBLISHABLE_KEY` | ключ Publishable |

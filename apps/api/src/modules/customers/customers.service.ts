@@ -12,6 +12,7 @@ const profileColumns = {
   email: profiles.email,
   fullName: profiles.fullName,
   phone: profiles.phone,
+  wantsEmails: profiles.wantsEmails,
   role: profiles.role,
 };
 
@@ -23,7 +24,14 @@ const measurementColumns = {
 };
 
 type StoredProfile = Profile & { deletedAt: Date | null };
-const withoutDeletedAt = ({ id, email, fullName, phone, role }: StoredProfile): Profile => ({ id, email, fullName, phone, role });
+const withoutDeletedAt = ({ id, email, fullName, phone, wantsEmails, role }: StoredProfile): Profile => ({
+  id,
+  email,
+  fullName,
+  phone,
+  wantsEmails,
+  role,
+});
 
 @Injectable()
 export class CustomersService {
@@ -50,10 +58,10 @@ export class CustomersService {
     return this.promoteFirstAdmin(withoutDeletedAt((await this.find(identity.id))!));
   }
 
-  async updateProfile(id: string, { fullName, phone }: ProfileUpdate): Promise<Profile> {
+  async updateProfile(id: string, { fullName, phone, wantsEmails }: ProfileUpdate): Promise<Profile> {
     const [row] = await this.db
       .update(profiles)
-      .set({ fullName, phone: phone || null })
+      .set({ fullName, phone: phone || null, wantsEmails })
       .where(eq(profiles.id, id))
       .returning(profileColumns);
     return row!;

@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger, type OnApplicationBootstrap, type OnApplica
 import { NotificationsService } from './notifications.service.js';
 
 const EVENTS_INTERVAL_MS = 5_000;
+const EMAILS_INTERVAL_MS = 15_000;
 const REMINDERS_INTERVAL_MS = 10 * 60_000;
 
 /** Перетворює події на сповіщення й нагадує про видачу та повернення. */
@@ -16,6 +17,7 @@ export class NotificationsJob implements OnApplicationBootstrap, OnApplicationSh
   onApplicationBootstrap() {
     if (process.env.JOBS === 'off') return;
     this.every(EVENTS_INTERVAL_MS, 'обробити події', () => this.notifications.processEvents());
+    this.every(EMAILS_INTERVAL_MS, 'надіслати листи', () => this.notifications.sendEmails());
     this.every(REMINDERS_INTERVAL_MS, 'надіслати нагадування', () => this.notifications.remind());
   }
 

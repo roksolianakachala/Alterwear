@@ -28,3 +28,8 @@ services:
       # Пошта, з якою зареєструється перший адміністратор.
       - key: ADMIN_EMAIL
         sync: false
+      # Листи клієнтам: ключ API Brevo й підтверджена там адреса. Без них сповіщення лише на сайті.
+      - key: BREVO_API_KEY
+        sync: false
+      - key: MAIL_FROM
+        sync: false
