@@ -16,6 +16,12 @@ export const costumeOptions = (id: string) =>
     queryFn: ({ signal }) => api<CostumeDetails>(`/costumes/${encodeURIComponent(id)}`, { signal }),
   });
 
+export const colorsOptions = queryOptions({
+  queryKey: ['colors'],
+  queryFn: ({ signal }) => api<string[]>('/colors', { signal }),
+  staleTime: Infinity,
+});
+
 export const themesOptions = queryOptions({
   queryKey: ['themes'],
   queryFn: ({ signal }) => api<Theme[]>('/themes', { signal }),

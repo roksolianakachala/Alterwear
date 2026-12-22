@@ -19,6 +19,7 @@ export const catalogQuerySchema = z
     q: z.string().trim().max(80).optional(),
     theme: z.string().max(50).optional(),
     size: z.enum(SIZES).optional(),
+    color: z.string().trim().max(30).optional(),
     minPrice: kopecks.optional(),
     maxPrice: kopecks.optional(),
     from: isoDate.optional(),

@@ -3,7 +3,7 @@ import { SIZES, type CatalogPage, type CatalogQuery, type CostumeCard, type Cost
 import { sql, type SQL } from 'drizzle-orm';
 import type { Database } from '../../db/client.js';
 import { DB } from '../../db/database.module.js';
-import { itemFits, kitIsAvailable, occupiedPeriod } from '../inventory/infrastructure/availability.sql.js';
+import { itemFits, itemIsFree, kitIsAvailable, occupiedPeriod } from '../inventory/infrastructure/availability.sql.js';
 
 /** Нижча межа знаходить більше, але й більше зайвого. 0,45 пропускає 1-2 помилки в слові. */
 const SIMILARITY_THRESHOLD = '0.45';
@@ -127,6 +127,17 @@ export class CatalogService {
     await this.db.execute(sql`delete from favorites where profile_id = ${profileId} and costume_id = ${costumeId}`);
   }
 
+  async colors(): Promise<string[]> {
+    const { rows } = await this.db.execute<{ color: string }>(sql`
+      select i.color as "color"
+      from kit_requirements r
+      join costumes c on c.id = r.costume_id and c.is_published
+      join inventory_items i on i.component_type_id = r.component_type_id and i.condition = 'available'
+      where r.is_required
+      group by i.color order by count(distinct c.id) desc, i.color`);
+    return rows.map(({ color }) => color);
+  }
+
   async themes(): Promise<Theme[]> {
     const { rows } = await this.db.execute<Theme>(sql`
       select t.slug, t.name, t.description, count(c.id)::int as "costumeCount"
@@ -148,6 +159,14 @@ export class CatalogService {
       filters.push(sql`exists (
         select 1 from costume_themes ct join themes t on t.id = ct.theme_id
         where ct.costume_id = c.id and t.slug = ${query.theme})`);
+    }
+    if (query.color) {
+      // Кольорова річ має ще й підійти за розміром і бути вільною на вибрані дати.
+      filters.push(sql`exists (
+        select 1 from kit_requirements r join inventory_items i on i.component_type_id = r.component_type_id
+        where r.costume_id = c.id and r.is_required and i.color = ${query.color}
+          and ${query.size ? itemFits(query.size) : sql`i.condition = 'available'`}
+          ${period ? sql`and ${itemIsFree(period)}` : sql``})`);
     }
     if (query.minPrice !== undefined) filters.push(sql`c.daily_price >= ${query.minPrice}`);
     if (query.maxPrice !== undefined) filters.push(sql`c.daily_price <= ${query.maxPrice}`);

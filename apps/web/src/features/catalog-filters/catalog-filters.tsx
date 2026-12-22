@@ -1,7 +1,8 @@
 import { kyivDate, SIZES } from '@alterwear/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { themesOptions } from '@/entities/costume/queries';
+import { colorsOptions, themesOptions } from '@/entities/costume/queries';
+import { colorHex } from '@/shared/lib/color-hex';
 import { inputClass } from '@/shared/ui/field';
 import type { useCatalogFilters } from './use-catalog-filters';
 
@@ -17,9 +18,10 @@ const labelClass = 'mb-1.5 block text-sm font-semibold';
 export function CatalogFilters({ filters }: { filters: ReturnType<typeof useCatalogFilters> }) {
   const { params, update, error } = filters;
   const themes = useQuery(themesOptions);
+  const colors = useQuery(colorsOptions);
   const value = (key: string) => params.get(key) ?? '';
   const [isOpen, setIsOpen] = useState(false);
-  const active = ['theme', 'maxPrice', 'size', 'from'].filter((key) => params.has(key)).length;
+  const active = ['theme', 'maxPrice', 'size', 'color', 'from'].filter((key) => params.has(key)).length;
 
   return (
     <form role="search" onSubmit={(event) => event.preventDefault()} className="space-y-6">
@@ -69,6 +71,24 @@ export function CatalogFilters({ filters }: { filters: ReturnType<typeof useCata
                 className="size-11 rounded-full border border-line bg-surface font-semibold transition hover:border-ink aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-ground"
               >
                 {size}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend className={labelClass}>Колір{value('color') && `: ${value('color')}`}</legend>
+          <div className="flex flex-wrap gap-1">
+            {colors.data?.map((color) => (
+              <button
+                key={color}
+                type="button"
+                title={color}
+                aria-label={color}
+                aria-pressed={value('color') === color}
+                onClick={() => update({ color: value('color') === color ? '' : color })}
+                className="grid size-11 place-items-center rounded-full border-2 border-transparent transition hover:border-line aria-pressed:border-accent"
+              >
+                <span className="size-7 rounded-full border border-ink/30" style={{ background: colorHex(color) }} />
               </button>
             ))}
           </div>

@@ -34,6 +34,13 @@ export class CatalogController {
     return this.catalog.findOne(id);
   }
 
+  /** Кольори речей, які є в комплектах. */
+  @Get('colors')
+  @ApiOkResponse({ schema: { type: 'array', items: { type: 'string' } } })
+  colors(): Promise<string[]> {
+    return this.catalog.colors();
+  }
+
   @Get('themes')
   @ApiOkResponse({ schema: { type: 'array', items: openApi(themeSchema) } })
   themes(): Promise<Theme[]> {

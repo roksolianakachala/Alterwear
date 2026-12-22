@@ -51,6 +51,15 @@ describe('каталог', () => {
     expect(titles(page)).toEqual(['Лицар Круглого столу', 'Козацький старшина']);
   });
 
+  it('фільтрує за кольором речей', async () => {
+    const { body: colors } = await get('/colors').expect(200);
+    expect(colors).toContain('бордовий');
+    const burgundy = await search({ color: 'бордовий' });
+    expect(titles(burgundy)).toContain('Королівська маскарадна сукня');
+    expect(burgundy.total).toBeLessThan(12);
+    expect((await search({ color: 'прозорий' })).total).toBe(0);
+  });
+
   it('показує лише розміри, у яких є весь комплект', async () => {
     const { items } = await search({ q: 'Лісова ельфійка' });
     expect(items[0]!.sizes).toEqual(['XS', 'S', 'M']);
