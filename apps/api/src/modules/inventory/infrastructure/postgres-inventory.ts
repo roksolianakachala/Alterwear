@@ -25,10 +25,10 @@ export class PostgresInventory implements InventoryReservationPort {
     const variants = kitPositions.map(({ items }) =>
       items.map((item) => ({ id: item.id, cost: item.isRequired ? item.surcharge : item.dailyPrice, penalty: 0, item })),
     );
-    // Найдешевший комплект, де речі пасують одна до одної. Якщо такого немає,
-    // сумісністю поступаємося: це порада щодо стилю, а речі фізично вільні.
+    // Найдешевший комплект, де речі пасують одна до одної. Коли клієнт сам назвав речі,
+    // сумісністю поступаємося: таку бронь перегляне працівник.
     const conflicts = await loadConflicts(this.db);
-    const solution = solveKit(variants, { conflicts: (a, b) => conflicts(a.item, b.item) }) ?? solveKit(variants);
+    const solution = solveKit(variants, { conflicts: (a, b) => conflicts(a.item, b.item) }) ?? (request.items ? solveKit(variants) : null);
     return solution?.items.map(({ item }) => item) ?? null;
   }
 

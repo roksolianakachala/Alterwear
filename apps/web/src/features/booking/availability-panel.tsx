@@ -102,7 +102,7 @@ export function AvailabilityPanel({ costumeId, size, choices, from, to, onDates,
         ) : hasPeriod ? (
           <p className="text-muted">Перевіряємо кожну річ…</p>
         ) : (
-          calendar.data && <MonthParts parts={calendar.data.parts} />
+          calendar.data && <MonthParts {...calendar.data} />
         )}
       </div>
     </div>
@@ -110,7 +110,9 @@ export function AvailabilityPanel({ costumeId, size, choices, from, to, onDates,
 }
 
 /** Поки дат немає: які деталі й скільки днів зайняті цього місяця. */
-function MonthParts({ parts }: { parts: Availability['parts'] }) {
+function MonthParts({ days, parts }: Availability) {
+  const partIsBusy = (date: string) => parts.some(({ busyDates }) => busyDates.includes(date));
+  const hasClash = days.some(({ date, status }) => status === 'busy' && !partIsBusy(date));
   return (
     <>
       <p className="font-semibold">Деталі цього місяця</p>
@@ -128,6 +130,7 @@ function MonthParts({ parts }: { parts: Availability['parts'] }) {
           </li>
         ))}
       </ul>
+      {hasClash && <p className="mt-2 text-sm text-muted">У деякі червоні дні речі вільні, але не поєднуються між собою.</p>}
     </>
   );
 }
@@ -149,6 +152,7 @@ type ResultProps = {
 function PeriodResult({ size, result, period, onMove, onVariant }: ResultProps) {
   const { status, parts, reasons, nearest, variants, costumes } = result;
   const length = rentalDays(period.from, period.to);
+  const isExplained = parts.some((part) => part.status === status);
   return (
     <>
       <p className={`text-lg font-semibold ${partColors[status]}`}>{titles[status]}</p>
@@ -161,7 +165,7 @@ function PeriodResult({ size, result, period, onMove, onVariant }: ResultProps) 
         ))}
       </ul>
       {/* Причину, яку вже видно біля деталі, не повторюємо. */}
-      {parts.every((part) => part.status === 'free') && reasons.map((reason) => <p key={reason}>{reason}</p>)}
+      {!isExplained && reasons.map((reason) => <p key={reason}>{reason}</p>)}
 
       {variants.length > 0 && (
         <Advice title="Інші комплекти на ці дати">

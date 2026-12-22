@@ -8,10 +8,10 @@ export type PartStatus = { componentId: number; name: string; isRequired: boolea
 
 type Conflicts = (a: KitItem, b: KitItem) => string | null;
 
-const canCompose = (domains: KitItem[][], conflictOf?: Conflicts) =>
+const canCompose = (domains: KitItem[][], conflictOf: Conflicts) =>
   solveKit(
     domains.map((items) => items.map((item) => ({ id: item.id, cost: 0, penalty: 0, item }))),
-    conflictOf && { conflicts: (a, b) => conflictOf(a.item, b.item) !== null },
+    { conflicts: (a, b) => conflictOf(a.item, b.item) !== null },
   ) !== null;
 
 /** Деталі, які клієнт бере: усі обов'язкові та вибрані додаткові. */
@@ -44,5 +44,5 @@ export function kitStatus(
   }));
   const exact = selected.map((part) => part.exact);
   const required = selected.filter(({ isRequired }) => isRequired).map(({ free }) => free);
-  return { status: canCompose(exact, conflictOf) ? 'free' : canCompose(required) ? 'alternative' : 'busy', parts };
+  return { status: canCompose(exact, conflictOf) ? 'free' : canCompose(required, conflictOf) ? 'alternative' : 'busy', parts };
 }

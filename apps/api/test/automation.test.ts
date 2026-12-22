@@ -379,6 +379,16 @@ describe('календар', () => {
     expect(other.variants[0]!.changes[0]).toContain(`замість ${first!.color}`);
     expect(other.variants[0]!.price.total).toBeGreaterThan(0);
 
+    // Лишилися смарагдова сукня й бордовий плащ, а вони не поєднуються: пропонувати такий комплект не можна.
+    await test.db.execute(sql`update inventory_items set condition = 'repair' where code like 'P-%' and color <> 'бордовий'`);
+    await setCondition(dresses.find(({ color }) => color === 'бордовий')!.id, 'repair');
+    const clash = await check({ from: soon, to: soon });
+    expect(clash).toMatchObject({ status: 'busy', reasons: ['Вільні речі не поєднуються між собою'] });
+    expect(clash.variants.every(({ size }) => size !== 'M')).toBe(true);
+    const order = { costumeId: dressId, size: 'M', from: soon, to: soon };
+    expect((await admin.send('post', '/bookings/quote', order).expect(200)).body.price).toBeNull();
+    await test.db.update(t.inventoryItems).set({ condition: 'available' });
+
     for (const { id } of dresses) await setCondition(id, 'repair');
     const none = await check(wish);
     expect(none.status).toBe('busy');

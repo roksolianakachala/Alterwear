@@ -275,8 +275,10 @@ describe('заміна деталі', () => {
     const path = `/replacements/${body.replacements[0].id}`;
 
     const rival = await as(randomUUID());
-    const { body: hold } = await rival.hold({ costumeId, size: 'M', from: today, to: today }).expect(200);
-    expect(hold.items.map((item: { id: number }) => item.id)).toContain(best!.id);
+    // Решта вільних речей із сукнею не поєднується, тому суперник називає їх сам.
+    const others = await Promise.all(items.filter(({ id }) => id !== dress.id).map((item) => options(id, item.id)));
+    const chosen = [best!.id, ...others.map(([option]) => option!.id)];
+    const { body: hold } = await rival.hold({ costumeId, items: chosen, from: today, to: today }).expect(200);
     await client.patch(path, { status: 'accepted' }).expect(409);
     expect((await details(id)).items.map((item) => item.id)).toContain(dress.id);
 

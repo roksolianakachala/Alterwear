@@ -30,6 +30,7 @@ import { loadConflictReasons, loadKitPositions } from './infrastructure/kit-cand
 const MAX_VARIANTS = 3;
 const MAX_COSTUMES = 3;
 const MAX_NEAREST = 3;
+const NEAREST_CANDIDATES = 30;
 
 type Tariff = { dailyPrice: number; deposit: number; discounts: Discount[] };
 
@@ -54,10 +55,7 @@ export class AvailabilityService {
       this.positions(costumeId, size),
       loadConflictReasons(this.db),
       this.db.execute<{ day: string; itemIds: number[] }>(sql`
-        select to_char(d, 'YYYY-MM-DD') as "day", coalesce((
-          select json_agg(i.id) from inventory_items i join kit_requirements r on r.component_type_id = i.component_type_id
-          where r.costume_id = ${costumeId} and ${itemFits(size)} and ${itemIsFree(period)}
-        ), '[]') as "itemIds"
+        select to_char(d, 'YYYY-MM-DD') as "day", ${freeItems(costumeId, size, period)} as "itemIds"
         from generate_series(${from}::date::timestamp, ${to}::date::timestamp, interval '1 day') d
         order by d`),
     ]);
@@ -115,7 +113,7 @@ export class AvailabilityService {
     );
     const [variants, nearest, costumes] = await Promise.all([
       this.otherSizes({ costumeId, size, from, to, choices }, tariff, conflictOf),
-      this.nearest({ costumeId, size, from, to, choices }, rules),
+      this.nearest({ costumeId, size, from, to, choices }, rules, positions, conflictOf),
       this.catalog.alternatives({ costumeId, size, from, to }),
     ]);
     if (look.items) {
@@ -169,6 +167,8 @@ export class AvailabilityService {
   private async nearest(
     { costumeId, size, from, to, choices }: PeriodCheckRequest,
     { horizonDays }: RentalRules,
+    positions: PartPosition[],
+    conflictOf: Awaited<ReturnType<typeof loadConflictReasons>>,
   ): Promise<string[]> {
     const length = rentalDays(from, to) - 1;
     const colors = choices.flatMap(({ componentId, color }) =>
@@ -176,8 +176,8 @@ export class AvailabilityService {
     );
     const matches = sql.join([itemFits(size), ...colors], sql` and `);
     const period = occupiedPeriod(sql`d`, sql`d::date + ${length}::int`);
-    const { rows } = await this.db.execute<{ start: string }>(sql`
-      select to_char(d, 'YYYY-MM-DD') as "start"
+    const { rows } = await this.db.execute<{ start: string; itemIds: number[] }>(sql`
+      select to_char(d, 'YYYY-MM-DD') as "start", ${freeItems(costumeId, size, period)} as "itemIds"
       from generate_series(${kyivDate()}::date::timestamp, ${kyivDate()}::date + ${horizonDays}::int, interval '1 day') d
       where d::date <> ${from}::date
         and ${kitIsAvailable(
@@ -186,8 +186,13 @@ export class AvailabilityService {
           period,
           choices.map(({ componentId }) => componentId),
         )}
-      order by abs(d::date - ${from}::date), d limit ${MAX_NEAREST}`);
-    return rows.map(({ start }) => start).sort();
+      order by abs(d::date - ${from}::date), d limit ${NEAREST_CANDIDATES}`);
+    // Запит знає, що речі вільні, а чи пасують вони одна до одної, перевіряємо тут.
+    return rows
+      .filter(({ itemIds }) => kitStatus(positions, choices, new Set(itemIds), conflictOf).status === 'free')
+      .slice(0, MAX_NEAREST)
+      .map(({ start }) => start)
+      .sort();
   }
 
   private positions(costumeId: number, size: Size): Promise<PartPosition[]> {
@@ -209,6 +214,12 @@ export class AvailabilityService {
     return rows[0];
   }
 }
+
+/** Вільні на цей період речі, з яких можна скласти костюм. */
+const freeItems = (costumeId: number, size: Size, period: SQL): SQL => sql`coalesce((
+  select json_agg(i.id) from inventory_items i join kit_requirements r on r.component_type_id = i.component_type_id
+  where r.costume_id = ${costumeId} and ${itemFits(size)} and ${itemIsFree(period)}
+), '[]')`;
 
 /** Дні, які не можна вибрати за правилами прокату, навіть якщо речі вільні. */
 function isClosed(day: string, rules: RentalRules, start?: string): boolean {
