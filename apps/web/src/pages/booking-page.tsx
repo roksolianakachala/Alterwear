@@ -76,7 +76,7 @@ export function BookingPage() {
           Час резерву минув, і речі знову вільні.{' '}
           <Link
             className="font-semibold underline"
-            to={`/costumes/${booking.costume.id}?size=${booking.size}&from=${booking.startDate}&to=${booking.endDate}`}
+            to={`/costumes/${booking.costume.id}?size=${booking.size ?? ''}&from=${booking.startDate}&to=${booking.endDate}`}
           >
             Забронювати ще раз
           </Link>
@@ -99,14 +99,15 @@ export function BookingPage() {
             </Link>
           </h2>
           <p className="mt-2 text-lg">
-            {formatPeriod(booking.startDate, booking.endDate)}, розмір {booking.size}
+            {formatPeriod(booking.startDate, booking.endDate)}{booking.size && `, розмір ${booking.size}`}
           </p>
           <ul className="mt-5 divide-y divide-line border-y border-line">
             {booking.items.map((item) => (
               <li key={item.code} className="flex justify-between gap-4 py-3">
                 <span className="font-semibold">{item.name}</span>
                 <span className="text-muted">
-                  {item.color}, {item.code}
+                  {item.color}, {item.size !== 'ONE' && `${item.size}, `}
+                  {item.code}
                 </span>
               </li>
             ))}

@@ -1,7 +1,9 @@
-import type { Booking, BookingRequest, BookingStatus, Price } from '@alterwear/shared';
+import type { Booking, BookingRequest, BookingStatus, Price, Size } from '@alterwear/shared';
 import type { InventoryReservationPort } from '../../inventory/application/inventory-reservation.port.js';
 
 export type BookingState = { id: number; customerId: string; status: BookingStatus };
+
+export type Tariff = { dailyPrice: number; deposit: number; requiredTypes: number[]; optionalTypes: number[] };
 
 /** Дії, що виконуються разом: або всі, або жодна. */
 export interface BookingTransaction {
@@ -13,6 +15,8 @@ export interface BookingTransaction {
   createHold(input: {
     customerId: string;
     request: BookingRequest;
+    /** null, якщо розміри речей різні. */
+    size: Size | null;
     price: Price;
     key: string;
     requestHash: string;
@@ -26,7 +30,9 @@ export interface BookingStore {
   transaction<T>(work: (tx: BookingTransaction) => Promise<T>): Promise<T>;
   /** Те саме, що в транзакції, але лише для читання. */
   inventory: InventoryReservationPort;
-  findTariff(costumeId: number): Promise<{ dailyPrice: number; deposit: number; optionalTypes: number[] } | null>;
+  findTariff(costumeId: number): Promise<Tariff | null>;
+  /** Види речей із цими id. Неіснуючих речей у відповіді не буде. */
+  findItemTypes(itemIds: number[]): Promise<number[]>;
   /** customerId обмежує пошук власними бронями клієнта. */
   find(filter: { id?: number; customerId?: string }): Promise<Booking[]>;
   findExpiredHolds(): Promise<number[]>;

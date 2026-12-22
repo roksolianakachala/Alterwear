@@ -118,7 +118,7 @@ describe('ціна й доступність', () => {
     const mask = await test.db.query.componentTypes.findFirst({ where: eq(t.componentTypes.slug, 'venetian-mask') });
     const { price } = await quote(order({ costumeId: tuxedoId, extras: [mask!.id] }));
     expect(price).toEqual({
-      days: 3, costume: 120000, extras: 24000, discountPercent: 5, discount: 7200, total: 136800, deposit: 200000,
+      days: 3, costume: 120000, surcharge: 0, extras: 24000, discountPercent: 5, discount: 7200, total: 136800, deposit: 200000,
     });
   });
 

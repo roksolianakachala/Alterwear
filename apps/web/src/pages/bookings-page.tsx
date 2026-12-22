@@ -40,7 +40,7 @@ export function BookingsPage() {
                   {booking.costume.title}
                 </Link>
                 <p className="mt-0.5 mb-2 text-muted">
-                  {formatPeriod(booking.startDate, booking.endDate)}, розмір {booking.size}
+                  {formatPeriod(booking.startDate, booking.endDate)}{booking.size && `, розмір ${booking.size}`}
                 </p>
                 <StatusBadge status={booking.status} />
               </div>

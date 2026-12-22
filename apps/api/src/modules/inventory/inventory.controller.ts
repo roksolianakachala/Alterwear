@@ -11,7 +11,7 @@ import { Public } from '../../auth/decorators.js';
 import { openApi, ZodPipe } from '../../common/zod.js';
 import type { Database } from '../../db/client.js';
 import { DB } from '../../db/database.module.js';
-import { kitIsAvailable, occupiedPeriod } from './infrastructure/availability.sql.js';
+import { itemFits, kitIsAvailable, occupiedPeriod } from './infrastructure/availability.sql.js';
 
 @ApiTags('Каталог')
 @Public()
@@ -30,7 +30,7 @@ export class InventoryController {
     const { rows } = await this.db.execute<{ day: string }>(sql`
       select to_char(d, 'YYYY-MM-DD') as day
       from generate_series(${from}::date::timestamp, ${to}::date::timestamp, interval '1 day') d
-      where not ${kitIsAvailable(sql`${id}`, size, occupiedPeriod(sql`d`, sql`d`))}
+      where not ${kitIsAvailable(sql`${id}`, itemFits(size), occupiedPeriod(sql`d`, sql`d`))}
       order by d`);
     return { busyDates: rows.map((row) => row.day) };
   }

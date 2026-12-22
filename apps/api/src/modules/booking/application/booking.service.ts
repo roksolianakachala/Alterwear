@@ -1,33 +1,41 @@
 import { createHash } from 'node:crypto';
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { rentalDays, type Booking, type BookingRequest, type BookingStatus, type Profile, type Quote } from '@alterwear/shared';
-import type { KitItem } from '../../inventory/application/inventory-reservation.port.js';
+import { rentalDays, SIZES, type Booking, type BookingRequest, type BookingStatus, type Profile, type Quote } from '@alterwear/shared';
+import type { KitItem, KitRequest } from '../../inventory/application/inventory-reservation.port.js';
 import { canChangeStatus, releasesItems } from '../domain/booking-status.js';
 import { calculatePrice } from '../domain/pricing.js';
-import { BOOKING_STORE, type BookingStore, type BookingTransaction } from './booking.ports.js';
+import { BOOKING_STORE, type BookingStore, type BookingTransaction, type Tariff } from './booking.ports.js';
 
 /** Щоб один клієнт не зарезервував увесь прокат. */
 const MAX_ACTIVE_HOLDS = 3;
 
-const hashOf = ({ costumeId, size, from, to, extras }: BookingRequest) =>
+const sorted = (ids: number[] = []) => [...ids].sort((a, b) => a - b);
+
+const hashOf = ({ costumeId, size, from, to, extras, items }: BookingRequest) =>
   createHash('sha256')
-    .update(JSON.stringify([costumeId, size, from, to, [...extras].sort((a, b) => a - b)]))
+    .update(JSON.stringify([costumeId, size, from, to, sorted(extras), sorted(items)]))
     .digest('hex');
+
+/** Розмір комплекту, якщо він один. Речі без розміру не враховуються. */
+function commonSize(kit: KitItem[]) {
+  const sizes = SIZES.filter((size) => kit.some((item) => item.size === size));
+  return sizes.length === 1 ? sizes[0]! : null;
+}
 
 @Injectable()
 export class BookingService {
   constructor(@Inject(BOOKING_STORE) private readonly store: BookingStore) {}
 
   async quote(request: BookingRequest): Promise<Quote> {
-    const tariff = await this.tariffFor(request);
-    const kit = await this.store.inventory.findKit(request);
-    if (!kit) return { price: null, nearestFrom: await this.store.inventory.findNearestStart(request) };
+    const { tariff, kitRequest } = await this.prepare(request);
+    const kit = await this.store.inventory.findKit(kitRequest);
+    if (!kit) return { price: null, nearestFrom: await this.store.inventory.findNearestStart(kitRequest) };
     return { price: this.priceOf(request, kit, tariff), nearestFrom: null };
   }
 
   /** Резервує весь комплект на 15 хвилин. Повтор із тим самим ключем повертає ту саму бронь. */
   async hold(customer: Profile, request: BookingRequest, key: string): Promise<Booking> {
-    const tariff = await this.tariffFor(request);
+    const { tariff, kitRequest } = await this.prepare(request);
     const requestHash = hashOf(request);
 
     const bookingId = await this.store.transaction(async (tx) => {
@@ -47,11 +55,11 @@ export class BookingService {
         );
       }
 
-      const kit = await tx.inventory.lockKit(request);
+      const kit = await tx.inventory.lockKit(kitRequest);
       if (!kit) return null;
 
       const price = this.priceOf(request, kit, tariff);
-      const id = await tx.createHold({ customerId: customer.id, request, price, key, requestHash });
+      const id = await tx.createHold({ customerId: customer.id, request, size: commonSize(kit), price, key, requestHash });
       await tx.inventory.allocate(id, kit, request.from, request.to);
       return id;
     });
@@ -60,7 +68,7 @@ export class BookingService {
       throw new ConflictException({
         statusCode: 409,
         message: 'Комплект щойно зайняли на ці дати',
-        nearestFrom: await this.store.inventory.findNearestStart(request),
+        nearestFrom: await this.store.inventory.findNearestStart(kitRequest),
       });
     }
     return this.findOne(customer, bookingId);
@@ -122,19 +130,35 @@ export class BookingService {
     if (releasesItems(status)) await tx.inventory.release(id);
   }
 
-  private async tariffFor(request: BookingRequest) {
+  /** Перевіряє склад замовлення й переводить його в запит до інвентаря. */
+  private async prepare(request: BookingRequest): Promise<{ tariff: Tariff; kitRequest: KitRequest }> {
     const tariff = await this.store.findTariff(request.costumeId);
     if (!tariff) throw new NotFoundException('Такого костюма немає');
-    if (request.extras.some((type) => !tariff.optionalTypes.includes(type))) {
-      throw new BadRequestException('Такої додаткової деталі в комплекті немає');
+    if (!request.items) {
+      if (request.extras.some((type) => !tariff.optionalTypes.includes(type))) {
+        throw new BadRequestException('Такої додаткової деталі в комплекті немає');
+      }
+      return { tariff, kitRequest: request };
     }
-    return tariff;
+
+    const types = await this.store.findItemTypes(request.items);
+    const isWholeKit =
+      types.length === request.items.length &&
+      new Set(types).size === types.length &&
+      tariff.requiredTypes.every((type) => types.includes(type)) &&
+      types.every((type) => tariff.requiredTypes.includes(type) || tariff.optionalTypes.includes(type));
+    if (!isWholeKit) throw new BadRequestException('Ці речі не складають комплект костюма');
+    return {
+      tariff,
+      kitRequest: { ...request, extras: types.filter((type) => tariff.optionalTypes.includes(type)) },
+    };
   }
 
-  private priceOf(request: BookingRequest, kit: KitItem[], tariff: { dailyPrice: number; deposit: number }) {
+  private priceOf(request: BookingRequest, kit: KitItem[], tariff: Tariff) {
     return calculatePrice({
       days: rentalDays(request.from, request.to),
       costumeDailyPrice: tariff.dailyPrice,
+      surcharges: kit.map((item) => item.surcharge),
       extrasDailyPrices: kit.filter((item) => !item.isRequired).map((item) => item.dailyPrice),
       deposit: tariff.deposit,
     });

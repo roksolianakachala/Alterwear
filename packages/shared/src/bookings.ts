@@ -24,28 +24,48 @@ export const addDays = (date: string, days: number) =>
 
 const isoDate = z.iso.date('Дата має бути у форматі РРРР-ММ-ДД');
 
+/** Правила строку оренди, спільні для бронювання й підбору. */
+export function rentalPeriodIssues(from: string, to: string, today: string): { path: 'from' | 'to'; message: string }[] {
+  const days = rentalDays(from, to);
+  const issues: { path: 'from' | 'to'; message: string }[] = [];
+  if (from < today) issues.push({ path: 'from', message: 'Ця дата вже минула' });
+  if (from > addDays(today, BOOKING_HORIZON_DAYS)) {
+    issues.push({ path: 'from', message: 'Бронювати можна не далі ніж на пів року вперед' });
+  }
+  if (days < 1) issues.push({ path: 'to', message: 'Повернення не може бути раніше за видачу' });
+  if (days > MAX_RENTAL_DAYS) issues.push({ path: 'to', message: `Оренда триває не довше ${MAX_RENTAL_DAYS} днів` });
+  return issues;
+}
+
+/**
+ * Є два способи забронювати: вказати розмір, і сервер сам вибере вільні речі,
+ * або передати items, тобто конкретні речі, які запропонував підбір.
+ */
 export const bookingRequestSchema = z
   .object({
     costumeId: z.number().int().positive(),
-    size: z.enum(SIZES, 'Виберіть розмір'),
+    size: z.enum(SIZES, 'Виберіть розмір').optional(),
     from: isoDate,
     to: isoDate,
     /** Необов'язкові деталі комплекту, які клієнт додає за бажанням. */
     extras: z.array(z.number().int().positive()).max(10).default([]),
+    items: z.array(z.number().int().positive()).min(1).max(20).optional(),
   })
-  .superRefine(({ from, to }, ctx) => {
-    const issue = (path: string, message: string) => ctx.addIssue({ code: 'custom', path: [path], message });
-    const today = kyivDate();
-    const days = rentalDays(from, to);
-    if (from < today) issue('from', 'Ця дата вже минула');
-    if (from > addDays(today, BOOKING_HORIZON_DAYS)) issue('from', 'Бронювати можна не далі ніж на пів року вперед');
-    if (days < 1) issue('to', 'Повернення не може бути раніше за видачу');
-    if (days > MAX_RENTAL_DAYS) issue('to', `Оренда триває не довше ${MAX_RENTAL_DAYS} днів`);
+  .superRefine((request, ctx) => {
+    for (const { path, message } of rentalPeriodIssues(request.from, request.to, kyivDate())) {
+      ctx.addIssue({ code: 'custom', path: [path], message });
+    }
+    if (!request.size && !request.items) ctx.addIssue({ code: 'custom', path: ['size'], message: 'Виберіть розмір' });
+    if (request.items && (request.size || request.extras.length > 0)) {
+      ctx.addIssue({ code: 'custom', path: ['items'], message: 'Для вибраних речей розмір і додаткові деталі не вказують' });
+    }
   });
 
 export const priceSchema = z.object({
   days: z.number().int(),
   costume: z.number().int(),
+  /** Доплата за дорожчі варіанти обов'язкових речей. */
+  surcharge: z.number().int(),
   extras: z.number().int(),
   discountPercent: z.number().int(),
   discount: z.number().int(),
@@ -68,18 +88,27 @@ export const availabilityQuerySchema = z
 
 export const availabilitySchema = z.object({ busyDates: z.array(z.string()) });
 
+export const kitItemSchema = z.object({
+  id: z.number().int(),
+  code: z.string(),
+  name: z.string(),
+  color: z.string(),
+  size: z.string(),
+});
+
 export const bookingSchema = z.object({
   id: z.number().int(),
   status: z.enum(BOOKING_STATUSES),
   costume: z.object({ id: z.number().int(), title: z.string(), imageUrl: z.string().nullable() }),
-  size: z.enum(SIZES),
+  /** null: речі підібрано за мірками, і розміри в них різні. */
+  size: z.enum(SIZES).nullable(),
   startDate: z.string(),
   endDate: z.string(),
   totalPrice: z.number().int(),
   deposit: z.number().int(),
   /** Рахує сервер, тому неправильний годинник на комп'ютері клієнта не заважає. */
   holdSecondsLeft: z.number().int().nullable(),
-  items: z.array(z.object({ code: z.string(), name: z.string(), color: z.string(), size: z.string() })),
+  items: z.array(kitItemSchema),
 });
 
 /** Видачу й повернення додасть модуль прокату. */
@@ -91,5 +120,6 @@ export type Price = z.infer<typeof priceSchema>;
 export type Quote = z.infer<typeof quoteSchema>;
 export type AvailabilityQuery = z.infer<typeof availabilityQuerySchema>;
 export type Availability = z.infer<typeof availabilitySchema>;
+export type KitItem = z.infer<typeof kitItemSchema>;
 export type Booking = z.infer<typeof bookingSchema>;
 export type BookingStatusChange = z.infer<typeof bookingStatusChangeSchema>;

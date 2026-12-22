@@ -1,33 +1,34 @@
 import { BOOKING_HORIZON_DAYS, rentalDays } from '@alterwear/shared';
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import type { DatabaseExecutor } from '../../../db/client.js';
 import type { InventoryReservationPort, KitItem, KitRequest } from '../application/inventory-reservation.port.js';
-import { isNeeded, itemFits, itemIsFree, kitIsAvailable, occupiedPeriod } from './availability.sql.js';
+import { solveKit } from '../domain/kit-solver.js';
+import { isNeeded, itemFits, itemIsChosen, kitIsAvailable, occupiedPeriod } from './availability.sql.js';
+import { loadConflicts, loadKitPositions } from './kit-candidates.js';
+
+const suitable = ({ size, items }: KitRequest): SQL => {
+  if (items) return itemIsChosen(items);
+  if (size) return itemFits(size);
+  throw new Error('Потрібен розмір або список речей');
+};
 
 export class PostgresInventory implements InventoryReservationPort {
   constructor(private readonly db: DatabaseExecutor) {}
 
-  async findKit({ costumeId, size, from, to, extras }: KitRequest): Promise<KitItem[] | null> {
-    // Лівий join лишає рядок і для позиції без вільної речі: тоді id порожній.
-    const { rows } = await this.db.execute<{ [K in keyof KitItem]: KitItem[K] | (K extends 'id' ? null : never) }>(sql`
-      select free.id::int as "id",
-        r.component_type_id::int as "componentTypeId",
-        r.is_required as "isRequired",
-        free.daily_price as "dailyPrice"
-      from kit_requirements r
-      left join lateral (
-        select i.id, i.daily_price
-        from inventory_items i
-        where i.component_type_id = r.component_type_id
-          and ${itemFits(size)}
-          and ${itemIsFree(occupiedPeriod(from, to))}
-        order by i.daily_price, i.id
-        limit 1
-      ) free on true
-      where r.costume_id = ${costumeId} and ${isNeeded(extras)}
-      order by r.component_type_id`);
-    const items = rows.filter((row): row is KitItem => row.id !== null);
-    return items.length > 0 && items.length === rows.length ? items : null;
+  async findKit(request: KitRequest): Promise<KitItem[] | null> {
+    const kitPositions = await loadKitPositions(this.db, {
+      positions: sql`r.costume_id = ${request.costumeId} and ${isNeeded(request.extras)}`,
+      matches: suitable(request),
+      period: occupiedPeriod(request.from, request.to),
+    });
+    const variants = kitPositions.map(({ items }) =>
+      items.map((item) => ({ id: item.id, cost: item.isRequired ? item.surcharge : item.dailyPrice, penalty: 0, item })),
+    );
+    // Найдешевший комплект, де речі пасують одна до одної. Якщо такого немає,
+    // сумісністю поступаємося: це порада щодо стилю, а речі фізично вільні.
+    const conflicts = await loadConflicts(this.db);
+    const solution = solveKit(variants, { conflicts: (a, b) => conflicts(a.item, b.item) }) ?? solveKit(variants);
+    return solution?.items.map(({ item }) => item) ?? null;
   }
 
   async lockKit(request: KitRequest): Promise<KitItem[] | null> {
@@ -37,7 +38,7 @@ export class PostgresInventory implements InventoryReservationPort {
       select i.id
       from inventory_items i
       join kit_requirements r on r.component_type_id = i.component_type_id
-      where r.costume_id = ${request.costumeId} and ${isNeeded(request.extras)} and ${itemFits(request.size)}
+      where r.costume_id = ${request.costumeId} and ${isNeeded(request.extras)} and ${suitable(request)}
       order by i.id
       for update of i`);
     // 2. Знімаємо прострочені резерви, інакше обмеження в базі вважало б речі зайнятими.
@@ -46,7 +47,8 @@ export class PostgresInventory implements InventoryReservationPort {
     return this.findKit(request);
   }
 
-  async findNearestStart({ costumeId, size, from, to, extras }: KitRequest): Promise<string | null> {
+  async findNearestStart(request: KitRequest): Promise<string | null> {
+    const { costumeId, from, to, extras } = request;
     const length = rentalDays(from, to) - 1;
     const { rows } = await this.db.execute<{ start: string }>(sql`
       select to_char(d, 'YYYY-MM-DD') as start
@@ -55,7 +57,7 @@ export class PostgresInventory implements InventoryReservationPort {
         (now() at time zone 'Europe/Kyiv')::date + ${BOOKING_HORIZON_DAYS}::int,
         interval '1 day'
       ) d
-      where ${kitIsAvailable(sql`${costumeId}`, size, occupiedPeriod(sql`d`, sql`d::date + ${length}::int`), extras)}
+      where ${kitIsAvailable(sql`${costumeId}`, suitable(request), occupiedPeriod(sql`d`, sql`d::date + ${length}::int`), extras)}
       order by d
       limit 1`);
     return rows[0]?.start ?? null;

@@ -22,6 +22,10 @@ export const itemIsFree = (period: SQL): SQL => sql`not exists (
 
 export const itemFits = (size: SQL | string): SQL => sql`i.condition = 'available' and i.size in ((${size})::text, 'ONE')`;
 
+/** Конкретні речі, які клієнт уже бачив у підборі. */
+export const itemIsChosen = (ids: number[]): SQL =>
+  sql`i.condition = 'available' and i.id in (${sql.join(ids.map((id) => sql`${id}`), sql`, `)})`;
+
 /** Позиції комплекту: усі обов'язкові та вибрані клієнтом додаткові. */
 export const isNeeded = (extras: number[]): SQL =>
   extras.length === 0
@@ -29,11 +33,11 @@ export const isNeeded = (extras: number[]): SQL =>
     : sql`(r.is_required or r.component_type_id in (${sql.join(extras.map((id) => sql`${id}`), sql`, `)}))`;
 
 /**
- * Комплект є в розмірі, якщо немає жодної потрібної позиції,
- * для якої не знайшлося справної речі цього розміру (або речі без розміру).
+ * Комплект є, якщо немає жодної потрібної позиції без відповідної речі.
+ * matches каже, які речі підходять: itemFits або itemIsChosen.
  * Якщо задано період, річ має бути ще й вільною.
  */
-export const kitIsAvailable = (costumeId: SQL, size: SQL | string, period?: SQL, extras: number[] = []): SQL => sql`not exists (
+export const kitIsAvailable = (costumeId: SQL, matches: SQL, period?: SQL, extras: number[] = []): SQL => sql`not exists (
   select 1
   from kit_requirements r
   where r.costume_id = ${costumeId}
@@ -42,7 +46,7 @@ export const kitIsAvailable = (costumeId: SQL, size: SQL | string, period?: SQL,
       select 1
       from inventory_items i
       where i.component_type_id = r.component_type_id
-        and ${itemFits(size)}
+        and ${matches}
         ${period ? sql`and ${itemIsFree(period)}` : sql``}
     )
 )`;

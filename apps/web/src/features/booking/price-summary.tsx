@@ -4,6 +4,7 @@ import { formatPrice, plural } from '@/shared/lib/format';
 export function PriceSummary({ price }: { price: Price }) {
   const rows = [
     { label: `Костюм, ${plural(price.days, 'доба', 'доби', 'діб')}`, value: formatPrice(price.costume) },
+    ...(price.surcharge > 0 ? [{ label: 'Доплата за варіант речей', value: formatPrice(price.surcharge) }] : []),
     ...(price.extras > 0 ? [{ label: 'Додаткові деталі', value: formatPrice(price.extras) }] : []),
     ...(price.discount > 0
       ? [{ label: `Знижка ${price.discountPercent}% за тривалість`, value: `−${formatPrice(price.discount)}` }]

@@ -8,7 +8,7 @@ describe('ціна', () => {
 
   it('не має знижки за одну-дві доби', () => {
     expect(price(2)).toEqual({
-      days: 2, costume: 130000, extras: 16000, discountPercent: 0, discount: 0, total: 146000, deposit: 250000,
+      days: 2, costume: 130000, surcharge: 0, extras: 16000, discountPercent: 0, discount: 0, total: 146000, deposit: 250000,
     });
   });
 

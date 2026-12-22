@@ -4,7 +4,7 @@ import { sql } from 'drizzle-orm';
 import type { Database, DatabaseExecutor } from '../../../db/client.js';
 import { DB } from '../../../db/database.module.js';
 import { PostgresInventory } from '../../inventory/infrastructure/postgres-inventory.js';
-import type { BookingState, BookingStore, BookingTransaction } from '../application/booking.ports.js';
+import type { BookingState, BookingStore, BookingTransaction, Tariff } from '../application/booking.ports.js';
 
 /** 23P01: спрацювало prevent_double_booking. 40P01: база розірвала взаємне блокування. */
 const RETRYABLE = new Set(['23P01', '40P01']);
@@ -37,8 +37,12 @@ export class PostgresBookingStore implements BookingStore {
   }
 
   async findTariff(costumeId: number) {
-    const { rows } = await this.db.execute<{ dailyPrice: number; deposit: number; optionalTypes: number[] }>(sql`
+    const { rows } = await this.db.execute<Tariff>(sql`
       select c.daily_price as "dailyPrice", c.deposit as "deposit",
+        (
+          select coalesce(json_agg(r.component_type_id), '[]') from kit_requirements r
+          where r.costume_id = c.id and r.is_required
+        ) as "requiredTypes",
         (
           select coalesce(json_agg(r.component_type_id), '[]') from kit_requirements r
           where r.costume_id = c.id and not r.is_required
@@ -46,6 +50,13 @@ export class PostgresBookingStore implements BookingStore {
       from costumes c
       where c.id = ${costumeId} and c.is_published`);
     return rows[0] ?? null;
+  }
+
+  async findItemTypes(itemIds: number[]) {
+    const { rows } = await this.db.execute<{ type: number }>(sql`
+      select component_type_id::int as type from inventory_items
+      where id in (${sql.join(itemIds.map((id) => sql`${id}`), sql`, `)})`);
+    return rows.map((row) => row.type);
   }
 
   async find({ id, customerId }: { id?: number; customerId?: string }): Promise<Booking[]> {
@@ -67,7 +78,7 @@ export class PostgresBookingStore implements BookingStore {
         end as "holdSecondsLeft",
         (
           select coalesce(json_agg(json_build_object(
-            'code', i.code, 'name', i.name, 'color', i.color, 'size', i.size
+            'id', i.id, 'code', i.code, 'name', i.name, 'color', i.color, 'size', i.size
           ) order by i.id), '[]')
           from inventory_allocations a join inventory_items i on i.id = a.inventory_item_id
           where a.booking_id = b.id
@@ -114,12 +125,12 @@ class PostgresBookingTransaction implements BookingTransaction {
     return rows[0]!.count;
   }
 
-  async createHold({ customerId, request, price, key, requestHash }: Parameters<BookingTransaction['createHold']>[0]) {
+  async createHold({ customerId, request, size, price, key, requestHash }: Parameters<BookingTransaction['createHold']>[0]) {
     // clock_timestamp, а не now(): запит міг чекати в черзі, а клієнт має отримати повні 15 хвилин.
     const { rows } = await this.tx.execute<{ id: number }>(sql`
       insert into bookings (customer_id, costume_id, size, start_date, end_date, total_price, deposit, hold_expires_at)
       values (
-        ${customerId}, ${request.costumeId}, ${request.size}, ${request.from}, ${request.to},
+        ${customerId}, ${request.costumeId}, ${size}, ${request.from}, ${request.to},
         ${price.total}, ${price.deposit}, clock_timestamp() + make_interval(mins => ${HOLD_MINUTES})
       )
       returning id::int as id`);
