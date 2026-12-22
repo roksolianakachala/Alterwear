@@ -92,14 +92,15 @@ export class RentalController {
     return this.queries.booking(id);
   }
 
-  @RequireRole('manager')
+  /** Вільні речі на заміну. Клієнт бачить лише сумісні й лише для своєї броні. */
   @Get('bookings/:id/items/:itemId/replacements')
   @ApiOkResponse({ schema: { type: 'array', items: openApi(replacementOptionSchema) } })
   replacementOptions(
+    @CurrentUser() user: Profile,
     @Param('id', ParseIntPipe) id: number,
     @Param('itemId', ParseIntPipe) itemId: number,
   ): Promise<ReplacementOption[]> {
-    return this.rental.replacementOptions(id, itemId);
+    return this.rental.replacementOptions(user, id, itemId);
   }
 
   @RequireRole('manager')
@@ -179,6 +180,9 @@ export class RentalController {
     @Param('id', ParseIntPipe) id: number,
     @Body(new ZodPipe(replacementDecisionSchema)) decision: ReplacementDecision,
   ): Promise<Booking> {
-    return this.bookings.findOne(user, await this.rental.decideReplacement(user, id, decision));
+    const bookingId = await this.rental.decideReplacement(user, id, decision);
+    // Бронь могла чекати саме на цю заміну.
+    await this.bookings.recheckPending(bookingId);
+    return this.bookings.findOne(user, bookingId);
   }
 }

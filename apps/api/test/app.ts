@@ -20,7 +20,7 @@ export async function startApp(): Promise<TestApp> {
   // Налаштування мають бути задані до завантаження AppModule.
   process.env.DATABASE_URL = inject('databaseUrl');
   process.env.SUPABASE_URL = SUPABASE_URL;
-  process.env.LOG_LEVEL = 'silent';
+  process.env.LOG_LEVEL = process.env.TEST_LOG ?? 'silent';
   // Фонові задачі тести запускають самі.
   process.env.JOBS = 'off';
 

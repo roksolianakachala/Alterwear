@@ -13,9 +13,11 @@ declare module 'vitest' {
 
 /** Піднімає окрему чисту базу для тестів. Робочу базу тести не чіпають. */
 export default async function setup(project: TestProject) {
-  const dir = '.local-db-test';
+  // Власний порт дає запускати частини тестів одночасно, кожну зі своєю базою.
+  const port = Number(process.env.TEST_DB_PORT ?? 54330);
+  const dir = port === 54330 ? '.local-db-test' : `.local-db-test-${port}`;
   await rm(dir, { recursive: true, force: true });
-  const { server, url } = await startPostgres({ dir, port: 54330, persistent: false });
+  const { server, url } = await startPostgres({ dir, port, persistent: false });
   const { db, pool } = createDatabase(url);
   await migrate(db, { migrationsFolder: 'drizzle' });
   await seedDatabase(db);

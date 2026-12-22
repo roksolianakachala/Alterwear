@@ -2,9 +2,9 @@ import type { PaymentMethod, Profile } from '@alterwear/shared';
 import { sql } from 'drizzle-orm';
 import type { DatabaseExecutor } from '../../db/client.js';
 
-/** Скільки оренди ще не сплачено за бронню b. Скасована бронь нічого не коштує, тож сплачене треба повернути. */
+/** Скільки оренди ще не сплачено за бронню b. За скасовану беруть лише плату за пізнє скасування, решту треба повернути. */
 export const rentDue = sql`(
-  case when b.status in ('pending', 'confirmed', 'issued', 'returned') then b.total_price else 0 end
+  case when b.status in ('pending', 'confirmed', 'issued', 'returned') then b.total_price else b.cancel_fee end
   - (select coalesce(sum(pay.amount), 0) from payments pay where pay.booking_id = b.id and pay.kind = 'rent')
 )::int`;
 

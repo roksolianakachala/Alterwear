@@ -7,6 +7,7 @@ import { validateEnvironment } from './config.js';
 import { DatabaseModule } from './db/database.module.js';
 import { HealthModule } from './health/health.module.js';
 import { AdminModule } from './modules/admin/admin.module.js';
+import { AutomationModule } from './modules/automation/automation.module.js';
 import { BookingModule } from './modules/booking/booking.module.js';
 import { CatalogModule } from './modules/catalog/catalog.module.js';
 import { CustomersModule } from './modules/customers/customers.module.js';
@@ -15,6 +16,7 @@ import { MatchingModule } from './modules/matching/matching.module.js';
 import { LooksModule } from './modules/looks/looks.module.js';
 import { NotificationsModule } from './modules/notifications/notifications.module.js';
 import { RentalModule } from './modules/rental/rental.module.js';
+import { RulesModule } from './modules/rules/rules.module.js';
 import { ReviewsModule } from './modules/reviews/reviews.module.js';
 
 const isProduction = process.env.NODE_ENV === 'production';
@@ -39,6 +41,8 @@ const isProduction = process.env.NODE_ENV === 'production';
     MatchingModule,
     LooksModule,
     RentalModule,
+    RulesModule,
+    AutomationModule,
     ReviewsModule,
     NotificationsModule,
     AdminModule,

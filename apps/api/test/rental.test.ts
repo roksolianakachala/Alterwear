@@ -38,8 +38,9 @@ async function as(userId: string) {
 async function booked(from = today, to = today, status: 'pending' | 'confirmed' = 'confirmed') {
   const client = await as(randomUUID());
   const { body } = await client.hold({ costumeId, size: 'M', from, to }).expect(200);
-  await client.post(`/bookings/${body.id}/confirm`).expect(200);
-  if (status === 'confirmed') await manager.patch(`/bookings/${body.id}/status`, { status }).expect(200);
+  if (status === 'pending') await test.db.insert(t.businessRules).values({ key: 'autoConfirm', value: false });
+  expect((await client.post(`/bookings/${body.id}/confirm`).expect(200)).body.status).toBe(status);
+  await test.db.delete(t.businessRules);
   return { client, id: body.id as number, items: body.items as { id: number; name: string; size: string }[] };
 }
 const details = async (id: number) => (await manager.get(`/manager/bookings/${id}`).expect(200)).body as ManagerBookingDetails;
@@ -85,11 +86,11 @@ describe('доступ до кабінету', () => {
 
   it('показує броні за вкладками й шукає клієнта', async () => {
     const { id } = await booked(today, today, 'pending');
-    const page = (await manager.get('/manager/bookings').expect(200)).body as ManagerBookingsPage;
+    const page = (await manager.get('/manager/bookings').query({ tab: 'pending' }).expect(200)).body as ManagerBookingsPage;
     expect(page.items.map((item) => item.id)).toEqual([id]);
     expect(page.counts).toEqual({ pending: 1, confirmed: 0, issued: 0, closed: 0 });
     const email = page.items[0]!.customer.email;
-    const find = async (q: string) => (await manager.get('/manager/bookings').query({ q })).body.total;
+    const find = async (q: string) => (await manager.get('/manager/bookings').query({ q, tab: 'pending' })).body.total;
     expect([await find(email.slice(0, 8)), await find(`№${id}`), await find('%'), await find('немає')]).toEqual([1, 1, 0, 0]);
   });
 });
@@ -312,7 +313,7 @@ describe('інший костюм', () => {
     await test.app.get(NotificationsService).processEvents();
     const { body: news } = await client.get('/me/notifications').expect(200);
     expect(news.items[0]).toMatchObject({
-      title: 'Менеджер радить інший костюм',
+      title: 'Радимо інший костюм',
       link: `/costumes/${options[0].id}?from=${day}&to=${addDays(day, 1)}&size=M`,
     });
   });
@@ -396,7 +397,7 @@ describe('гроші', () => {
     const { id } = await booked(addDays(today, 5), addDays(today, 5));
     const { totalPrice } = await details(id);
     await manager.post(`/bookings/${id}/payments`, { method: 'cash' }).expect(200);
-    await manager.patch(`/bookings/${id}/status`, { status: 'cancelled' }).expect(200);
+    await manager.patch(`/bookings/${id}/status`, { status: 'cancelled', reason: 'Костюм пошкоджено' }).expect(200);
     const { unsettled } = (await manager.get('/manager/cash').query({ month: today.slice(0, 7) })).body as Cash;
     expect(unsettled).toMatchObject([{ bookingId: id, rentDue: -totalPrice }]);
     const { body } = await manager.post(`/bookings/${id}/payments`, { method: 'cash' }).expect(200);

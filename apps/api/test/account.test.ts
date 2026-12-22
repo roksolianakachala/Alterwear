@@ -31,7 +31,6 @@ async function confirmed(from: string, to: string, size?: string) {
   const client = await as();
   const { id } = await client.hold(from, to, size);
   await client.send('post', `/bookings/${id}/confirm`).expect(200);
-  await manager.send('patch', `/bookings/${id}/status`, { status: 'confirmed' }).expect(200);
   return { client, id };
 }
 
@@ -48,17 +47,16 @@ afterEach(() => test.db.execute(sql`truncate bookings, outbox_events, notificati
 afterAll(() => test?.app.close());
 
 describe('сповіщення', () => {
-  it('приходять менеджеру й клієнту один раз і позначаються прочитаними', async () => {
+  it('приходять клієнту один раз, а менеджера звичайна бронь не турбує і позначаються прочитаними', async () => {
     const { client } = await confirmed(addDays(today, 5), addDays(today, 5));
     const mine = await client.news();
-    expect(mine.items.map(({ title }) => title)).toEqual(['Бронь схвалено']);
+    expect(mine.items.map(({ title }) => title)).toEqual(['Бронь підтверджено']);
     expect(mine.unread).toBe(1);
-    expect((await manager.news()).items.map(({ title }) => title)).toEqual(['Нова бронь']);
+    expect((await manager.news()).items).toEqual([]);
     expect((await client.news()).items).toHaveLength(1);
 
     await client.send('put', '/me/notifications/read', { upTo: mine.items[0]!.id }).expect(204);
     expect(await client.news()).toMatchObject({ unread: 0, items: [{ isRead: true }] });
-    expect((await manager.news()).unread).toBe(1);
   });
 
   it('нагадують про видачу напередодні й не повторюються', async () => {
@@ -154,10 +152,24 @@ describe('прохання про заміну', () => {
 });
 
 describe('скасування', () => {
-  it('у день видачі доступне лише менеджеру', async () => {
+  it('у день видачі коштує частину оренди, а завчасне безкоштовне', async () => {
+    const cancel = async (from: string) => {
+      const { client, id } = await confirmed(from, from);
+      const { cancelFee } = (await client.send('get', `/bookings/${id}`)).body as Booking;
+      const { body } = await client.send('patch', `/bookings/${id}/status`, { status: 'cancelled' }).expect(200);
+      expect(body).toMatchObject({ status: 'cancelled', cancelFee });
+      return cancelFee / body.totalPrice;
+    };
+    expect(await cancel(today)).toBeCloseTo(0.2);
+    expect(await cancel(addDays(today, 1))).toBe(0);
+  });
+
+  it('прокат пояснює причину й плати не бере', async () => {
     const { client, id } = await confirmed(today, today);
-    await client.send('patch', `/bookings/${id}/status`, { status: 'cancelled' }).expect(409);
-    await manager.send('patch', `/bookings/${id}/status`, { status: 'cancelled' }).expect(200);
+    await manager.send('patch', `/bookings/${id}/status`, { status: 'cancelled' }).expect(400);
+    const reason = 'Костюм пошкоджено';
+    const { body } = await manager.send('patch', `/bookings/${id}/status`, { status: 'cancelled', reason }).expect(200);
+    expect(body).toMatchObject({ cancelFee: 0, statusReason: reason });
     expect((await client.news()).items[0]!.title).toBe('Бронь скасовано');
   });
 });

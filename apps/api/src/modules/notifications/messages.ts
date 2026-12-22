@@ -21,6 +21,10 @@ export type OutboxEvent = {
     answer?: string;
     costume?: string;
     link?: string;
+    reason?: string;
+    cancelFee?: number;
+    text?: string;
+    item?: string;
   };
 };
 
@@ -40,13 +44,18 @@ export function messageFor({ type, payload }: OutboxEvent, booking: BookingFacts
       const byClient = payload.changedBy === booking.customerId;
       // Резерв, який клієнт скасував до підтвердження, менеджер навіть не бачив.
       if (byClient && payload.status === 'cancelled' && payload.previous === 'hold') return null;
-      const texts: Partial<Record<BookingStatus, Message>> = {
-        pending: managers('Нова бронь', `${about}, видача ${day(booking.startDate)}`),
-        confirmed: client('Бронь схвалено', `«${costume}» чекатиме на вас ${day(booking.startDate)}.`),
-        rejected: client('Бронь відхилено', `Прокат не зможе видати «${costume}». Спробуйте інші дати або інший костюм.`),
+      const withReason = (text: string) => (payload.reason ? `${text} ${payload.reason}.` : text);
+      const fee = payload.cancelFee ? ` Плата за скасування: ${money(payload.cancelFee)}.` : '';
+      const texts: Partial<Record<BookingStatus, Message | null>> = {
+        pending: client('Бронь перевіряємо', `${withReason(`«${costume}» закріплено за вами.`)} Напишемо, щойно все буде готово.`),
+        confirmed: client('Бронь підтверджено', `«${costume}» чекатиме на вас ${day(booking.startDate)}.`),
+        rejected: client(
+          'Бронь відхилено',
+          `${withReason(`Прокат не зможе видати «${costume}».`)} Спробуйте інші дати або інший костюм.`,
+        ),
         cancelled: byClient
-          ? managers('Клієнт скасував бронь', about)
-          : client('Бронь скасовано', `Менеджер скасував бронь костюма «${costume}».`),
+          ? null
+          : client('Бронь скасовано', `${withReason(`Бронь костюма «${costume}» скасовано.`)}${fee}`),
         issued: client('Костюм у вас', `Гарного свята! «${costume}» поверніть до ${day(booking.endDate)}.`),
         returned: client(
           'Костюм повернено',
@@ -58,30 +67,28 @@ export function messageFor({ type, payload }: OutboxEvent, booking: BookingFacts
     }
     case 'replacement.proposed':
       return client(
-        'Менеджер пропонує заміну',
+        'Пропонуємо заміну речі',
         `Одну з речей костюма «${costume}» пропонують замінити. Погодьтеся або відмовтеся.`,
       );
     case 'alternative.offered':
       return {
         ...client(
-          'Менеджер радить інший костюм',
+          'Радимо інший костюм',
           `Замість «${costume}» на ваші дати вільний «${payload.costume}». Якщо він вам до душі, забронюйте його, а попередню бронь скасуйте.`,
         ),
         link: payload.link,
       };
-    case 'replacement.accepted':
-      return managers('Клієнт погодився на заміну', about);
-    case 'replacement.declined':
-      return managers('Клієнт відмовився від заміни', about);
-    case 'request.created':
-      return managers(payload.kind === 'extension' ? 'Просять продовжити оренду' : 'Просять замінити річ', about);
+    case 'replacement.done':
+      return client('Замінили річ на таку саму', `${payload.item} для «${costume}»: видамо іншу, такого ж кольору й розміру.`);
+    case 'exception.raised':
+      return managers('Потрібне ваше рішення', `${about}. ${payload.text}`);
     case 'request.decided': {
       const answer = payload.answer ? ` ${payload.answer}` : '';
       if (payload.status === 'accepted')
         return client('Оренду продовжено', `«${costume}» поверніть до ${day(booking.endDate)}.${answer}`);
       return client(
         payload.kind === 'extension' ? 'Продовжити оренду не вийде' : 'Замінити річ не вийде',
-        answer.trim() || `Менеджер відхилив прохання щодо костюма «${costume}».`,
+        answer.trim() || `Прокат відхилив прохання щодо костюма «${costume}».`,
       );
     }
     default:

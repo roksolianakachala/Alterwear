@@ -25,7 +25,8 @@ describe('ціна', () => {
 
 describe('переходи статусів', () => {
   it('не дає пропустити крок або діяти замість іншої ролі', () => {
-    expect(canChangeStatus('hold', 'pending', 'client')).toBe(true);
+    expect(canChangeStatus('hold', 'confirmed', 'system')).toBe(true);
+    expect(canChangeStatus('hold', 'confirmed', 'client')).toBe(false);
     expect(canChangeStatus('pending', 'confirmed', 'client')).toBe(false);
     expect(canChangeStatus('pending', 'confirmed', 'manager')).toBe(true);
     expect(canChangeStatus('pending', 'issued', 'manager')).toBe(false);

@@ -137,15 +137,16 @@ describe('ціна й доступність', () => {
       .get(`/api/v1/costumes/${costumeId}/availability`)
       .query({ size: 'M', from: addDays(from, -5), to: addDays(to, 5) })
       .expect(200);
-    expect(body.busyDates).toEqual([-1, 0, 1, 2, 3].map((offset) => addDays(from, offset)));
+    const busy = body.days.filter((day: { status: string }) => day.status === 'busy').map((day: { date: string }) => day.date);
+    expect(busy).toEqual([-1, 0, 1, 2, 3].map((offset) => addDays(from, offset)));
   });
 });
 
 describe('життя броні', () => {
-  it('підтвердження переводить резерв у чергу менеджера, повтор нічого не змінює', async () => {
+  it('підтвердження клієнта одразу підтверджує бронь, повтор нічого не змінює', async () => {
     const client = await as(randomUUID());
     const { body } = await client.hold();
-    expect((await client.confirm(body.id).expect(200)).body).toMatchObject({ status: 'pending', holdSecondsLeft: null });
+    expect((await client.confirm(body.id).expect(200)).body).toMatchObject({ status: 'confirmed', holdSecondsLeft: null });
     await client.confirm(body.id).expect(200);
     expect(await count('booking_status_history')).toBe(2);
   });
@@ -187,10 +188,12 @@ describe('життя броні', () => {
     expect((await stranger.get()).body).toEqual([]);
   });
 
-  it('рішення приймає менеджер, а не клієнт', async () => {
+  it('нестандартний випадок вирішує працівник, а не клієнт', async () => {
     const client = await as(randomUUID());
     const { body } = await client.hold();
-    await client.confirm(body.id);
+    await test.db.insert(t.businessRules).values({ key: 'autoConfirm', value: false });
+    expect((await client.confirm(body.id).expect(200)).body.status).toBe('pending');
+    await test.db.delete(t.businessRules);
     await client.status(body.id, 'confirmed').expect(409);
 
     const managerId = randomUUID();

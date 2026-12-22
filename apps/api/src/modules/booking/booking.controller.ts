@@ -63,19 +63,19 @@ export class BookingController {
   @Post(':id/confirm')
   @HttpCode(200)
   @ApiOkResponse({ schema: openApi(bookingSchema) })
-  @ApiConflictResponse({ description: 'Час резерву минув' })
+  @ApiConflictResponse({ description: 'Час резерву минув або річ стала недоступною' })
   confirm(@CurrentUser() user: Profile, @Param('id', ParseIntPipe) id: number): Promise<Booking> {
     return this.bookings.confirmHold(user, id);
   }
 
   @Patch(':id/status')
-  @ApiBody({ schema: openApi(bookingStatusChangeSchema) })
+  @ApiBody({ schema: openApi(bookingStatusChangeSchema, 'input') })
   @ApiOkResponse({ schema: openApi(bookingSchema) })
   setStatus(
     @CurrentUser() user: Profile,
     @Param('id', ParseIntPipe) id: number,
-    @Body(new ZodPipe(bookingStatusChangeSchema)) { status }: BookingStatusChange,
+    @Body(new ZodPipe(bookingStatusChangeSchema)) { status, reason }: BookingStatusChange,
   ): Promise<Booking> {
-    return this.bookings.setStatus(user, id, status);
+    return this.bookings.setStatus(user, id, status, reason);
   }
 }

@@ -1,11 +1,17 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { HOLD_MINUTES, type Booking } from '@alterwear/shared';
+import type { Booking, Check, ExceptionKind, RentalRules } from '@alterwear/shared';
 import { sql, type SQL } from 'drizzle-orm';
 import type { Database, DatabaseExecutor } from '../../../db/client.js';
 import { DB } from '../../../db/database.module.js';
+import { auditDecision } from '../../admin/audit.js';
+import { raiseException, resolveExceptions } from '../../automation/exceptions.js';
+import { replaceAutomatically } from '../../compatibility/replacements.js';
+import { itemIsOverdue } from '../../inventory/infrastructure/availability.sql.js';
+import { loadConflictReasons } from '../../inventory/infrastructure/kit-candidates.js';
 import { PostgresInventory } from '../../inventory/infrastructure/postgres-inventory.js';
 import { discountsJson } from './discounts.sql.js';
-import type { BookingState, BookingStore, BookingTransaction, Tariff } from '../application/booking.ports.js';
+import { loadRules } from '../../rules/rules.store.js';
+import type { BookingState, BookingStore, BookingTransaction, KitState, StatusChange, Tariff } from '../application/booking.ports.js';
 
 /** 23P01: спрацювало prevent_double_booking. 40P01: база розірвала взаємне блокування. */
 const RETRYABLE = new Set(['23P01', '40P01']);
@@ -18,6 +24,33 @@ const codeOf = (error: unknown): string | undefined => {
 
 /** Статус з урахуванням часу: прострочений резерв є expired, навіть якщо фонова задача ще не дійшла до нього. */
 export const currentStatus = sql`case when b.status = 'hold' and b.hold_expires_at <= clock_timestamp() then 'expired' else b.status::text end`;
+
+/** Скільки коштує скасувати бронь b зараз. Для скасованої: скільки вже утримано. */
+export const cancelFeeNow = sql`(case
+  when b.status = 'cancelled' then b.cancel_fee
+  when b.status = 'confirmed' and b.start_date - (now() at time zone 'Europe/Kyiv')::date < b.free_cancel_days
+    then round(b.total_price * b.late_cancel_percent / 100.0)
+  else 0
+end)::int`;
+
+/** Повторює транзакцію, якщо база розірвала її через одночасну роботу з тими самими речами. */
+export async function runTransaction<T>(db: Database, work: (tx: DatabaseExecutor) => Promise<T>): Promise<T> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await db.transaction(work);
+    } catch (error) {
+      if (attempt >= MAX_ATTEMPTS || !RETRYABLE.has(codeOf(error) ?? '')) throw error;
+    }
+  }
+}
+
+/** Які випадки втрачають сенс із новим статусом. Завершена бронь закриває всі. */
+const SETTLED_BY: Partial<Record<BookingState['status'], ExceptionKind[]>> = {
+  hold: [],
+  pending: [],
+  confirmed: ['confirmation'],
+  issued: ['confirmation', 'replacement', 'no_show', 'failure'],
+};
 
 const itemJson = (alias: SQL) => sql`json_build_object(
   'id', ${alias}.id, 'code', ${alias}.code, 'name', ${alias}.name, 'color', ${alias}.color, 'size', ${alias}.size
@@ -47,7 +80,7 @@ export const bookingColumns = sql`
   ) as "items",
   (
     select coalesce(json_agg(json_build_object(
-      'id', rr.id, 'status', rr.status, 'reason', rr.reason,
+      'id', rr.id, 'status', rr.status, 'reason', rr.reason, 'priceDiff', rr.price_diff,
       'oldItem', ${itemJson(sql`old`)}, 'newItem', ${itemJson(sql`new`)}
     ) order by rr.id desc), '[]')
     from replacement_requests rr
@@ -78,7 +111,12 @@ export const bookingColumns = sql`
       'extraPrice', q.extra_price, 'comment', q.comment, 'answer', q.answer
     ) order by q.id desc), '[]')
     from client_requests q where q.booking_id = b.id
-  ) as "requests"`;
+  ) as "requests",
+  (select h.reason from booking_status_history h where h.booking_id = b.id order by h.id desc limit 1) as "statusReason",
+  case when b.free_cancel_days is not null
+    then json_build_object('freeDays', b.free_cancel_days, 'latePercent', b.late_cancel_percent)
+  end as "cancelTerms",
+  ${cancelFeeNow} as "cancelFee"`;
 
 @Injectable()
 export class PostgresBookingStore implements BookingStore {
@@ -88,14 +126,12 @@ export class PostgresBookingStore implements BookingStore {
     this.inventory = new PostgresInventory(db);
   }
 
-  async transaction<T>(work: (tx: BookingTransaction) => Promise<T>): Promise<T> {
-    for (let attempt = 1; ; attempt += 1) {
-      try {
-        return await this.db.transaction((tx) => work(new PostgresBookingTransaction(tx)));
-      } catch (error) {
-        if (attempt >= MAX_ATTEMPTS || !RETRYABLE.has(codeOf(error) ?? '')) throw error;
-      }
-    }
+  transaction<T>(work: (tx: BookingTransaction) => Promise<T>): Promise<T> {
+    return runTransaction(this.db, (tx) => work(new PostgresBookingTransaction(tx)));
+  }
+
+  rules() {
+    return loadRules(this.db);
   }
 
   async findTariff(costumeId: number) {
@@ -139,6 +175,12 @@ export class PostgresBookingStore implements BookingStore {
       order by id limit 100`);
     return rows.map((row) => row.id);
   }
+
+  async findPending(): Promise<number[]> {
+    const { rows } = await this.db.execute<{ id: number }>(sql`
+      select id::int as id from bookings where status = 'pending' order by id limit 200`);
+    return rows.map((row) => row.id);
+  }
 }
 
 export class PostgresBookingTransaction implements BookingTransaction {
@@ -146,6 +188,10 @@ export class PostgresBookingTransaction implements BookingTransaction {
 
   constructor(private readonly tx: DatabaseExecutor) {
     this.inventory = new PostgresInventory(tx);
+  }
+
+  rules() {
+    return loadRules(this.tx);
   }
 
   async lockCustomer(customerId: string) {
@@ -166,20 +212,23 @@ export class PostgresBookingTransaction implements BookingTransaction {
     return rows[0]!.count;
   }
 
-  async createHold({ customerId, request, size, price, key, requestHash }: Parameters<BookingTransaction['createHold']>[0]) {
-    // clock_timestamp, а не now(): запит міг чекати в черзі, а клієнт має отримати повні 15 хвилин.
+  async createHold({ customerId, request, size, price, rules, key, requestHash }: Parameters<BookingTransaction['createHold']>[0]) {
+    // clock_timestamp, а не now(): запит міг чекати в черзі, а клієнт має отримати увесь строк резерву.
     const { rows } = await this.tx.execute<{ id: number }>(sql`
-      insert into bookings (customer_id, costume_id, size, start_date, end_date, total_price, deposit, hold_expires_at)
+      insert into bookings (
+        customer_id, costume_id, size, start_date, end_date, total_price, deposit, free_cancel_days, late_cancel_percent, hold_expires_at
+      )
       values (
         ${customerId}, ${request.costumeId}, ${size}, ${request.from}, ${request.to},
-        ${price.total}, ${price.deposit}, clock_timestamp() + make_interval(mins => ${HOLD_MINUTES})
+        ${price.total}, ${price.deposit}, ${rules.freeCancelDays}, ${rules.lateCancelPercent},
+        clock_timestamp() + make_interval(mins => ${rules.holdMinutes})
       )
       returning id::int as id`);
     const id = rows[0]!.id;
     await this.tx.execute(sql`
       insert into idempotency_keys (customer_id, key, request_hash, booking_id)
       values (${customerId}, ${key}, ${requestHash}, ${id})`);
-    await this.record(id, 'hold', customerId);
+    await this.record(id, 'hold', { changedBy: customerId });
     return id;
   }
 
@@ -188,14 +237,15 @@ export class PostgresBookingTransaction implements BookingTransaction {
     await this.tx.execute(sql`select 1 from bookings where id = ${id} for update`);
     const { rows } = await this.tx.execute<BookingState>(sql`
       select b.id::int as "id", b.customer_id as "customerId", ${currentStatus} as "status",
-        to_char(b.start_date, 'YYYY-MM-DD') as "startDate"
+        to_char(b.start_date, 'YYYY-MM-DD') as "startDate", to_char(b.end_date, 'YYYY-MM-DD') as "endDate",
+        ${cancelFeeNow} as "cancelFee"
       from bookings b where b.id = ${id}`);
     return rows[0] ?? null;
   }
 
-  async changeStatus(id: number, status: BookingState['status'], changedBy: string | null) {
+  async changeStatus(id: number, status: BookingState['status'], change: StatusChange) {
     const { rows } = await this.tx.execute<{ previous: string }>(sql`
-      update bookings b set status = ${status}, hold_expires_at = null
+      update bookings b set status = ${status}, hold_expires_at = null, cancel_fee = ${change.cancelFee ?? 0}
       from (select id, status from bookings where id = ${id}) old
       where b.id = old.id returning old.status as "previous"`);
     if (status !== 'pending' && status !== 'confirmed') {
@@ -210,15 +260,83 @@ export class PostgresBookingTransaction implements BookingTransaction {
         kind = 'replacement' and ${status} in ('pending', 'confirmed')
         or kind = 'extension' and ${status} in ('confirmed', 'issued')
       )`);
-    await this.record(id, status, changedBy, rows[0]?.previous);
+    const actor = change.changedBy === null ? null : { id: change.changedBy };
+    await resolveExceptions(this.tx, { bookingId: id, kinds: SETTLED_BY[status] }, 'Статус броні змінився', actor);
+    await this.record(id, status, change, rows[0]?.previous);
+  }
+
+  async lockKitState(id: number): Promise<KitState> {
+    await this.tx.execute(sql`
+      select 1 from inventory_items i
+      where i.id in (select inventory_item_id from inventory_allocations where booking_id = ${id} and released_at is null)
+      order by i.id for update`);
+    // Новий запит бачить усе, що встигли змінити інші, поки ми чекали на блокування.
+    const { rows } = await this.tx.execute<{
+      totalPrice: number;
+      missingParts: string[];
+      items: (KitState['items'][number] & { componentTypeId: number; color: string })[];
+    }>(sql`
+      select b.total_price as "totalPrice",
+        (
+          select coalesce(json_agg(ct.name order by ct.id), '[]')
+          from kit_requirements r join component_types ct on ct.id = r.component_type_id
+          where r.costume_id = b.costume_id and r.is_required and not exists (
+            select 1 from inventory_allocations a join inventory_items i on i.id = a.inventory_item_id
+            where a.booking_id = b.id and a.released_at is null and i.component_type_id = r.component_type_id
+          )
+        ) as "missingParts",
+        (
+          select coalesce(json_agg(json_build_object(
+            'id', i.id, 'name', i.name, 'color', i.color, 'componentTypeId', i.component_type_id,
+            'problem', case
+              when i.condition <> 'available' then i.condition::text
+              when ${itemIsOverdue} then 'overdue'
+              when exists (
+                select 1 from inventory_allocations other join bookings holder on holder.id = other.booking_id
+                where other.inventory_item_id = i.id and other.booking_id <> b.id and other.released_at is null
+                  and other.occupied_period && a.occupied_period
+                  and not (holder.status = 'hold' and holder.hold_expires_at <= clock_timestamp())
+              ) then 'busy'
+            end
+          ) order by i.id), '[]')
+          from inventory_allocations a join inventory_items i on i.id = a.inventory_item_id
+          where a.booking_id = b.id and a.released_at is null
+        ) as "items"
+      from bookings b where b.id = ${id}`);
+    const { items, ...state } = rows[0]!;
+    const conflictOf = await loadConflictReasons(this.tx);
+    const conflicts = items.flatMap((item, index) => items.slice(index + 1).flatMap((other) => conflictOf(item, other) ?? []));
+    return {
+      ...state,
+      conflicts: [...new Set(conflicts)],
+      items: items.map(({ id, name, problem }) => ({ id, name, problem })),
+    };
+  }
+
+  replaceItem(id: number, item: { id: number; name: string }, problem: string, rules: RentalRules) {
+    return replaceAutomatically(this.tx, { bookingId: id, item, problem, rules });
+  }
+
+  recordDecision(id: number, text: string, checks: Check[]) {
+    return auditDecision(this.tx, id, text, checks);
+  }
+
+  requestReview(id: number, text: string, checks: Check[]) {
+    return raiseException(this.tx, { kind: 'confirmation', bookingId: id, text, details: checks });
   }
 
   /** Історія та подія для сповіщень зберігаються в тій самій транзакції, тому не загубляться. */
-  private async record(bookingId: number, status: BookingState['status'], changedBy: string | null, previous?: string) {
+  private async record(
+    bookingId: number,
+    status: BookingState['status'],
+    { changedBy, reason, cancelFee }: StatusChange,
+    previous?: string,
+  ) {
     await this.tx.execute(sql`
-      insert into booking_status_history (booking_id, status, changed_by) values (${bookingId}, ${status}, ${changedBy})`);
+      insert into booking_status_history (booking_id, status, changed_by, reason)
+      values (${bookingId}, ${status}, ${changedBy}, ${reason || null})`);
     await this.tx.execute(sql`
       insert into outbox_events (type, payload)
-      values ('booking.status_changed', ${JSON.stringify({ bookingId, status, previous, changedBy })}::jsonb)`);
+      values ('booking.status_changed', ${JSON.stringify({ bookingId, status, previous, changedBy, reason, cancelFee })}::jsonb)`);
   }
 }

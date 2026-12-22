@@ -19,9 +19,10 @@ import {
 import { sql, type SQL } from 'drizzle-orm';
 import type { Database } from '../../db/client.js';
 import { DB } from '../../db/database.module.js';
-import { audit } from '../admin/audit.js';
+import { audit, journal, journalColumns } from '../admin/audit.js';
 import { bookingColumns, currentStatus } from '../booking/infrastructure/postgres-booking.store.js';
 import { itemIsOverdue } from '../inventory/infrastructure/availability.sql.js';
+import { loadRules } from '../rules/rules.store.js';
 import { rentDue } from './payments.js';
 
 const PAGE_SIZE = 20;
@@ -109,9 +110,19 @@ export class ManagerQueries {
   }
 
   async booking(id: number): Promise<ManagerBookingDetails> {
+    const rules = await loadRules(this.db);
     const { rows } = await this.db.execute<ManagerBookingDetails>(sql`
       select ${managerColumns},
         ${rentDue} as "rentDue",
+        case when b.status = 'issued' then least(b.deposit, round(
+          greatest(0, ${today} - b.end_date) * b.total_price::numeric / (b.end_date - b.start_date + 1) * ${rules.lateFeePercent}::int / 100
+        ))::int else 0 end as "lateFee",
+        (
+          select coalesce(json_agg(d order by d.at desc), '[]')
+          from (
+            select ${journalColumns} from ${journal} where e.booking_id = b.id order by e.at desc, e.id desc limit 30
+          ) d
+        ) as "decisions",
         (
           select json_build_object('height', m.height, 'chest', m.chest, 'waist', m.waist, 'hips', m.hips)
           from measurements m where m.profile_id = b.customer_id
@@ -126,7 +137,7 @@ export class ManagerQueries {
         ) as "payments",
         (
           select coalesce(json_agg(json_build_object(
-            'status', h.status, 'changedAt', h.changed_at, 'changedBy', coalesce(by.full_name, by.email)
+            'status', h.status, 'changedAt', h.changed_at, 'changedBy', coalesce(by.full_name, by.email), 'reason', h.reason
           ) order by h.id), '[]')
           from booking_status_history h left join profiles by on by.id = h.changed_by
           where h.booking_id = b.id

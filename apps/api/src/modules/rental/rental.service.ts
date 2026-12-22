@@ -12,19 +12,20 @@ import {
   type ReplacementRequest,
   type ReturnRequest,
 } from '@alterwear/shared';
-import { sql, type SQL } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import type { Database, DatabaseExecutor } from '../../db/client.js';
 import { DB } from '../../db/database.module.js';
 import { canChangeStatus } from '../booking/domain/booking-status.js';
-import { PostgresBookingTransaction } from '../booking/infrastructure/postgres-booking.store.js';
+import { PostgresBookingTransaction, runTransaction } from '../booking/infrastructure/postgres-booking.store.js';
 import {
-  itemIsFree,
   itemIsOverdue,
   occupiedPeriod,
 } from '../inventory/infrastructure/availability.sql.js';
+import { audit } from '../admin/audit.js';
+import { raiseException, resolveExceptions } from '../automation/exceptions.js';
+import { findReplacements, swapItem } from '../compatibility/replacements.js';
 import { recordPayment, settleRent } from './payments.js';
 import { recordEvent } from '../notifications/outbox.js';
-import { PostgresInventory } from '../inventory/infrastructure/postgres-inventory.js';
 
 type RentedItem = { id: number; code: string; name: string; isUsable: boolean };
 export type LockedBooking = { id: number; customerId: string; status: BookingStatus; startDate: string; endDate: string; deposit: number };
@@ -57,7 +58,7 @@ export class RentalService {
         throw new BadRequestException(`Ще не перевірено: ${unchecked.map((item) => item.name).join(', ')}`);
       }
 
-      await new PostgresBookingTransaction(tx).changeStatus(bookingId, 'issued', manager.id);
+      await new PostgresBookingTransaction(tx).changeStatus(bookingId, 'issued', { changedBy: manager.id });
       await settleRent(tx, manager, bookingId, method);
       await recordPayment(tx, manager, { bookingId, kind: 'deposit', method, amount: booking.deposit });
     });
@@ -97,7 +98,7 @@ export class RentalService {
         }
       }
       await this.closeOccupancy(tx, bookingId, today);
-      await new PostgresBookingTransaction(tx).changeStatus(bookingId, 'returned', manager.id);
+      await new PostgresBookingTransaction(tx).changeStatus(bookingId, 'returned', { changedBy: manager.id });
       await recordPayment(tx, manager, {
         bookingId,
         kind: 'deposit',
@@ -115,33 +116,13 @@ export class RentalService {
     });
   }
 
-  /** Вільні речі того самого виду. Спершу той самий розмір, сумісні кольори та схожий вигляд. */
-  async replacementOptions(bookingId: number, itemId: number): Promise<ReplacementOption[]> {
-    const { rows } = await this.db.execute<ReplacementOption>(sql`
-      select i.id::int as "id", i.code as "code", i.name as "name", i.color as "color", i.size as "size",
-        i.size = old.size as "isSameSize",
-        rule.reason as "conflict"
-      from inventory_allocations a
-      join bookings b on b.id = a.booking_id
-      join inventory_items old on old.id = a.inventory_item_id
-      join inventory_items i on i.component_type_id = old.component_type_id and i.id <> old.id
-      left join lateral (
-        select r.reason
-        from inventory_allocations other
-        join inventory_items o on o.id = other.inventory_item_id
-        join compatibility_rules r
-          on (r.first_type_id, r.first_color, r.second_type_id, r.second_color)
-               = (i.component_type_id, i.color, o.component_type_id, o.color)
-          or (r.second_type_id, r.second_color, r.first_type_id, r.first_color)
-               = (i.component_type_id, i.color, o.component_type_id, o.color)
-        where other.booking_id = b.id and o.id <> old.id
-        limit 1
-      ) rule on true
-      where b.id = ${bookingId} and old.id = ${itemId}
-        and i.condition = 'available' and ${itemIsFree(sql`a.occupied_period`)}
-      order by i.size = old.size desc, rule.reason is null desc, i.color = old.color desc, i.id
-      limit 20`);
-    return rows;
+  /** Клієнт бачить варіанти для своєї броні, працівник для будь-якої. */
+  async replacementOptions(user: Profile, bookingId: number, itemId: number): Promise<ReplacementOption[]> {
+    if (hasRole(user.role, 'manager')) return findReplacements(this.db, bookingId, itemId);
+    const { rows } = await this.db.execute(sql`
+      select 1 from bookings where id = ${bookingId} and customer_id = ${user.id}`);
+    if (rows.length === 0) throw new NotFoundException('Такої броні немає');
+    return (await findReplacements(this.db, bookingId, itemId)).filter(({ conflict }) => conflict === null);
   }
 
   async proposeReplacement(manager: Profile, bookingId: number, request: ReplacementRequest): Promise<void> {
@@ -149,22 +130,26 @@ export class RentalService {
       if (booking.status !== 'pending' && booking.status !== 'confirmed') {
         throw new ConflictException('Замінити річ можна лише до видачі');
       }
-      const { rows } = await tx.execute<{ isFree: boolean }>(sql`
-        select i.condition = 'available' and ${itemIsFree(sql`a.occupied_period`)} as "isFree"
-        from inventory_allocations a
+      const { rows } = await tx.execute(sql`
+        select 1 from inventory_allocations a
         join inventory_items old on old.id = a.inventory_item_id
         join inventory_items i on i.component_type_id = old.component_type_id and i.id <> old.id
         where a.booking_id = ${bookingId} and old.id = ${request.oldItemId} and i.id = ${request.newItemId}`);
-      if (!rows[0]) throw new BadRequestException('Замінити можна лише на річ того самого виду');
-      if (!rows[0].isFree) throw new ConflictException('Цю річ уже зайняли на дати броні');
+      if (rows.length === 0) throw new BadRequestException('Замінити можна лише на річ того самого виду');
+      const option = (await findReplacements(tx, bookingId, request.oldItemId)).find(({ id }) => id === request.newItemId);
+      if (!option) throw new ConflictException('Цю річ уже зайняли на дати броні');
 
       // Нова пропозиція замість попередньої, на яку клієнт ще не відповів.
       await tx.execute(sql`
         update replacement_requests set status = 'cancelled', decided_at = now()
         where booking_id = ${bookingId} and old_item_id = ${request.oldItemId} and status = 'pending'`);
       await tx.execute(sql`
-        insert into replacement_requests (booking_id, old_item_id, new_item_id, reason, created_by)
-        values (${bookingId}, ${request.oldItemId}, ${request.newItemId}, ${request.reason}, ${manager.id})`);
+        insert into replacement_requests (booking_id, old_item_id, new_item_id, reason, price_diff, created_by)
+        values (
+          ${bookingId}, ${request.oldItemId}, ${request.newItemId}, ${request.reason}, ${Math.min(0, option.priceDiff)}, ${manager.id}
+        )`);
+      await resolveExceptions(tx, { bookingId, kinds: ['replacement'], itemId: request.oldItemId }, 'Запропоновано заміну', manager);
+      await audit(tx, manager, `Бронь №${bookingId}: запропоновано заміну. ${request.reason}`, `/manager/bookings/${bookingId}`, { bookingId });
       // Якщо заміни просив сам клієнт, пропозиція і є відповіддю.
       await tx.execute(sql`
         update client_requests set status = 'accepted', decided_at = now(), decided_by = ${manager.id}
@@ -188,45 +173,37 @@ export class RentalService {
           status === 'cancelled' ? 'Відкликати пропозицію може лише менеджер' : 'Рішення про заміну приймає клієнт',
         );
       }
+      if (booking.status !== 'hold' && booking.status !== 'pending' && booking.status !== 'confirmed' && status === 'accepted') {
+        throw new ConflictException('Ця пропозиція вже не діє');
+      }
 
-      const { rows: requests } = await tx.execute<{ status: string; oldItemId: number; newItemId: number }>(sql`
-        select status, old_item_id::int as "oldItemId", new_item_id::int as "newItemId"
-        from replacement_requests where id = ${id}`);
+      const { rows: requests } = await tx.execute<{
+        status: string;
+        oldItemId: number;
+        newItemId: number;
+        priceDiff: number;
+        oldName: string;
+      }>(sql`
+        select q.status as "status", q.old_item_id::int as "oldItemId", q.new_item_id::int as "newItemId",
+          q.price_diff as "priceDiff", old.name as "oldName"
+        from replacement_requests q join inventory_items old on old.id = q.old_item_id where q.id = ${id}`);
       const request = requests[0]!;
       if (request.status === status) return;
       if (request.status !== 'pending') throw new ConflictException('Ця пропозиція вже не діє');
 
-      if (status === 'accepted') await this.swapItem(tx, bookingId, request.oldItemId, request.newItemId);
+      if (status === 'accepted') await swapItem(tx, { bookingId, ...request });
       await tx.execute(sql`update replacement_requests set status = ${status}, decided_at = now() where id = ${id}`);
+      if (status === 'declined' && booking.status !== 'hold') {
+        await raiseException(tx, {
+          kind: 'replacement',
+          bookingId,
+          itemId: request.oldItemId,
+          text: `${request.oldName}: клієнт відмовився від заміни`,
+        });
+      }
       await recordEvent(tx, `replacement.${status}`, { bookingId });
     });
     return bookingId;
-  }
-
-  /** Міняє річ одним записом: стара звільняється, нова займається, а обмеження в базі ще раз перевіряє дати. */
-  private async swapItem(tx: DatabaseExecutor, bookingId: number, oldItemId: number, newItemId: number) {
-    // Той самий рядок блокує й бронювання, тому річ не займуть, поки ми перевіряємо.
-    await tx.execute(sql`select 1 from inventory_items where id = ${newItemId} for update`);
-    await new PostgresInventory(tx).releaseExpiredHolds(sql`a.inventory_item_id = ${newItemId}`);
-    const { rowCount } = await tx.execute(sql`
-      update inventory_allocations a set inventory_item_id = ${newItemId}
-      from inventory_items i
-      where a.booking_id = ${bookingId} and a.inventory_item_id = ${oldItemId}
-        and i.id = ${newItemId} and i.condition = 'available' and ${this.isFreeFor(bookingId)}`);
-    if (!rowCount) throw new ConflictException('Цю річ щойно зайняли. Менеджер запропонує іншу.');
-    await tx.execute(sql`
-      update bookings b set size = (
-        select case when count(distinct i.size) = 1 then min(i.size) end
-        from inventory_allocations a join inventory_items i on i.id = a.inventory_item_id
-        where a.booking_id = b.id and i.size <> 'ONE'
-      )
-      where b.id = ${bookingId}`);
-  }
-
-  private isFreeFor(bookingId: number): SQL {
-    return itemIsFree(sql`(
-      select own.occupied_period from inventory_allocations own where own.booking_id = ${bookingId} limit 1
-    )`);
   }
 
   /**
@@ -258,7 +235,7 @@ export class RentalService {
   }
 
   inBooking(id: number, work: (tx: DatabaseExecutor, booking: LockedBooking) => Promise<void>): Promise<void> {
-    return this.db.transaction(async (tx) => {
+    return runTransaction(this.db, async (tx) => {
       const state = await new PostgresBookingTransaction(tx).lockBooking(id);
       if (!state) throw new NotFoundException('Такої броні немає');
       const { rows } = await tx.execute<{ startDate: string; endDate: string; deposit: number }>(sql`
