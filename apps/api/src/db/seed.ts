@@ -4,7 +4,8 @@ import { seedDatabase } from './seed-database.js';
 
 const { db, pool } = createDatabase(databaseUrl());
 try {
-  console.log((await seedDatabase(db)) ? 'Тестові дані додано' : 'У базі вже є костюми, нічого не змінено');
+  await seedDatabase(db);
+  console.log('Тестові дані на місці');
 } finally {
   await pool.end();
 }

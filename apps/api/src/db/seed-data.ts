@@ -15,35 +15,35 @@ type ThemeSlug = (typeof themes)[number]['slug'];
 type ComponentSeed = {
   name: string;
   code: string;
-  price: number;
-  colors: string[];
+  /** Колір і ціна за добу. Нові кольори додавайте в кінець, щоб коди наявних речей не змінилися. */
+  colors: Record<string, number>;
   sizes?: Size[];
 };
 
 export const components = {
-  'gown-royal': { name: 'Королівська сукня', code: 'D', price: 45000, colors: ['бордовий'], sizes: ['XS', 'S', 'M', 'L'] },
-  crown: { name: 'Корона', code: 'C', price: 12000, colors: ['золотий', 'срібний'] },
-  'velvet-cloak': { name: 'Оксамитовий плащ', code: 'P', price: 15000, colors: ['чорний', 'бордовий'] },
-  'venetian-mask': { name: 'Венеційська маска', code: 'M', price: 8000, colors: ['золотий', 'чорний', 'білий'] },
-  'domino-robe': { name: 'Плащ доміно', code: 'DR', price: 22000, colors: ['чорний'], sizes: ['S', 'M', 'L', 'XL'] },
-  'pirate-coat': { name: 'Піратський камзол', code: 'PC', price: 32000, colors: ['синій'], sizes: ['S', 'M', 'L', 'XL'] },
-  tricorn: { name: 'Трикутний капелюх', code: 'T', price: 7000, colors: ['чорний', 'коричневий'] },
-  sabre: { name: 'Бутафорська шабля', code: 'SB', price: 6000, colors: ['срібний'] },
-  'knight-tunic': { name: 'Лицарська туніка', code: 'KT', price: 30000, colors: ['сірий'], sizes: ['M', 'L', 'XL'] },
-  'mail-hood': { name: 'Кольчужний капюшон', code: 'MH', price: 14000, colors: ['срібний', 'сірий'] },
-  'elf-dress': { name: 'Ельфійська сукня', code: 'E', price: 34000, colors: ['зелений'], sizes: ['XS', 'S', 'M'] },
-  diadem: { name: 'Лісова діадема', code: 'DM', price: 9000, colors: ['срібний', 'золотий'] },
-  'wizard-robe': { name: 'Мантія чарівника', code: 'W', price: 26000, colors: ['синій'], sizes: ['S', 'M', 'L', 'XL'] },
-  'pointed-hat': { name: 'Гостроверхий капелюх', code: 'PH', price: 7000, colors: ['синій', 'чорний'] },
-  staff: { name: 'Посох', code: 'ST', price: 5000, colors: ['коричневий'] },
-  'flapper-dress': { name: 'Сукня з бахромою', code: 'F', price: 31000, colors: ['золотий'], sizes: ['XS', 'S', 'M', 'L'] },
-  headband: { name: 'Пов’язка з пір’ям', code: 'HB', price: 5000, colors: ['золотий', 'чорний'] },
-  tuxedo: { name: 'Смокінг', code: 'TX', price: 38000, colors: ['чорний'], sizes: ['S', 'M', 'L', 'XL'] },
-  'witch-dress': { name: 'Сукня відьми', code: 'WD', price: 24000, colors: ['фіолетовий'], sizes: ['XS', 'S', 'M', 'L', 'XL'] },
-  spacesuit: { name: 'Скафандр', code: 'SS', price: 42000, colors: ['білий'], sizes: ['S', 'M', 'L'] },
-  helmet: { name: 'Шолом скафандра', code: 'SH', price: 16000, colors: ['білий'] },
-  zhupan: { name: 'Жупан', code: 'Z', price: 36000, colors: ['червоний'], sizes: ['M', 'L', 'XL'] },
-  sharovary: { name: 'Шаровари', code: 'SV', price: 14000, colors: ['синій'], sizes: ['M', 'L', 'XL'] },
+  'gown-royal': { name: 'Королівська сукня', code: 'D', colors: { бордовий: 45000, смарагдовий: 52000 }, sizes: ['XS', 'S', 'M', 'L'] },
+  crown: { name: 'Корона', code: 'C', colors: { золотий: 14000, срібний: 12000 } },
+  'velvet-cloak': { name: 'Оксамитовий плащ', code: 'P', colors: { чорний: 15000, бордовий: 17000 } },
+  'venetian-mask': { name: 'Венеційська маска', code: 'M', colors: { золотий: 10000, чорний: 8000, білий: 8000 } },
+  'domino-robe': { name: 'Плащ доміно', code: 'DR', colors: { чорний: 22000 }, sizes: ['S', 'M', 'L', 'XL'] },
+  'pirate-coat': { name: 'Піратський камзол', code: 'PC', colors: { синій: 32000, червоний: 35000 }, sizes: ['S', 'M', 'L', 'XL'] },
+  tricorn: { name: 'Трикутний капелюх', code: 'T', colors: { чорний: 7000, коричневий: 7000 } },
+  sabre: { name: 'Бутафорська шабля', code: 'SB', colors: { срібний: 6000 } },
+  'knight-tunic': { name: 'Лицарська туніка', code: 'KT', colors: { сірий: 30000 }, sizes: ['M', 'L', 'XL'] },
+  'mail-hood': { name: 'Кольчужний капюшон', code: 'MH', colors: { срібний: 14000, сірий: 14000 } },
+  'elf-dress': { name: 'Ельфійська сукня', code: 'E', colors: { зелений: 34000 }, sizes: ['XS', 'S', 'M'] },
+  diadem: { name: 'Лісова діадема', code: 'DM', colors: { срібний: 9000, золотий: 11000 } },
+  'wizard-robe': { name: 'Мантія чарівника', code: 'W', colors: { синій: 26000 }, sizes: ['S', 'M', 'L', 'XL'] },
+  'pointed-hat': { name: 'Гостроверхий капелюх', code: 'PH', colors: { синій: 7000, чорний: 7000 } },
+  staff: { name: 'Посох', code: 'ST', colors: { коричневий: 5000 } },
+  'flapper-dress': { name: 'Сукня з бахромою', code: 'F', colors: { золотий: 31000, срібний: 33000 }, sizes: ['XS', 'S', 'M', 'L'] },
+  headband: { name: 'Пов’язка з пір’ям', code: 'HB', colors: { золотий: 5000, чорний: 5000 } },
+  tuxedo: { name: 'Смокінг', code: 'TX', colors: { чорний: 38000 }, sizes: ['S', 'M', 'L', 'XL'] },
+  'witch-dress': { name: 'Сукня відьми', code: 'WD', colors: { фіолетовий: 24000 }, sizes: ['XS', 'S', 'M', 'L', 'XL'] },
+  spacesuit: { name: 'Скафандр', code: 'SS', colors: { білий: 42000 }, sizes: ['S', 'M', 'L'] },
+  helmet: { name: 'Шолом скафандра', code: 'SH', colors: { білий: 16000 } },
+  zhupan: { name: 'Жупан', code: 'Z', colors: { червоний: 36000 }, sizes: ['M', 'L', 'XL'] },
+  sharovary: { name: 'Шаровари', code: 'SV', colors: { синій: 14000 }, sizes: ['M', 'L', 'XL'] },
 } satisfies Record<string, ComponentSeed>;
 
 export type ComponentSlug = keyof typeof components;
@@ -160,4 +160,11 @@ export const costumes: CostumeSeed[] = [
     themes: ['history', 'adventure'],
     required: ['zhupan', 'sharovary'], optional: ['sabre'],
   },
+];
+
+/** Поєднання кольорів, яких підбір не пропонує. */
+export const compatibilityRules: { first: [ComponentSlug, string]; second: [ComponentSlug, string]; reason: string }[] = [
+  { first: ['crown', 'срібний'], second: ['venetian-mask', 'золотий'], reason: 'Срібло й золото в одному образі сперечаються' },
+  { first: ['gown-royal', 'смарагдовий'], second: ['velvet-cloak', 'бордовий'], reason: 'Смарагдова сукня губиться поруч із бордовим' },
+  { first: ['elf-dress', 'зелений'], second: ['velvet-cloak', 'бордовий'], reason: 'Лісовому образу не пасує королівський бордовий' },
 ];

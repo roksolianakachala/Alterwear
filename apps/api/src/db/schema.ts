@@ -13,6 +13,7 @@ import {
   primaryKey,
   text,
   timestamp,
+  unique,
   uuid,
 } from 'drizzle-orm/pg-core';
 
@@ -175,6 +176,49 @@ export const inventoryItems = pgTable(
   ],
 ).enableRLS();
 
+/** Які мірки, у сантиметрах, відповідають розміру. */
+export const sizeCharts = pgTable(
+  'size_charts',
+  {
+    size: text().primaryKey(),
+    chestMin: integer().notNull(),
+    chestMax: integer().notNull(),
+    waistMin: integer().notNull(),
+    waistMax: integer().notNull(),
+    hipsMin: integer().notNull(),
+    hipsMax: integer().notNull(),
+    heightMin: integer().notNull(),
+    heightMax: integer().notNull(),
+  },
+  (t) => [
+    check(
+      'size_charts_ranges',
+      sql`${t.chestMin} < ${t.chestMax} and ${t.waistMin} < ${t.waistMax} and ${t.hipsMin} < ${t.hipsMax} and ${t.heightMin} < ${t.heightMax}`,
+    ),
+  ],
+).enableRLS();
+
+/** Які речі не поєднуються: наприклад, срібна корона із золотою маскою. */
+export const compatibilityRules = pgTable(
+  'compatibility_rules',
+  {
+    id: id(),
+    firstTypeId: bigint({ mode: 'number' })
+      .notNull()
+      .references(() => componentTypes.id),
+    firstColor: text().notNull(),
+    secondTypeId: bigint({ mode: 'number' })
+      .notNull()
+      .references(() => componentTypes.id),
+    secondColor: text().notNull(),
+    reason: text().notNull(),
+  },
+  (t) => [
+    check('compatibility_rules_types', sql`${t.firstTypeId} <> ${t.secondTypeId}`),
+    unique('compatibility_rules_pair').on(t.firstTypeId, t.firstColor, t.secondTypeId, t.secondColor),
+  ],
+).enableRLS();
+
 // Бронювання
 
 export const bookings = pgTable(
@@ -189,7 +233,8 @@ export const bookings = pgTable(
       .references(() => costumes.id),
     startDate: date().notNull(),
     endDate: date().notNull(),
-    size: text().notNull(),
+    /** Порожньо, якщо речі комплекту підібрані за мірками й мають різні розміри. */
+    size: text(),
     status: bookingStatus().notNull().default('hold'),
     /** Ціна копіюється сюди, щоб новий тариф не змінив старих замовлень. */
     totalPrice: integer().notNull(),
