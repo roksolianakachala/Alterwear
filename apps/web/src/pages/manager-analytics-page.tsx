@@ -211,7 +211,7 @@ function DataTable({ head, rows }: { head: string[]; rows: (string | number)[][]
   return (
     <details className="mt-3">
       <summary className="cursor-pointer text-sm text-muted">Показати таблицею</summary>
-      <table className="mt-2 w-full text-left text-sm">
+      <table className="mt-2 w-full text-left text-sm max-sm:text-sm max-sm:hyphens-auto max-sm:break-words">
         <thead>
           <tr>
             {head.map((title) => (

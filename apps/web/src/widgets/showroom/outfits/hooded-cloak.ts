@@ -120,19 +120,35 @@ export function createHoodedCloak(): Outfit<{ cloak: CloakColor; mask: MaskColor
   const wearer = createMannequin(0);
   const mask = createMaskMaterial();
   wearer.add(solid(createMaskGeometry(), mask.material));
-  const satin = new MeshPhysicalMaterial({ color: '#100d0e', roughness: 0.62, sheen: 0.25, sheenRoughness: 0.4, sheenColor: '#4a3b36', envMapIntensity: 0.5 });
+  const satin = new MeshPhysicalMaterial({
+    color: '#100d0e',
+    roughness: 0.62,
+    sheen: 0.25,
+    sheenRoughness: 0.4,
+    sheenColor: '#4a3b36',
+    envMapIntensity: 0.5,
+  });
   wearer.add(solid(robe(), satin));
 
   // Тасьма лежить на шві між плащем і каптуром, спереду її тримає застібка.
   const gold = new MeshStandardMaterial({ color: GOLD, metalness: 1, roughness: 0.3 });
   const seam = Array.from({ length: 48 }, (_, index) => neck(0.12 + (index / 47) * (Math.PI * 2 - 0.24), 0.016));
   wearer.add(cord(seam, 0.018, hoodVelvet.outside));
-  wearer.add(cord(seam.map(([x, y, z]): Vec => [x * 1.17, y - 0.009, z * 1.22]), 0.0045, gold));
+  wearer.add(
+    cord(
+      seam.map(([x, y, z]): Vec => [x * 1.17, y - 0.009, z * 1.22]),
+      0.0045,
+      gold,
+    ),
+  );
   const [, claspY, claspZ] = neck(0, 0.034);
   const clasp = solid(new SphereGeometry(0.02, 24, 16), gold);
   clasp.scale.z = 0.5;
   clasp.position.set(0, claspY - 0.004, claspZ);
-  const gem = solid(new SphereGeometry(0.011, 20, 14), new MeshStandardMaterial({ color: '#7a0f20', roughness: 0.08, metalness: 0.2 }));
+  const gem = solid(
+    new SphereGeometry(0.011, 20, 14),
+    new MeshStandardMaterial({ color: '#7a0f20', roughness: 0.08, metalness: 0.2 }),
+  );
   gem.position.set(0, claspY - 0.004, claspZ + 0.007);
   wearer.add(clasp, gem);
 

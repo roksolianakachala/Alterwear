@@ -141,6 +141,10 @@ export type Stage<Look> = {
   setLook: (look: Look) => void;
   /** 0 на початку сторінки, 1 після прокручування сцени. */
   setProgress: (progress: number) => void;
+  /** Повертає костюм на кут у радіанах. */
+  turn: (angle: number) => void;
+  /** 0 показує весь костюм, 1 підводить камеру впритул до тканини. */
+  setZoom: (zoom: number) => void;
   dispose: () => void;
 };
 
@@ -157,7 +161,11 @@ type StageOptions = {
   onReady?: () => void;
 };
 
-export function createStage<Look>(canvas: HTMLCanvasElement, outfit: Outfit<Look>, { isStill, view, angle = -0.35, onReady = () => {} }: StageOptions): Stage<Look> {
+export function createStage<Look>(
+  canvas: HTMLCanvasElement,
+  outfit: Outfit<Look>,
+  { isStill, view, angle = -0.35, onReady = () => {} }: StageOptions,
+): Stage<Look> {
   const isViewer = view === 'viewer';
   const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true;
@@ -196,11 +204,27 @@ export function createStage<Look>(canvas: HTMLCanvasElement, outfit: Outfit<Look
   coldRim.target.position.set(0, 1.1, 0);
   const front = new DirectionalLight('#ffd9b8', 0.35);
   front.position.set(-1.5, 1.4, 4);
-  scene.add(key, key.target, amberRim, amberRim.target, coldRim, coldRim.target, front, new HemisphereLight('#3a2c24', '#0b0a0a', 1));
+  scene.add(
+    key,
+    key.target,
+    amberRim,
+    amberRim.target,
+    coldRim,
+    coldRim.target,
+    front,
+    new HemisphereLight('#3a2c24', '#0b0a0a', 1),
+  );
 
   const floor = new Mesh(
     new CircleGeometry(12, 64),
-    new MeshStandardMaterial({ color: '#171412', roughness: 0.55, metalness: 0.1, transparent: true, opacity: 0.9, envMapIntensity: 0.3 }),
+    new MeshStandardMaterial({
+      color: '#171412',
+      roughness: 0.55,
+      metalness: 0.1,
+      transparent: true,
+      opacity: 0.9,
+      envMapIntensity: 0.3,
+    }),
   );
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
@@ -247,7 +271,15 @@ export function createStage<Look>(canvas: HTMLCanvasElement, outfit: Outfit<Look
   });
   const dust = new Points(
     dustGeometry,
-    new PointsMaterial({ color: '#ffd9ae', map: dot, size: 0.016, transparent: true, opacity: 0.5, depthWrite: false, blending: AdditiveBlending }),
+    new PointsMaterial({
+      color: '#ffd9ae',
+      map: dot,
+      size: 0.016,
+      transparent: true,
+      opacity: 0.5,
+      depthWrite: false,
+      blending: AdditiveBlending,
+    }),
   );
   scene.add(dust);
 
@@ -256,6 +288,8 @@ export function createStage<Look>(canvas: HTMLCanvasElement, outfit: Outfit<Look
   const pointer = { x: 0, y: 0, worldX: 0, worldY: 1, pushX: 0, pushY: 0 };
   let progress = 0;
   let shown = 0;
+  let zoom = 0;
+  let shownZoom = 0;
   let drag = 0;
   let spin = 0;
   let time = 0;
@@ -282,6 +316,7 @@ export function createStage<Look>(canvas: HTMLCanvasElement, outfit: Outfit<Look
   const simulate = () => {
     time += 1 / 60;
     shown += (progress - shown) * 0.07;
+    shownZoom += (zoom - shownZoom) * 0.09;
     drag += spin;
     spin *= 0.94;
     const target = angle + shown * (Math.PI * 2 + 0.7) + pointer.x * 0.3 + Math.sin(time * 0.35) * 0.12 + drag;
@@ -314,9 +349,16 @@ export function createStage<Look>(canvas: HTMLCanvasElement, outfit: Outfit<Look
     // Така сама умова, як у варіанта wide у styles.css.
     const isWide = width >= 640 && width >= height;
     // У картці костюм має вміститися і за висотою, і за шириною.
-    const distance = isViewer ? Math.max(4.35, 3.05 / Math.min(1, width / height)) : isWide ? mix(4.35, 3.7, amount) : mix(6.3, 5.7, amount);
-    camera.position.set(pointer.x * 0.14, 1.28 + pointer.y * 0.06, distance);
-    camera.lookAt(0, 0.98, 0);
+    const distance = isViewer
+      ? Math.max(4.35, 3.05 / Math.min(1, width / height))
+      : isWide
+        ? mix(4.35, 3.7, amount)
+        : mix(6.3, 5.7, amount);
+    // Наближаємося до грудей, там найбільше деталей. Курсор трохи зсуває погляд.
+    const eye = mix(1.28, 1.36, shownZoom) + pointer.y * mix(0.06, 0.02, shownZoom);
+    const target = mix(0.98, 1.2 + pointer.y * 0.34, shownZoom);
+    camera.position.set(pointer.x * 0.14, eye, distance * mix(1, 0.36, shownZoom));
+    camera.lookAt(0, target, 0);
     // Зсуваємо кадр, щоб костюм стояв поруч із текстом, а не під ним.
     const shiftX = isViewer ? 0 : isWide ? mix(-0.2, 0.2, amount) : 0;
     const shiftY = isWide || isViewer ? 0 : mix(0.13, 0.17, amount);
@@ -438,6 +480,15 @@ export function createStage<Look>(canvas: HTMLCanvasElement, outfit: Outfit<Look
         shown = value;
         if (isReady) draw();
       }
+    },
+    turn: (value) => {
+      drag += value;
+    },
+    setZoom: (value) => {
+      zoom = value;
+      if (!isStill) return;
+      shownZoom = value;
+      if (isReady) draw();
     },
     dispose: () => {
       isDisposed = true;

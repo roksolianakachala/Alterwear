@@ -49,5 +49,11 @@ export default function Showroom({ cloak, mask, track }: Props) {
 
   useEffect(() => scene.current?.setLook({ cloak, mask }), [cloak, mask]);
 
-  return <canvas ref={canvas} aria-hidden="true" className="relative size-full opacity-0 transition-opacity duration-700 data-ready:opacity-100" />;
+  return (
+    <canvas
+      ref={canvas}
+      aria-hidden="true"
+      className="relative size-full opacity-0 transition-opacity duration-700 data-ready:opacity-100"
+    />
+  );
 }

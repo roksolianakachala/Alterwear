@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 import { Link, useParams } from 'react-router';
 import { describeItem } from '@/entities/booking/item-text';
+import { pictureOf } from '@/entities/costume/models';
 import { bookingOptions, bookingsOptions } from '@/entities/booking/queries';
 import { SettlementSummary } from '@/entities/booking/settlement-summary';
 import { StatusBadge } from '@/entities/booking/status-badge';
@@ -40,14 +41,26 @@ export function BookingPage() {
   if (error) {
     const isMissing = error instanceof ApiError && (error.status === 404 || error.status === 400);
     return isMissing ? (
-      <Message title="Такої броні немає" action={<Link to="/bookings" className={buttonClass()}>Мої бронювання</Link>} />
+      <Message
+        title="Такої броні немає"
+        action={
+          <Link to="/bookings" className={buttonClass()}>
+            Мої бронювання
+          </Link>
+        }
+      />
     ) : (
       <Message title="Бронь не завантажилась" action={<Button onClick={reload}>Спробувати ще раз</Button>}>
         {error.message}
       </Message>
     );
   }
-  if (!booking) return <p role="status" className="py-20 text-center text-muted">Завантажуємо бронь…</p>;
+  if (!booking)
+    return (
+      <p role="status" className="py-20 text-center text-muted">
+        Завантажуємо бронь…
+      </p>
+    );
 
   const canCancel = ['hold', 'pending', 'confirmed'].includes(booking.status);
   const cancel = () => {
@@ -67,7 +80,7 @@ export function BookingPage() {
             <p className="text-muted">Комплект тримаємо для вас ще</p>
             <HoldCountdown key={booking.id} secondsLeft={booking.holdSecondsLeft} onExpire={reload} />
           </div>
-          <Button  disabled={action.isPending} onClick={() => action.mutate('confirm')}>
+          <Button disabled={action.isPending} onClick={() => action.mutate('confirm')}>
             Підтвердити бронь
           </Button>
         </section>
@@ -100,7 +113,11 @@ export function BookingPage() {
 
       <div className="mt-8 grid gap-8 sm:grid-cols-[12rem_1fr]">
         {booking.costume.imageUrl && (
-          <img src={booking.costume.imageUrl} alt="" className="stage w-40 rounded-3xl sm:w-full" />
+          <img
+            src={pictureOf(booking.costume.imageUrl)}
+            alt=""
+            className="stage aspect-5/6 object-cover w-40 rounded-3xl sm:w-full"
+          />
         )}
         <div>
           <h2 className="text-3xl">
@@ -109,7 +126,8 @@ export function BookingPage() {
             </Link>
           </h2>
           <p className="mt-2 text-lg">
-            {formatPeriod(booking.startDate, booking.endDate)}{booking.size && `, розмір ${booking.size}`}
+            {formatPeriod(booking.startDate, booking.endDate)}
+            {booking.size && `, розмір ${booking.size}`}
           </p>
           <ul className="mt-5 divide-y divide-line border-y border-line">
             {booking.items.map((item) => (

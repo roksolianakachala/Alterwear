@@ -1,6 +1,7 @@
 import type { Match } from '@alterwear/shared';
 import { Link } from 'react-router';
 import { PriceSummary } from '@/features/booking/price-summary';
+import { pictureOf } from '@/entities/costume/models';
 import { Button } from '@/shared/ui/button';
 
 type Props = { match: Match; action: string; isDisabled: boolean; error?: string; onBook: () => void };
@@ -9,7 +10,9 @@ export function MatchCard({ match, action, isDisabled, error, onBook }: Props) {
   const { costume, items, price, reasons, warnings } = match;
   return (
     <article className="grid gap-6 rounded-3xl bg-surface p-5 sm:grid-cols-[11rem_1fr] sm:p-7">
-      {costume.imageUrl && <img src={costume.imageUrl} alt="" className="stage w-32 rounded-2xl sm:w-full" />}
+      {costume.imageUrl && (
+        <img src={pictureOf(costume.imageUrl)} alt="" className="stage aspect-5/6 object-cover w-32 rounded-2xl sm:w-full" />
+      )}
       <div className="min-w-0">
         <h2 className="text-3xl">
           <Link to={`/costumes/${costume.id}`} className="hover:underline">

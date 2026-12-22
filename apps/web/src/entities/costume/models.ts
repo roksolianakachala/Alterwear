@@ -1,0 +1,14 @@
+/** Костюми, які вже мають 3D-модель. Назва збігається з назвою файлу картинки. */
+export const MODELS = ['royal-gown'] as const;
+export type ModelName = (typeof MODELS)[number];
+
+export function modelOf(imageUrl: string | null | undefined): ModelName | undefined {
+  const name = imageUrl?.split('/').at(-1)?.split('.')[0];
+  return MODELS.find((model) => model === name);
+}
+
+/** Для костюма з моделлю показуємо її знімок замість малюнка. */
+export function pictureOf(imageUrl: string): string {
+  const model = modelOf(imageUrl);
+  return model ? `/costumes/${model}.webp` : imageUrl;
+}

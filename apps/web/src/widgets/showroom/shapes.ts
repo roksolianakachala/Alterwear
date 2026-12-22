@@ -41,7 +41,10 @@ export function solid(geometry: BufferGeometry, material: Material) {
 
 /** Шнур, тасьма або обідок уздовж точок. */
 export function cord(points: Vec[], thickness: number, material: Material, closed = false) {
-  const path = new CatmullRomCurve3(points.map((point) => new Vector3(...point)), closed);
+  const path = new CatmullRomCurve3(
+    points.map((point) => new Vector3(...point)),
+    closed,
+  );
   return solid(new TubeGeometry(path, points.length * 5, thickness, 8, closed), material);
 }
 
@@ -62,7 +65,12 @@ export function profile(stops: number[][]) {
       const slope = (a: number[], b: number[]) => ((b[i]! - a[i]!) / (b[0]! - a[0]! || 1)) * span;
       const m0 = slope(before, to);
       const m1 = slope(from, after);
-      return (2 * t ** 3 - 3 * t ** 2 + 1) * start + (t ** 3 - 2 * t ** 2 + t) * m0 + (3 * t ** 2 - 2 * t ** 3) * end + (t ** 3 - t ** 2) * m1;
+      return (
+        (2 * t ** 3 - 3 * t ** 2 + 1) * start +
+        (t ** 3 - 2 * t ** 2 + t) * m0 +
+        (3 * t ** 2 - 2 * t ** 3) * end +
+        (t ** 3 - t ** 2) * m1
+      );
     });
   };
 }

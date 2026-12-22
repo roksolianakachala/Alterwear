@@ -1,6 +1,7 @@
 import type { CostumeCard as Costume } from '@alterwear/shared';
 import { Link } from 'react-router';
 import { formatPrice } from '@/shared/lib/format';
+import { pictureOf } from './models';
 
 export function CostumeCard({ costume }: { costume: Costume }) {
   return (
@@ -8,7 +9,7 @@ export function CostumeCard({ costume }: { costume: Costume }) {
       <div className="overflow-hidden rounded-3xl bg-line">
         {costume.imageUrl && (
           <img
-            src={costume.imageUrl}
+            src={pictureOf(costume.imageUrl)}
             alt=""
             loading="lazy"
             className="stage aspect-5/6 w-full object-cover transition duration-500 group-hover:scale-[1.03] motion-reduce:transition-none"

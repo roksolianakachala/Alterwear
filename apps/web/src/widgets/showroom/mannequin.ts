@@ -14,8 +14,8 @@ const trunk = profile([
   [1.395, 0.152, 0.074, -0.01],
   [1.43, 0.118, 0.06, -0.014],
   [1.455, 0.068, 0.054, -0.014],
-  [1.49, 0.051, 0.052, -0.008],
-  [1.56, 0.048, 0.05, 0.003],
+  [1.49, 0.056, 0.055, -0.008],
+  [1.56, 0.053, 0.053, 0.003],
   [1.62, 0.045, 0.047, 0.006],
 ]);
 
@@ -24,7 +24,12 @@ export function torso(angle: number, y: number, grow = 0, bustSize = 1): Vec {
   const [width = 0, depth = 0, shift = 0] = trunk(y);
   const sin = Math.sin(angle);
   const cos = Math.cos(angle);
-  const bust = 0.036 * bustSize * Math.exp(-(((Math.abs(sin) - 0.46) / 0.3) ** 2)) * Math.exp(-(((y - 1.275) / 0.062) ** 2)) * (cos > 0 ? cos : 0);
+  const bust =
+    0.036 *
+    bustSize *
+    Math.exp(-(((Math.abs(sin) - 0.46) / 0.3) ** 2)) *
+    Math.exp(-(((y - 1.275) / 0.062) ** 2)) *
+    (cos > 0 ? cos : 0);
   return [sin * (width + grow), y, cos * (depth + grow) + shift + bust];
 }
 
@@ -59,15 +64,31 @@ export const armPath = (side: number, wrist: Vec = [0.31, 0.97, 0.11]) =>
   ]);
 
 /** Трубка вздовж руки. radius залежить від кута й відстані від плеча. */
-export function sleeve(side: number, from: number, to: number, radius: (angle: number, v: number) => number, wrist?: Vec, detail = 64) {
+export function sleeve(
+  side: number,
+  from: number,
+  to: number,
+  radius: (angle: number, v: number) => number,
+  wrist?: Vec,
+  detail = 64,
+) {
   const path = armPath(side, wrist);
-  return surface(detail, detail, (u, v) => {
-    const at = Math.min(1, Math.max(0, from + (to - from) * v));
-    const center = path.getPointAt(at);
+  // Точки одного ряду мають спільну вісь, тому рахуємо її один раз.
+  const frames = new Map<number, [center: Vector3, right: Vector3, front: Vector3]>();
+  const frameAt = (at: number) => {
+    const known = frames.get(at);
+    if (known) return known;
     const along = path.getTangentAt(at);
     const right = new Vector3(0, 0, 1).cross(along).normalize();
-    const front = along.clone().cross(right).normalize();
-    const angle = u * Math.PI * 2;
+    const frame: [Vector3, Vector3, Vector3] = [path.getPointAt(at), right, along.cross(right).normalize()];
+    frames.set(at, frame);
+    return frame;
+  };
+  return surface(detail, detail, (u, v) => {
+    const at = Math.min(1, Math.max(0, from + (to - from) * v));
+    const [axis, right, front] = frameAt(at);
+    const center = axis.clone();
+    const angle = -u * Math.PI * 2;
     const reach = radius(angle, v);
     center.addScaledVector(right, Math.cos(angle) * reach).addScaledVector(front, Math.sin(angle) * reach);
     return [center.x, center.y, center.z];
@@ -76,9 +97,20 @@ export function sleeve(side: number, from: number, to: number, radius: (angle: n
 
 /** Чорний лакований манекен: тулуб, шия й голова без обличчя. */
 export function createMannequin(bustSize = 1) {
-  const lacquer = new MeshPhysicalMaterial({ color: '#0c0a0a', roughness: 0.42, clearcoat: 0.5, clearcoatRoughness: 0.35, envMapIntensity: 0.9 });
+  const lacquer = new MeshPhysicalMaterial({
+    color: '#0c0a0a',
+    roughness: 0.42,
+    clearcoat: 0.5,
+    clearcoatRoughness: 0.35,
+    envMapIntensity: 0.9,
+  });
   const mannequin = new Group();
-  mannequin.add(solid(surface(72, 90, (u, v) => torso(u * Math.PI * 2, 1.62 - v * 0.76, 0, bustSize)), lacquer));
+  mannequin.add(
+    solid(
+      surface(72, 90, (u, v) => torso(u * Math.PI * 2, 1.62 - v * 0.76, 0, bustSize)),
+      lacquer,
+    ),
+  );
   mannequin.add(
     solid(
       surface(72, 60, (u, v) => {
