@@ -11,6 +11,7 @@ import { CostumePage } from '@/pages/costume-page';
 import { ErrorPage } from '@/pages/error-page';
 import { HomePage } from '@/pages/home-page';
 import { LoginPage } from '@/pages/login-page';
+import { MatchingPage } from '@/pages/matching-page';
 import { MeasurementsPage } from '@/pages/measurements-page';
 import { NotFoundPage } from '@/pages/not-found-page';
 import { ApiError } from '@/shared/api/http';
@@ -35,6 +36,7 @@ const router = createBrowserRouter([
       { index: true, element: <HomePage /> },
       { path: 'catalog', element: <CatalogPage /> },
       { path: 'costumes/:id', element: <CostumePage /> },
+      { path: 'matching', element: <MatchingPage /> },
       { path: 'login', element: <LoginPage /> },
       {
         element: <RequireSession />,

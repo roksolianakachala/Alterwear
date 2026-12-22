@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Navigate, useSearchParams } from 'react-router';
+import { Navigate, useLocation, useSearchParams } from 'react-router';
 import { useSession } from '@/entities/session/session';
 import { AuthForm } from '@/features/auth/auth-form';
 import { usePageTitle } from '@/shared/lib/use-page-title';
@@ -11,10 +11,11 @@ export function LoginPage() {
   const [mode, setMode] = useState<'sign-in' | 'sign-up'>('sign-in');
   const [params] = useSearchParams();
   const { status } = useSession();
+  const location = useLocation();
   const isSignUp = mode === 'sign-up';
   usePageTitle(isSignUp ? 'Реєстрація' : 'Вхід');
 
-  if (status === 'signed-in') return <Navigate to={safePath(params.get('next'))} replace />;
+  if (status === 'signed-in') return <Navigate to={safePath(params.get('next'))} state={location.state} replace />;
 
   return (
     <div className="mx-auto mt-8 max-w-md rounded-3xl bg-surface p-6 sm:p-10">

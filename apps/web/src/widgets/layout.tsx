@@ -47,9 +47,12 @@ export function Layout() {
           <img src="/favicon.svg" alt="" width="36" height="36" />
           Alterwear
         </Link>
-        <nav aria-label="Головне меню" className="-mr-3 flex items-center text-sm sm:text-base">
+        <nav aria-label="Головне меню" className="-mr-3 flex flex-wrap items-center text-sm sm:text-base">
           <NavLink to="/catalog" className={linkClass}>
             Каталог
+          </NavLink>
+          <NavLink to="/matching" className={linkClass}>
+            Підбір
           </NavLink>
           <AccountLinks />
         </nav>

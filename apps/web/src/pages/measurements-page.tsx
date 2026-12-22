@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
+import { measurementsOptions } from '@/entities/session/measurements';
 import { useSession } from '@/entities/session/session';
-import { MeasurementsForm, type MeasurementsResponse } from '@/features/measurements/measurements-form';
-import { api } from '@/shared/api/http';
+import { MeasurementsForm } from '@/features/measurements/measurements-form';
 import { usePageTitle } from '@/shared/lib/use-page-title';
 import { Button } from '@/shared/ui/button';
 import { Message } from '@/shared/ui/message';
@@ -9,11 +9,8 @@ import { Message } from '@/shared/ui/message';
 export function MeasurementsPage() {
   usePageTitle('Мої мірки');
   const { userId } = useSession();
-  const queryKey = ['me', userId, 'measurements'];
-  const { data, error, refetch } = useQuery({
-    queryKey,
-    queryFn: ({ signal }) => api<MeasurementsResponse>('/me/measurements', { signal }),
-  });
+  const options = measurementsOptions(userId);
+  const { data, error, refetch } = useQuery(options);
 
   return (
     <div className="mx-auto mt-6 max-w-2xl">
@@ -24,7 +21,7 @@ export function MeasurementsPage() {
           {error.message}
         </Message>
       ) : data ? (
-        <MeasurementsForm initial={data.measurements} queryKey={queryKey} />
+        <MeasurementsForm initial={data.measurements} queryKey={options.queryKey} />
       ) : (
         <p role="status" className="text-muted">
           Завантажуємо…

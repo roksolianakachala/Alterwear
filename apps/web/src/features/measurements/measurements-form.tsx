@@ -2,11 +2,10 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { measurementsSchema, type Measurements } from '@alterwear/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
+import type { MeasurementsResponse } from '@/entities/session/measurements';
 import { api } from '@/shared/api/http';
 import { Button } from '@/shared/ui/button';
 import { Field } from '@/shared/ui/field';
-
-export type MeasurementsResponse = { measurements: Measurements | null };
 
 const fields = [
   { name: 'height', label: 'Зріст, см', hint: 'Без взуття, від підлоги до маківки' },

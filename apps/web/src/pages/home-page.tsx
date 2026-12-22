@@ -23,9 +23,14 @@ export function HomePage() {
             <p className="mt-5 max-w-md text-lg text-white/80">
               Оберіть образ і дати. Покажемо лише костюми, у яких вільний увесь комплект: від корони до плаща.
             </p>
-            <Link to="/catalog" className={`${buttonClass('gold')} mt-8`}>
-              Переглянути костюми
-            </Link>
+            <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
+              <Link to="/matching" className={buttonClass('gold')}>
+                Підібрати образ
+              </Link>
+              <Link to="/catalog" className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4">
+                Переглянути костюми
+              </Link>
+            </div>
           </div>
           <div className="flex h-64 gap-3 px-6 sm:h-96 sm:px-12 lg:h-[30rem] lg:pl-0" aria-hidden="true">
             {heroImages.map((image, index) => (
