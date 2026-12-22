@@ -1,8 +1,10 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, ParseIntPipe, Patch, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiBody, ApiConflictResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import {
+  alternativeOfferSchema,
   bookingSchema,
   clientRequestDecisionSchema,
+  costumeCardSchema,
   extensionOptionsSchema,
   issueRequestSchema,
   managerBookingDetailsSchema,
@@ -12,8 +14,10 @@ import {
   replacementRequestSchema,
   returnRequestSchema,
   settleRentSchema,
+  type AlternativeOffer,
   type Booking,
   type ClientRequestDecision,
+  type CostumeCard,
   type ExtensionOptions,
   type IssueRequest,
   type ManagerBookingDetails,
@@ -28,6 +32,7 @@ import {
 import { CurrentUser, RequireRole } from '../../auth/decorators.js';
 import { openApi, ZodPipe } from '../../common/zod.js';
 import { BookingService } from '../booking/application/booking.service.js';
+import { AlternativesService } from './alternatives.service.js';
 import { ClientRequestsService } from './client-requests.service.js';
 import { ManagerQueries } from './manager.queries.js';
 import { RentalService } from './rental.service.js';
@@ -41,6 +46,7 @@ export class RentalController {
     @Inject(ManagerQueries) private readonly queries: ManagerQueries,
     @Inject(BookingService) private readonly bookings: BookingService,
     @Inject(ClientRequestsService) private readonly requests: ClientRequestsService,
+    @Inject(AlternativesService) private readonly alternatives: AlternativesService,
   ) {}
 
   @RequireRole('manager')
@@ -108,6 +114,27 @@ export class RentalController {
   ): Promise<ManagerBookingDetails> {
     await this.rental.proposeReplacement(user, id, request);
     return this.queries.booking(id);
+  }
+
+  /** Інші костюми, вільні на дати броні. */
+  @RequireRole('manager')
+  @Get('bookings/:id/alternatives')
+  @ApiOkResponse({ schema: { type: 'array', items: openApi(costumeCardSchema) } })
+  listAlternatives(@Param('id', ParseIntPipe) id: number): Promise<CostumeCard[]> {
+    return this.alternatives.list(id);
+  }
+
+  @RequireRole('manager')
+  @Post('bookings/:id/alternatives')
+  @HttpCode(204)
+  @ApiBody({ schema: openApi(alternativeOfferSchema) })
+  @ApiConflictResponse({ description: 'Костюм уже зайнятий або бронь завершено' })
+  offerAlternative(
+    @CurrentUser() user: Profile,
+    @Param('id', ParseIntPipe) id: number,
+    @Body(new ZodPipe(alternativeOfferSchema)) { costumeId }: AlternativeOffer,
+  ): Promise<void> {
+    return this.alternatives.offer(user, id, costumeId);
   }
 
   /** До яких днів можна продовжити оренду та скільки це коштує. */

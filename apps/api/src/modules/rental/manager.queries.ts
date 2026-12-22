@@ -214,7 +214,7 @@ export class ManagerQueries {
     await this.db.transaction(async (tx) => {
       const { rows } = await tx.execute<{ code: string }>(sql`
         update inventory_items set condition = ${condition} where id = ${id} and condition <> ${condition} returning code`);
-      const states = { available: 'справна', repair: 'у ремонті', retired: 'списана' };
+      const states = { available: 'справна', cleaning: 'на чистці', repair: 'у ремонті', retired: 'списана' };
       if (rows[0]) await audit(tx, manager, `Річ ${rows[0].code}: ${states[condition]}`, `/manager/items?q=${rows[0].code}`);
     });
     const { rows } = await this.db.execute<InventoryItem>(sql`select ${itemColumns} from inventory_items i where i.id = ${id}`);

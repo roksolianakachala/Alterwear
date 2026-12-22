@@ -152,11 +152,11 @@ export class NotificationsService {
     await tx.execute(sql`update outbox_events set processed_at = now() where id = ${id}`);
   }
 
-  private async send(tx: DatabaseExecutor, booking: BookingFacts, { to, title, body }: Message, dedupeKey: string) {
+  private async send(tx: DatabaseExecutor, booking: BookingFacts, { to, title, body, link }: Message, dedupeKey: string) {
     const isClient = to === 'client';
     await tx.execute(sql`
       insert into notifications (profile_id, dedupe_key, title, body, link)
-      select id, ${dedupeKey}, ${title}, ${body}, ${`${isClient ? '' : '/manager'}/bookings/${booking.id}`}
+      select id, ${dedupeKey}, ${title}, ${body}, ${link ?? `${isClient ? '' : '/manager'}/bookings/${booking.id}`}
       from profiles
       where deleted_at is null and ${isClient ? sql`id = ${booking.customerId}` : sql`role in ('manager', 'admin')`}
       on conflict (profile_id, dedupe_key) do nothing`);

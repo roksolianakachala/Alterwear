@@ -6,6 +6,7 @@ import { describeItem, problemLabels } from '@/entities/booking/item-text';
 import { managerBookingOptions, managerKey } from '@/entities/booking/manager-queries';
 import { SettlementSummary } from '@/entities/booking/settlement-summary';
 import { StatusBadge } from '@/entities/booking/status-badge';
+import { Alternatives } from '@/features/rental/alternatives';
 import { BookingPayments } from '@/features/rental/booking-payments';
 import { IssueForm } from '@/features/rental/issue-form';
 import { ReplacementForm } from '@/features/rental/replacement-form';
@@ -239,6 +240,9 @@ export function ManagerBookingPage() {
         </section>
       )}
 
+      {['pending', 'confirmed', 'rejected', 'cancelled'].includes(status) && endDate >= today && (
+        <Alternatives bookingId={booking.id} />
+      )}
       <BookingPayments booking={booking} onDone={show} />
       <section className="mt-8">
         <h2 className="text-xl font-sans font-bold">Історія</h2>

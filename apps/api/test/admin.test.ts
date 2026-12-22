@@ -119,6 +119,8 @@ describe('костюм', () => {
     expect(((await admin.send('get', `/admin/costumes/${id}`)).body as AdminCostume)).toMatchObject({ images: [url], modelUrl });
     await admin.send('put', `/admin/costumes/${id}`, { ...costume, modelUrl: null }).expect(204);
     expect((await guest().get(`/api/v1/costumes/${id}`).expect(200)).body).toMatchObject({ images: [{ url }], modelUrl: null });
+    // Каталог перевіряють інші тести, тому зайвий костюм ховаємо.
+    await admin.send('put', `/admin/costumes/${id}`, { ...costume, isPublished: false }).expect(204);
     await admin.send('delete', `/admin/themes/${theme.id}`).expect(409);
   });
 });

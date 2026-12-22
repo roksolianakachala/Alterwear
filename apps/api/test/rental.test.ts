@@ -14,6 +14,7 @@ import { eq, sql } from 'drizzle-orm';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import * as t from '../src/db/schema.js';
+import { NotificationsService } from '../src/modules/notifications/notifications.service.js';
 import { startApp, type TestApp } from './app.js';
 
 let test: TestApp;
@@ -293,6 +294,38 @@ describe('заміна деталі', () => {
       .expect(200);
     const { body } = await client.patch(`/bookings/${id}/status`, { status: 'cancelled' }).expect(200);
     expect(body.replacements[0].status).toBe('cancelled');
+  });
+});
+
+describe('інший костюм', () => {
+  it('менеджер радить вільний костюм, а клієнт отримує посилання з датами', async () => {
+    const day = addDays(today, 80);
+    const { client, id } = await booked(day, addDays(day, 1), 'pending');
+    await client.get(`/bookings/${id}/alternatives`).expect(403);
+    const { body: options } = await manager.get(`/bookings/${id}/alternatives`).expect(200);
+    expect(options.length).toBeGreaterThan(0);
+    expect(options.map((option: { id: number }) => option.id)).not.toContain(costumeId);
+    expect(options[0].themes.length).toBeGreaterThan(0);
+
+    await manager.post(`/bookings/${id}/alternatives`, { costumeId }).expect(409);
+    await manager.post(`/bookings/${id}/alternatives`, { costumeId: options[0].id }).expect(204);
+    await test.app.get(NotificationsService).processEvents();
+    const { body: news } = await client.get('/me/notifications').expect(200);
+    expect(news.items[0]).toMatchObject({
+      title: 'Менеджер радить інший костюм',
+      link: `/costumes/${options[0].id}?from=${day}&to=${addDays(day, 1)}&size=M`,
+    });
+  });
+
+  it('річ на чистці не видають, доки її не почистять', async () => {
+    const day = addDays(today, 85);
+    const { id, items } = await booked(day, day);
+    const itemId = items[0]!.id;
+    const { body: item } = await manager.patch(`/manager/items/${itemId}`, { condition: 'cleaning' }).expect(200);
+    expect(item.state).toBe('cleaning');
+    expect((await details(id)).problems).toEqual([{ itemId, problem: 'cleaning' }]);
+    await manager.patch(`/manager/items/${itemId}`, { condition: 'available' }).expect(200);
+    expect((await details(id)).problems).toEqual([]);
   });
 });
 

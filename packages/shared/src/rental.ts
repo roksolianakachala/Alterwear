@@ -20,7 +20,7 @@ export const managerBookingsQuerySchema = z.object({
 });
 
 /** Чому річ не можна видати. */
-export const ITEM_PROBLEMS = ['repair', 'retired', 'overdue'] as const;
+export const ITEM_PROBLEMS = ['cleaning', 'repair', 'retired', 'overdue'] as const;
 
 export const managerBookingSchema = bookingSchema.extend({
   customer: z.object({ fullName: z.string().nullable(), email: z.string(), phone: z.string().nullable() }),
@@ -45,6 +45,10 @@ export const managerBookingsPageSchema = z.object({
   /** Кількість броней у кожній вкладці без урахування пошуку. */
   counts: z.record(z.string(), z.number().int()),
 });
+
+/** Менеджер радить клієнтові інший костюм на ті самі дати. */
+export const alternativeOfferSchema = z.object({ costumeId: z.number().int().positive() });
+export type AlternativeOffer = z.infer<typeof alternativeOfferSchema>;
 
 export const RETURN_STATES = ['ok', 'damaged', 'lost'] as const;
 
@@ -88,7 +92,7 @@ export const replacementOptionSchema = kitItemSchema.extend({
 });
 
 export const ITEM_STATES = ['free', 'rented', 'overdue', 'cleaning', 'repair', 'retired'] as const;
-export const ITEM_CONDITIONS = ['available', 'repair', 'retired'] as const;
+export const ITEM_CONDITIONS = ['available', 'cleaning', 'repair', 'retired'] as const;
 
 export const inventoryQuerySchema = z.object({
   q: z.string().trim().max(80).optional(),

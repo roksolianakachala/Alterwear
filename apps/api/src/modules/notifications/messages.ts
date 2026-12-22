@@ -9,10 +9,19 @@ export type BookingFacts = {
   endDate: string;
   refund: number | null;
 };
-export type Message = { to: 'client' | 'managers'; title: string; body: string };
+export type Message = { to: 'client' | 'managers'; title: string; body: string; link?: string };
 export type OutboxEvent = {
   type: string;
-  payload: { bookingId: number; status?: string; previous?: string; changedBy?: string | null; kind?: string; answer?: string };
+  payload: {
+    bookingId: number;
+    status?: string;
+    previous?: string;
+    changedBy?: string | null;
+    kind?: string;
+    answer?: string;
+    costume?: string;
+    link?: string;
+  };
 };
 
 const longDate = new Intl.DateTimeFormat('uk-UA', { day: 'numeric', month: 'long', timeZone: 'UTC' });
@@ -52,6 +61,14 @@ export function messageFor({ type, payload }: OutboxEvent, booking: BookingFacts
         'Менеджер пропонує заміну',
         `Одну з речей костюма «${costume}» пропонують замінити. Погодьтеся або відмовтеся.`,
       );
+    case 'alternative.offered':
+      return {
+        ...client(
+          'Менеджер радить інший костюм',
+          `Замість «${costume}» на ваші дати вільний «${payload.costume}». Якщо він вам до душі, забронюйте його, а попередню бронь скасуйте.`,
+        ),
+        link: payload.link,
+      };
     case 'replacement.accepted':
       return managers('Клієнт погодився на заміну', about);
     case 'replacement.declined':

@@ -93,13 +93,16 @@ function ItemRow({ item, isAdmin }: { item: InventoryItem; isAdmin: boolean }) {
   });
   const actions =
     item.condition === 'available'
-      ? [{ condition: 'repair', label: 'У ремонт' }]
+      ? [
+          { condition: 'cleaning', label: 'На чистку' },
+          { condition: 'repair', label: 'У ремонт' },
+        ]
       : item.condition === 'repair'
         ? [
             { condition: 'available', label: 'Відремонтовано' },
             { condition: 'retired', label: 'Списати' },
           ]
-        : [{ condition: 'available', label: 'Повернути в прокат' }];
+        : [{ condition: 'available', label: item.condition === 'cleaning' ? 'Почищено' : 'Повернути в прокат' }];
 
   return (
     <li className="grid gap-x-6 gap-y-1 py-4 md:grid-cols-[minmax(0,1fr)_14rem_auto] md:items-center">

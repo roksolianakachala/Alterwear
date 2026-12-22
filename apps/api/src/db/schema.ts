@@ -38,7 +38,7 @@ const tstzrange = customType<{ data: string }>({ dataType: () => 'tstzrange' });
 
 export const userRole = pgEnum('user_role', ['client', 'manager', 'admin']);
 export const mediaKind = pgEnum('media_kind', ['photo', 'model']);
-export const itemCondition = pgEnum('item_condition', ['available', 'repair', 'retired']);
+export const itemCondition = pgEnum('item_condition', ['available', 'cleaning', 'repair', 'retired']);
 export const bookingStatus = pgEnum('booking_status', [
   'hold',
   'pending',
