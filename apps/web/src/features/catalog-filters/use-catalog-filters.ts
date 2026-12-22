@@ -1,0 +1,29 @@
+import { catalogQuerySchema } from '@alterwear/shared';
+import { useSearchParams } from 'react-router';
+
+/**
+ * Фільтри живуть в адресі сторінки: їх можна надіслати посиланням,
+ * а кнопка «Назад» повертає попередній вибір.
+ */
+export function useCatalogFilters() {
+  const [params, setParams] = useSearchParams();
+  const parsed = catalogQuerySchema.safeParse(Object.fromEntries(params));
+
+  const update = (changes: Record<string, string>, options?: { replace?: boolean }) =>
+    setParams((current) => {
+      const next = new URLSearchParams(current);
+      if (!('page' in changes)) next.delete('page');
+      for (const [key, value] of Object.entries(changes)) {
+        if (value) next.set(key, value);
+        else next.delete(key);
+      }
+      return next;
+    }, options);
+
+  return {
+    params,
+    error: parsed.success ? null : (parsed.error.issues[0]?.message ?? 'Перевірте фільтри'),
+    update,
+    reset: () => setParams({}),
+  };
+}

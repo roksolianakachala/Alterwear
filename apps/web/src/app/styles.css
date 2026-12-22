@@ -1,0 +1,33 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/manrope';
+@import '@fontsource-variable/unbounded';
+
+@theme {
+  --font-sans: 'Manrope Variable', system-ui, sans-serif;
+  --font-display: 'Unbounded Variable', system-ui, sans-serif;
+
+  --color-ink: #1d1533;
+  --color-muted: #625a78;
+  --color-line: #d9d4e6;
+  --color-ground: #f4f2f9;
+  --color-surface: #ffffff;
+  --color-curtain: #c92a3a;
+  --color-curtain-dark: #a51f2e;
+  --color-gold: #f5b72e;
+}
+
+@layer base {
+  body {
+    @apply bg-ground font-sans text-ink antialiased;
+  }
+  h1,
+  h2 {
+    @apply font-display font-semibold tracking-tight text-balance;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-curtain;
+  }
+  button:not(:disabled) {
+    @apply cursor-pointer;
+  }
+}
