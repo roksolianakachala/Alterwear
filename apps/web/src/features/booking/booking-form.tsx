@@ -91,7 +91,7 @@ export function BookingForm({ costume }: { costume: CostumeDetails }) {
 
   return (
     <section className="mt-8 rounded-3xl bg-surface p-5 sm:p-7">
-      <h2 className="text-xl">Забронювати</h2>
+      <h2 className="text-3xl">Забронювати</h2>
 
       <fieldset className="mt-5">
         <legend className="mb-2 font-semibold">Розмір</legend>

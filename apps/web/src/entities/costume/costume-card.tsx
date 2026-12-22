@@ -15,7 +15,7 @@ export function CostumeCard({ costume }: { costume: Costume }) {
           />
         )}
       </div>
-      <h3 className="mt-3 text-lg leading-snug font-bold">
+      <h3 className="mt-3 font-display text-[1.7rem] leading-[1.05] sm:text-4xl">
         <Link to={`/costumes/${costume.id}`} className="after:absolute after:inset-0 after:rounded-3xl">
           {costume.title}
         </Link>

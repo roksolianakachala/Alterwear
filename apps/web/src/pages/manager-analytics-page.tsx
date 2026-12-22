@@ -22,7 +22,7 @@ export function ManagerAnalyticsPage() {
 
   return (
     <>
-      <h1 className="text-3xl">Аналітика</h1>
+      <h1 className="text-5xl">Аналітика</h1>
       {error ? (
         <Message title="Дані не завантажились" action={<Button onClick={() => refetch()}>Спробувати ще раз</Button>}>
           {error.message}
@@ -84,7 +84,7 @@ function Today({ today }: { today: Analytics['today'] }) {
 function Card({ title, note, children }: { title: string; note: string; children: ReactNode }) {
   return (
     <section className="min-w-0 rounded-3xl bg-surface p-5 sm:p-7">
-      <h2 className="text-xl">{title}</h2>
+      <h2 className="text-xl font-sans font-bold">{title}</h2>
       <p className="mt-1 mb-5 text-sm text-muted">{note}</p>
       {children}
     </section>

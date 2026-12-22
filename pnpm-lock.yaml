@@ -306,7 +306,7 @@ importers:
       '@fontsource-variable/manrope':
         specifier: ^5.3.2
         version: 5.3.2
-      '@fontsource-variable/unbounded':
+      '@fontsource/great-vibes':
         specifier: ^5.3.1
         version: 5.3.1
       '@hookform/resolvers':
@@ -1016,8 +1016,8 @@ packages:
   '@fontsource-variable/manrope@5.3.2':
     resolution: {integrity: sha512-j5bkPIJfdCdwLbeqxTn+/eCWEA5MYDC47nQTQI55OaXT6JfjjeHZpSkFpVsEVHaZC9DU63RITWnw0UDoro6raw==}
 
-  '@fontsource-variable/unbounded@5.3.1':
-    resolution: {integrity: sha512-05+bMKGnxFdMNZwlXijz5sETGkd5/pWTGkNPS9FVLzzFmFA/88J8wMBt+vQTT7Ta6dcnXwm7m0h1cWeSVN0/Pw==}
+  '@fontsource/great-vibes@5.3.1':
+    resolution: {integrity: sha512-5EebbH7ArbGPjQUjbrJso1LmLyVC/ONpDKc3+C3GT3mfgfWfMu94KbuoyEcnbRCx2ti/LkksmSCHnri3ZhE27A==}
 
   '@hookform/resolvers@7.0.24':
     resolution: {integrity: sha512-GwnBel9/XgCl5+TkeVDhQjTdsuXpyRdSw7GTbcLyGIxoTo/9Fg2FMzAFXn34Qk1JHWC0v0QxuS7ZAtj61qEJPA==}
@@ -4113,7 +4113,7 @@ snapshots:
 
   '@fontsource-variable/manrope@5.3.2': {}
 
-  '@fontsource-variable/unbounded@5.3.1': {}
+  '@fontsource/great-vibes@5.3.1': {}
 
   '@hookform/resolvers@7.0.24(@standard-schema/spec@1.1.0)(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(react-hook-form@7.94.0(@types/react@19.3.4)(react@19.3.1))(zod@4.6.7)':
     dependencies:

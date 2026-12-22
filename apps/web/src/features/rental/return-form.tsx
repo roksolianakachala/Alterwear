@@ -56,7 +56,7 @@ export function ReturnForm({ booking, onDone }: Props) {
 
   return (
     <form onSubmit={submit} noValidate className="mt-8 rounded-3xl bg-surface p-5 sm:p-7">
-      <h2 className="text-xl">Прийняти повернення</h2>
+      <h2 className="text-xl font-sans font-bold">Прийняти повернення</h2>
       <p className="mt-2 text-muted">Огляньте кожну річ. Пошкоджена піде в ремонт і зникне з каталогу.</p>
       <ul className="mt-4 divide-y divide-line border-y border-line">
         {items.map((item) => {

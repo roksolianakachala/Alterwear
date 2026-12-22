@@ -16,7 +16,7 @@ export function ReplacementDecision({ replacement, onDecided, onError }: Props) 
   });
   return (
     <section className="mt-6 rounded-3xl border-2 border-accent bg-surface p-5 sm:p-7">
-      <h2 className="text-xl">Менеджер пропонує заміну</h2>
+      <h2 className="text-3xl">Менеджер пропонує заміну</h2>
       <p className="mt-2 text-muted">{reason}</p>
       <dl className="mt-5 grid gap-3 sm:grid-cols-2">
         {[

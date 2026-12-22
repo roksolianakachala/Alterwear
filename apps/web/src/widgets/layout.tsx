@@ -51,7 +51,7 @@ export function Layout() {
         Перейти до вмісту
       </a>
       <header className="relative z-10 mx-auto flex w-full max-w-7xl items-center justify-between gap-x-4 px-4 py-4 sm:px-6">
-        <Link to="/" className="flex items-center gap-2.5 py-1 font-display text-lg font-bold">
+        <Link to="/" className="flex items-center gap-2.5 font-display text-4xl leading-none">
           <img src="/favicon.svg" alt="" width="36" height="36" />
           Alterwear
         </Link>
@@ -84,7 +84,7 @@ export function Layout() {
       </main>
       <footer className="border-t border-line">
         <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
-          <p className="font-display font-semibold">Alterwear</p>
+          <p className="font-display text-4xl leading-none">Alterwear</p>
           <p className="mt-1 text-muted">Одяг для вашого другого «я»</p>
         </div>
       </footer>

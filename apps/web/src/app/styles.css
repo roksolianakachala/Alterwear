@@ -1,10 +1,10 @@
 @import 'tailwindcss';
 @import '@fontsource-variable/manrope';
-@import '@fontsource-variable/unbounded';
+@import '@fontsource/great-vibes';
 
 @theme {
   --font-sans: 'Manrope Variable', system-ui, sans-serif;
-  --font-display: 'Unbounded Variable', system-ui, sans-serif;
+  --font-display: 'Great Vibes', 'Segoe Script', cursive;
 
   --color-ink: #f6efe6;
   --color-muted: #aaa19a;
@@ -50,13 +50,35 @@
   }
   h1,
   h2 {
-    @apply font-display font-semibold tracking-tight text-balance;
+    @apply font-display leading-[1.1] font-normal text-balance;
   }
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-accent;
   }
   button:not(:disabled) {
     @apply cursor-pointer;
+  }
+}
+
+/* Слово пишеться зліва направо, наче пером. Довші слова пишуться довше. */
+@property --pen {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 120%;
+}
+@utility pen {
+  display: inline-block;
+  /* Маска обрізає по рамці, тому лишаємо місце для розчерків. */
+  padding: 0.3em 0.35em;
+  margin: -0.3em -0.35em;
+  mask-image: linear-gradient(100deg, #000 calc(var(--pen) - 12%), transparent var(--pen));
+  @media (prefers-reduced-motion: no-preference) {
+    animation: write var(--pen-time) var(--pen-delay) cubic-bezier(0.4, 0.1, 0.6, 0.9) backwards;
+  }
+}
+@keyframes write {
+  from {
+    --pen: 0%;
   }
 }
 

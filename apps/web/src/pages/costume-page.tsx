@@ -41,7 +41,7 @@ export function CostumePage() {
             </li>
           ))}
         </ul>
-        <h1 className="mt-3 text-3xl leading-tight sm:text-4xl">{costume.title}</h1>
+        <h1 className="mt-3 text-5xl sm:text-6xl">{costume.title}</h1>
         <p className="mt-4 max-w-prose text-lg text-muted">{costume.description}</p>
 
         <dl className="mt-7 flex flex-wrap gap-x-12 gap-y-4 border-y border-line py-5">
@@ -61,7 +61,7 @@ export function CostumePage() {
 
         <BookingForm key={costume.id} costume={costume} />
 
-        <h2 className="mt-10 text-xl">Що входить</h2>
+        <h2 className="mt-10 text-3xl">Що входить</h2>
         <ul className="mt-3 divide-y divide-line">
           {costume.components.map((component) => (
             <li key={component.name} className="flex flex-wrap items-baseline justify-between gap-x-4 py-3">
@@ -74,7 +74,7 @@ export function CostumePage() {
           ))}
         </ul>
 
-        <h2 className="mt-8 text-xl">Умови прокату</h2>
+        <h2 className="mt-8 text-3xl">Умови прокату</h2>
         <p className="mt-3 max-w-prose text-muted">{costume.rentalTerms}</p>
       </div>
     </article>

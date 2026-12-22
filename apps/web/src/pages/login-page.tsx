@@ -19,7 +19,7 @@ export function LoginPage() {
 
   return (
     <div className="mx-auto mt-8 max-w-md rounded-3xl bg-surface p-6 sm:p-10">
-      <h1 className="text-3xl">{isSignUp ? 'Реєстрація' : 'Вхід'}</h1>
+      <h1 className="text-5xl">{isSignUp ? 'Реєстрація' : 'Вхід'}</h1>
       <p className="mt-3 mb-7 text-muted">Після входу можна бронювати костюми та зберегти свої мірки.</p>
       <AuthForm key={mode} mode={mode} />
       <p className="mt-6 text-center text-muted">

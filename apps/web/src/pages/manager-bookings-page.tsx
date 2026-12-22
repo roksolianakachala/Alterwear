@@ -35,7 +35,7 @@ export function ManagerBookingsPage() {
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-3xl">Бронювання</h1>
+        <h1 className="text-5xl">Бронювання</h1>
         <SearchBox
           key={q}
           label="Пошук броні"

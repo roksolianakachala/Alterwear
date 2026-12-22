@@ -15,7 +15,7 @@ export function BookingsPage() {
 
   return (
     <div className="mx-auto mt-6 max-w-3xl">
-      <h1 className="mb-8 text-3xl sm:text-4xl">Мої бронювання</h1>
+      <h1 className="mb-8 text-5xl sm:text-6xl">Мої бронювання</h1>
       {error ? (
         <Message title="Список не завантажився" action={<Button onClick={() => refetch()}>Спробувати ще раз</Button>}>
           {error.message}

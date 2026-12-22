@@ -57,7 +57,7 @@ export function BookingPage() {
   return (
     <div className="mx-auto mt-6 max-w-3xl">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <h1 className="text-3xl sm:text-4xl">Бронь №{booking.id}</h1>
+        <h1 className="text-5xl sm:text-6xl">Бронь №{booking.id}</h1>
         <StatusBadge status={booking.status} />
       </div>
 
@@ -103,7 +103,7 @@ export function BookingPage() {
           <img src={booking.costume.imageUrl} alt="" className="stage w-40 rounded-3xl sm:w-full" />
         )}
         <div>
-          <h2 className="text-xl">
+          <h2 className="text-3xl">
             <Link to={`/costumes/${booking.costume.id}`} className="hover:underline">
               {booking.costume.title}
             </Link>

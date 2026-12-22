@@ -53,7 +53,7 @@ export function MatchingPage() {
 
   return (
     <div className="mt-6">
-      <h1 className="text-3xl sm:text-4xl">Підбір образу</h1>
+      <h1 className="text-5xl sm:text-6xl">Підбір образу</h1>
       <p className="mt-3 mb-8 max-w-2xl text-lg text-muted">
         Скажіть, коли свято і що вам до вподоби. Складемо комплекти з речей, які вільні саме на ці дати.
       </p>

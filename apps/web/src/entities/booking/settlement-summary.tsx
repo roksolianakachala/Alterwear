@@ -7,7 +7,7 @@ export function SettlementSummary({ settlement, items }: { settlement: Settlemen
   const { lateDays, lateFee, damages, refund } = settlement;
   return (
     <section className="mt-6 rounded-2xl bg-line p-5">
-      <h2 className="text-lg">Повернення</h2>
+      <h2 className="text-lg font-sans font-bold">Повернення</h2>
       <dl className="mt-3 space-y-2">
         {lateDays > 0 && (
           <div className="flex justify-between gap-4">

@@ -11,7 +11,7 @@ export function MatchCard({ match, action, isDisabled, error, onBook }: Props) {
     <article className="grid gap-6 rounded-3xl bg-surface p-5 sm:grid-cols-[11rem_1fr] sm:p-7">
       {costume.imageUrl && <img src={costume.imageUrl} alt="" className="stage w-32 rounded-2xl sm:w-full" />}
       <div className="min-w-0">
-        <h2 className="text-xl">
+        <h2 className="text-3xl">
           <Link to={`/costumes/${costume.id}`} className="hover:underline">
             {costume.title}
           </Link>

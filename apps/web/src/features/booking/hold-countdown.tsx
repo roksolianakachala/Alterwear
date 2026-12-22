@@ -17,7 +17,7 @@ export function HoldCountdown({ secondsLeft, onExpire }: { secondsLeft: number; 
   }, [isOver, onExpire]);
 
   return (
-    <span className="font-display text-3xl font-semibold tabular-nums" role="timer">
+    <span className="text-3xl font-bold tabular-nums" role="timer">
       {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}
     </span>
   );

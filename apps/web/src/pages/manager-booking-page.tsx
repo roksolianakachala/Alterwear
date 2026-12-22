@@ -79,7 +79,7 @@ export function ManagerBookingPage() {
         ← Усі бронювання
       </Link>
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-        <h1 className="text-3xl">Бронь №{booking.id}</h1>
+        <h1 className="text-5xl">Бронь №{booking.id}</h1>
         <StatusBadge status={status} />
       </div>
       {daysOverdue > 0 && (
@@ -150,7 +150,7 @@ export function ManagerBookingPage() {
 
       {status !== 'issued' && (
         <section className="mt-8">
-          <h2 className="text-xl">Речі комплекту</h2>
+          <h2 className="text-xl font-sans font-bold">Речі комплекту</h2>
           <ul className="mt-3 divide-y divide-line border-y border-line">
             {items.map((item) => {
               const problem = problemOf(item);
@@ -185,7 +185,7 @@ export function ManagerBookingPage() {
 
       {replacements.length > 0 && (
         <section className="mt-8">
-          <h2 className="text-xl">Заміни</h2>
+          <h2 className="text-xl font-sans font-bold">Заміни</h2>
           <ul className="mt-3 space-y-3">
             {replacements.map((entry) => (
               <li key={entry.id} className="rounded-2xl bg-surface p-4">
@@ -215,7 +215,7 @@ export function ManagerBookingPage() {
       )}
 
       <section className="mt-8">
-        <h2 className="text-xl">Історія</h2>
+        <h2 className="text-xl font-sans font-bold">Історія</h2>
         <ol className="mt-3 space-y-2">
           {booking.history.map((entry) => (
             <li key={entry.changedAt} className="flex flex-wrap gap-x-3">
