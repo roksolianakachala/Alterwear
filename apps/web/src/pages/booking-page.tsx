@@ -1,7 +1,8 @@
-import { kyivDate, type Booking } from '@alterwear/shared';
+import type { Booking } from '@alterwear/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useState } from 'react';
 import { Link, useParams } from 'react-router';
+import { cancelQuestion, cancelTermsText } from '@/entities/booking/cancel-terms';
 import { describeItem } from '@/entities/booking/item-text';
 import { pictureOf } from '@/entities/costume/models';
 import { bookingOptions, bookingsOptions } from '@/entities/booking/queries';
@@ -13,7 +14,7 @@ import { ClientRequests } from '@/features/rental/client-requests';
 import { ReplacementDecision } from '@/features/rental/replacement-decision';
 import { ReviewForm } from '@/features/reviews/review-form';
 import { api, ApiError } from '@/shared/api/http';
-import { formatPeriod, formatPrice } from '@/shared/lib/format';
+import { formatDate, formatPeriod, formatPrice } from '@/shared/lib/format';
 import { usePageTitle } from '@/shared/lib/use-page-title';
 import { Button, buttonClass } from '@/shared/ui/button';
 import { Message } from '@/shared/ui/message';
@@ -65,11 +66,18 @@ export function BookingPage() {
       </p>
     );
 
-  // У день видачі костюм уже зібрано, тому схвалену бронь скасовує лише менеджер.
-  const isTooLate = booking.status === 'confirmed' && booking.startDate <= kyivDate();
-  const canCancel = ['hold', 'pending', 'confirmed'].includes(booking.status) && !isTooLate;
+  const again = `/costumes/${booking.costume.id}?${new URLSearchParams({
+    size: booking.size ?? '',
+    from: booking.startDate,
+    to: booking.endDate,
+  })}`;
+  // Сервер відмовив у підтвердженні й пояснив, що саме не так.
+  const reasons = action.error instanceof ApiError ? action.error.details.reasons : undefined;
+  const isRefused = Array.isArray(reasons);
+  const hasQuestion = booking.replacements.some(({ status }) => status === 'pending');
+  const canCancel = ['hold', 'pending', 'confirmed'].includes(booking.status);
   const cancel = () => {
-    if (window.confirm('Скасувати бронь? Дати одразу стануть вільними для інших.')) action.mutate('cancel');
+    if (window.confirm(cancelQuestion(booking.cancelFee))) action.mutate('cancel');
   };
 
   return (
@@ -86,7 +94,7 @@ export function BookingPage() {
             <HoldCountdown key={booking.id} secondsLeft={booking.holdSecondsLeft} onExpire={reload} />
           </div>
           <Button disabled={action.isPending || !hasAgreed} onClick={() => action.mutate('confirm')}>
-            Підтвердити бронь
+            {action.isPending && action.variables === 'confirm' ? 'Перевіряємо речі…' : 'Підтвердити бронь'}
           </Button>
           <label className="flex w-full cursor-pointer items-start gap-3 border-t border-line pt-5">
             <input
@@ -97,21 +105,36 @@ export function BookingPage() {
             />
             <span>
               Погоджуюся з умовами: застава {formatPrice(booking.deposit)} повертається після огляду, за пошкодження й запізнення
-              прокат може утримати її частину. Скасувати безкоштовно можна до дня видачі.
+              прокат може утримати її частину. {cancelTermsText(booking.cancelTerms)}
             </span>
           </label>
         </section>
       )}
       {booking.status === 'pending' && (
-        <p className="mt-6 rounded-2xl bg-line p-4">Бронь підтверджено вами. Тепер її має схвалити менеджер прокату.</p>
+        <div className="mt-6 rounded-2xl bg-line p-4">
+          <p className="font-semibold">Бронь прийнято, речі залишаються за вами</p>
+          <p className="text-muted">Тут потрібна додаткова перевірка. Щойно вона завершиться, ви отримаєте сповіщення.</p>
+          {booking.statusReason && <p className="mt-2">{booking.statusReason}</p>}
+        </div>
+      )}
+      {booking.status === 'confirmed' && !hasQuestion && (
+        <p className="mt-6 rounded-2xl bg-emerald-400/15 p-4">
+          Усе перевірено, комплект чекає на вас {formatDate(booking.startDate)}. {cancelTermsText(booking.cancelTerms)}
+        </p>
+      )}
+      {(booking.status === 'cancelled' || booking.status === 'rejected') && (booking.statusReason || booking.cancelFee > 0) && (
+        <div className="mt-6 rounded-2xl bg-line p-4">
+          {booking.statusReason && <p>{booking.statusReason}</p>}
+          {booking.cancelFee > 0 && <p>Плата за скасування: {formatPrice(booking.cancelFee)}</p>}
+          <Link className="font-semibold underline" to={again}>
+            Підібрати інші дати чи комплект
+          </Link>
+        </div>
       )}
       {booking.status === 'expired' && (
         <p className="mt-6 rounded-2xl bg-accent/15 p-4">
           Час резерву минув, і речі знову вільні.{' '}
-          <Link
-            className="font-semibold underline"
-            to={`/costumes/${booking.costume.id}?size=${booking.size ?? ''}&from=${booking.startDate}&to=${booking.endDate}`}
-          >
+          <Link className="font-semibold underline" to={again}>
             Забронювати ще раз
           </Link>
         </p>
@@ -124,9 +147,21 @@ export function BookingPage() {
       {booking.settlement && <SettlementSummary settlement={booking.settlement} items={booking.items} />}
       {booking.status === 'returned' && <ReviewForm booking={booking} onSaved={showUpdated} />}
       {action.isError && (
-        <p role="alert" className="mt-4 text-accent">
-          {action.error.message}
-        </p>
+        <div role="alert" className="mt-4 rounded-2xl bg-accent/15 p-4">
+          <p className="font-semibold">{action.error.message}</p>
+          {isRefused && (
+            <>
+              <ul className="mt-1">
+                {reasons.map((reason) => (
+                  <li key={String(reason)}>{String(reason)}</li>
+                ))}
+              </ul>
+              <Link className="mt-2 inline-flex min-h-11 items-center font-semibold underline" to={again}>
+                Показати вільні дати й інші комплекти
+              </Link>
+            </>
+          )}
+        </div>
       )}
 
       <div className="mt-8 grid gap-8 sm:grid-cols-[12rem_1fr]">
@@ -166,7 +201,6 @@ export function BookingPage() {
             </div>
           </dl>
           <ClientRequests booking={booking} onUpdated={showUpdated} />
-          {isTooLate && <p className="mt-6 text-muted">Сьогодні день видачі. Щоб скасувати бронь, зв’яжіться з прокатом.</p>}
           {canCancel && (
             <Button variant="secondary" className="mt-7" disabled={action.isPending} onClick={cancel}>
               Скасувати бронь

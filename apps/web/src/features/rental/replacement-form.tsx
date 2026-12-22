@@ -7,6 +7,7 @@ import { managerKey } from '@/entities/booking/manager-queries';
 import { api } from '@/shared/api/http';
 import { Button } from '@/shared/ui/button';
 import { Field } from '@/shared/ui/field';
+import { priceDiffText } from './replacement-decision';
 
 type Props = { bookingId: number; item: KitItem; onDone: (booking: ManagerBookingDetails) => void; onCancel: () => void };
 
@@ -51,6 +52,7 @@ export function ReplacementForm({ bookingId, item, onDone, onCancel }: Props) {
             <span>
               {describeItem(option)}
               {!option.isSameSize && <span className="text-accent"> · інший розмір</span>}
+              {option.priceDiff !== 0 && <span className="block text-sm text-muted">{priceDiffText(option.priceDiff)}</span>}
               {option.conflict && <span className="block text-sm text-muted">{option.conflict}</span>}
             </span>
           </label>

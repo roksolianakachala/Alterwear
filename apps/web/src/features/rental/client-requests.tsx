@@ -1,16 +1,25 @@
-import { newClientRequestSchema, type Booking, type ClientRequest, type ExtensionOptions } from '@alterwear/shared';
+import {
+  newClientRequestSchema,
+  type Booking,
+  type ClientRequest,
+  type ExtensionOptions,
+  type ReplacementOption,
+} from '@alterwear/shared';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
+import { useRules } from '@/entities/rules/rules';
+import { describeItem } from '@/entities/booking/item-text';
 import { useSession } from '@/entities/session/session';
 import { api } from '@/shared/api/http';
-import { formatDate, formatPrice } from '@/shared/lib/format';
+import { formatDate, formatPrice, plural } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/button';
 import { Field, inputClass } from '@/shared/ui/field';
+import { priceDiffText } from './replacement-decision';
 
 type Props = { booking: Booking; onUpdated: (booking: Booking) => void };
 
 const statusTexts = {
-  pending: 'чекає на відповідь менеджера',
+  pending: 'розглядає працівник прокату',
   accepted: 'погоджено',
   declined: 'відхилено',
   cancelled: 'відкликано',
@@ -20,7 +29,7 @@ const describe = ({ kind, endDate, extraPrice, itemId }: ClientRequest, booking:
     ? `Продовжити до ${formatDate(endDate!)}, доплата ${formatPrice(extraPrice!)}`
     : `Замінити річ: ${booking.items.find((item) => item.id === itemId)?.name.toLowerCase() ?? 'з комплекту'}`;
 
-/** Продовження оренди й заміна речі: клієнт просить, менеджер вирішує. */
+/** Продовження оренди й заміна речі: звичайні випадки система погоджує одразу. */
 export function ClientRequests({ booking, onUpdated }: Props) {
   const [form, setForm] = useState<ClientRequest['kind'] | null>(null);
   const cancel = useMutation({
@@ -80,7 +89,7 @@ export function ClientRequests({ booking, onUpdated }: Props) {
           )}
           {canReplace && (
             <Button variant="secondary" onClick={() => setForm('replacement')}>
-              Попросити заміну речі
+              Замінити річ
             </Button>
           )}
         </div>
@@ -106,7 +115,17 @@ function useSend(bookingId: number, onDone: FormProps['onDone']) {
   return { submit, isPending: send.isPending, error: invalid ?? send.error?.message };
 }
 
-function FormFooter({ error, isPending, onClose }: { error?: string; isPending: boolean; onClose: () => void }) {
+function FormFooter({
+  action,
+  error,
+  isPending,
+  onClose,
+}: {
+  action: string;
+  error?: string;
+  isPending: boolean;
+  onClose: () => void;
+}) {
   return (
     <>
       {error && (
@@ -116,7 +135,7 @@ function FormFooter({ error, isPending, onClose }: { error?: string; isPending: 
       )}
       <div className="flex flex-wrap gap-3">
         <Button type="submit" disabled={isPending}>
-          Надіслати менеджеру
+          {isPending ? 'Перевіряємо…' : action}
         </Button>
         <Button variant="secondary" onClick={onClose}>
           Закрити
@@ -130,6 +149,7 @@ const formClass = 'space-y-4 rounded-3xl bg-surface p-5 sm:p-7';
 
 function ExtensionForm({ booking, onDone, onClose }: FormProps) {
   const { userId } = useSession();
+  const { autoExtendDays } = useRules();
   const [endDate, setEndDate] = useState('');
   const { submit, isPending, error } = useSend(booking.id, onDone);
   const options = useQuery({
@@ -162,41 +182,86 @@ function ExtensionForm({ booking, onDone, onClose }: FormProps) {
             </option>
           ))}
         </select>
+        {options.data.length > autoExtendDays && (
+          <span className="mt-1.5 block text-sm text-muted">
+            До {plural(autoExtendDays, 'доби', 'діб', 'діб')} погоджуємо одразу, довше розглядає працівник прокату.
+          </span>
+        )}
       </label>
-      <FormFooter error={error} isPending={isPending} onClose={onClose} />
+      <FormFooter action="Продовжити" error={error} isPending={isPending} onClose={onClose} />
     </form>
   );
 }
 
+/** Клієнт вибирає річ із вільних, і система міняє її одразу. Коли потрібної немає, прохання йде працівнику. */
 function ReplacementRequestForm({ booking, onDone, onClose }: FormProps) {
+  const { userId } = useSession();
   const [itemId, setItemId] = useState<number>();
+  const [newItemId, setNewItemId] = useState<number>();
   const [comment, setComment] = useState('');
   const { submit, isPending, error } = useSend(booking.id, onDone);
+  const options = useQuery({
+    queryKey: ['me', userId, 'bookings', String(booking.id), 'replacements', itemId],
+    queryFn: ({ signal }) => api<ReplacementOption[]>(`/bookings/${booking.id}/items/${itemId}/replacements`, { signal }),
+    enabled: itemId !== undefined,
+    staleTime: 0,
+  });
+  const chosen = options.data?.find(({ id }) => id === newItemId);
   return (
-    <form className={formClass} onSubmit={submit({ kind: 'replacement', itemId, comment })}>
+    <form className={formClass} onSubmit={submit({ kind: 'replacement', itemId, newItemId: chosen?.id, comment })}>
       <fieldset>
         <legend className="mb-1 text-sm font-semibold">Що замінити</legend>
         {booking.items.map((item) => (
-          <label key={item.id} className="flex min-h-11 cursor-pointer items-center gap-3">
-            <input
-              type="radio"
-              name="item"
-              className="size-5 shrink-0 accent-accent"
-              checked={itemId === item.id}
-              onChange={() => setItemId(item.id)}
-            />
+          <Choice
+            key={item.id}
+            name="item"
+            checked={itemId === item.id}
+            onChange={() => {
+              setItemId(item.id);
+              setNewItemId(undefined);
+            }}
+          >
             {item.name}
-          </label>
+          </Choice>
         ))}
       </fieldset>
-      <Field
-        label="Що не так або чого хочеться"
-        placeholder="Наприклад, інший колір чи більший розмір"
-        maxLength={300}
-        value={comment}
-        onChange={(event) => setComment(event.target.value)}
-      />
-      <FormFooter error={error} isPending={isPending} onClose={onClose} />
+      {itemId !== undefined && (
+        <fieldset>
+          <legend className="mb-1 text-sm font-semibold">На що</legend>
+          {options.isPending && <p className="text-muted">Шукаємо вільні речі, які пасують…</p>}
+          {options.isError && <p className="text-accent">{options.error.message}</p>}
+          {options.data?.map((option) => (
+            <Choice key={option.id} name="newItem" checked={newItemId === option.id} onChange={() => setNewItemId(option.id)}>
+              {describeItem(option)}
+              {!option.isSameSize && <span className="text-accent"> · інший розмір</span>}
+              <span className="block text-sm text-muted">{priceDiffText(option.priceDiff)}</span>
+            </Choice>
+          ))}
+          {options.data && (
+            <Choice name="newItem" checked={newItemId === undefined} onChange={() => setNewItemId(undefined)}>
+              {options.data.length > 0 ? 'Потрібної тут немає' : 'Вільної заміни зараз немає, запитати прокат'}
+            </Choice>
+          )}
+        </fieldset>
+      )}
+      {itemId !== undefined && options.data && !chosen && (
+        <Field
+          label="Що не так або чого хочеться"
+          placeholder="Наприклад, інший колір чи більший розмір"
+          maxLength={300}
+          value={comment}
+          onChange={(event) => setComment(event.target.value)}
+        />
+      )}
+      <FormFooter action={chosen ? 'Замінити' : 'Надіслати прохання'} error={error} isPending={isPending} onClose={onClose} />
     </form>
   );
 }
+
+type ChoiceProps = { name: string; checked: boolean; onChange: () => void; children: ReactNode };
+const Choice = ({ name, checked, onChange, children }: ChoiceProps) => (
+  <label className="flex min-h-11 cursor-pointer items-center gap-3 py-1">
+    <input type="radio" name={name} className="size-5 shrink-0 accent-accent" checked={checked} onChange={onChange} />
+    <span>{children}</span>
+  </label>
+);

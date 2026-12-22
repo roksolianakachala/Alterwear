@@ -31,8 +31,8 @@ export function Privacy({ profile }: { profile: Profile }) {
   return (
     <div className="space-y-4">
       <p className="text-muted">
-        Мірки бачите ви та менеджер прокату, який підбирає вам костюм. Ім’я біля відгуку видно всім, пошту й телефон лише
-        менеджеру.
+        Мірки бачите ви та працівник прокату, який видає вам костюм. Ім’я біля відгуку видно всім, пошту й телефон лише
+        працівникам прокату.
       </p>
       <div className="flex flex-wrap gap-3">
         <Button variant="secondary" disabled={download.isPending} onClick={() => download.mutate()}>

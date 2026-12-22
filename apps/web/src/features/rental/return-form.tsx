@@ -1,5 +1,4 @@
 import {
-  rentalDays,
   returnRequestSchema,
   type KitItem,
   type ManagerBookingDetails,
@@ -25,11 +24,9 @@ type Props = { booking: ManagerBookingDetails; onDone: (booking: ManagerBookingD
 
 /** Менеджер оглядає кожну річ, а сума до повернення рахується одразу. */
 export function ReturnForm({ booking, onDone }: Props) {
-  const { id, items, daysOverdue, deposit, totalPrice, startDate, endDate } = booking;
-  // Підказка: за кожен день запізнення звичайна ціна доби. Менеджер може змінити.
-  const suggestedFee = Math.min(deposit, Math.round(totalPrice / rentalDays(startDate, endDate)) * daysOverdue);
+  const { id, items, daysOverdue, deposit } = booking;
   const [reports, setReports] = useState<Record<number, Report>>({});
-  const [lateFee, setLateFee] = useState(String(suggestedFee / 100));
+  const [lateFee, setLateFee] = useState(String(booking.lateFee / 100));
   const [method, setMethod] = useState<PaymentMethod>('cash');
   const [error, setError] = useState<string>();
 
@@ -129,7 +126,7 @@ export function ReturnForm({ booking, onDone }: Props) {
           <div className="mt-4 sm:w-72">
             <Field
               label={`Запізнення на ${plural(daysOverdue, 'день', 'дні', 'днів')}, грн`}
-              hint="Підказка: звичайна ціна за кожен день"
+              hint="Пораховано за правилами прокату, можна змінити"
               type="number"
               inputMode="decimal"
               min={0}

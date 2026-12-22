@@ -16,7 +16,7 @@ export function MeasurementsPage() {
   return (
     <div className="max-w-2xl">
       <h1 className="text-5xl sm:text-6xl">Мої мірки</h1>
-      <p className="mt-3 mb-8 text-lg text-muted">Виміряйте себе м’якою стрічкою. Мірки бачите лише ви та менеджер прокату.</p>
+      <p className="mt-3 mb-8 text-lg text-muted">Виміряйте себе м’якою стрічкою. Мірки бачите лише ви та працівники прокату.</p>
       {error ? (
         <Message title="Мірки не завантажились" action={<Button onClick={() => refetch()}>Спробувати ще раз</Button>}>
           {error.message}

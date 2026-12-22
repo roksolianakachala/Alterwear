@@ -36,7 +36,7 @@ export function ProfileForm({ profile }: { profile: Profile }) {
   return (
     <form onSubmit={submit} noValidate className="space-y-4">
       <Field label="Ім’я" autoComplete="name" {...field('fullName')} />
-      <Field label="Телефон" type="tel" autoComplete="tel" hint="Щоб менеджер міг зв’язатися щодо броні" {...field('phone')} />
+      <Field label="Телефон" type="tel" autoComplete="tel" hint="Щоб прокат міг зв’язатися щодо броні" {...field('phone')} />
       <Field label="Пошта" type="email" value={profile.email} readOnly />
       <label className="flex min-h-11 cursor-pointer items-center gap-3">
         <input
