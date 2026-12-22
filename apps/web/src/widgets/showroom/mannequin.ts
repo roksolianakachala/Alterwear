@@ -69,10 +69,9 @@ export function sleeve(
   from: number,
   to: number,
   radius: (angle: number, v: number) => number,
-  wrist?: Vec,
+  path = armPath(side),
   detail = 64,
 ) {
-  const path = armPath(side, wrist);
   // Точки одного ряду мають спільну вісь, тому рахуємо її один раз.
   const frames = new Map<number, [center: Vector3, right: Vector3, front: Vector3]>();
   const frameAt = (at: number) => {

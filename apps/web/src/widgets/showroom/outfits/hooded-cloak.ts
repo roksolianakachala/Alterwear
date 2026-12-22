@@ -104,6 +104,11 @@ function createMaskGeometry() {
   return geometry;
 }
 
+export function createMask() {
+  const { material, paint } = createMaskMaterial();
+  return { mask: solid(createMaskGeometry(), material), paint };
+}
+
 /** Темний підрясник під плащем: у розріз видно тканину, а не порожнечу. */
 const robe = () =>
   surface(140, 60, (u, v) => {
@@ -118,8 +123,8 @@ export function createHoodedCloak(): Outfit<{ cloak: CloakColor; mask: MaskColor
   const cloakVelvet = createVelvet(true);
   const hoodVelvet = createVelvet(false);
   const wearer = createMannequin(0);
-  const mask = createMaskMaterial();
-  wearer.add(solid(createMaskGeometry(), mask.material));
+  const { mask, paint: paintMask } = createMask();
+  wearer.add(mask);
   const satin = new MeshPhysicalMaterial({
     color: '#100d0e',
     roughness: 0.62,
@@ -161,7 +166,7 @@ export function createHoodedCloak(): Outfit<{ cloak: CloakColor; mask: MaskColor
     paint: ({ cloak, mask: maskColor }) => {
       cloakVelvet.paint(CLOAKS[cloak]);
       hoodVelvet.paint(CLOAKS[cloak]);
-      mask.paint(MASKS[maskColor]);
+      paintMask(MASKS[maskColor]);
     },
   };
 }

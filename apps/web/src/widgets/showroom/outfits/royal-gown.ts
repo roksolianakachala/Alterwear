@@ -1,20 +1,11 @@
-import {
-  BoxGeometry,
-  CanvasTexture,
-  DoubleSide,
-  Group,
-  MeshPhysicalMaterial,
-  MeshStandardMaterial,
-  RepeatWrapping,
-  SphereGeometry,
-  SRGBColorSpace,
-} from 'three';
+import { BoxGeometry, DoubleSide, Group, MeshPhysicalMaterial, MeshStandardMaterial, SphereGeometry } from 'three';
 import { Cloth, type Ellipsoid, type Vec } from '../cloth';
-import { CLOAKS, CROWNS, GOWNS, type CloakColor, type CrownColor, type GownColor } from '../looks';
+import { CLOAKS, CROWNS, GOWNS, MASKS, type CloakColor, type CrownColor, type GownColor, type MaskColor } from '../looks';
 import { createMannequin, sleeve, torso } from '../mannequin';
-import { canvas, createVelvet, drawScroll, GOLD } from '../materials';
+import { createBrocade, createLace, createVelvet, GOLD } from '../materials';
 import type { Outfit } from '../outfit';
 import { cord, ring, solid, surface } from '../shapes';
+import { createMask } from './hooded-cloak';
 
 const TURN = Math.PI * 2;
 const WAIST = 1.075;
@@ -95,103 +86,6 @@ function corset(angle: number, v: number, grow = 0.007): Vec {
   return [x, y, z + below * 0.5];
 }
 
-function repeating(texture: CanvasTexture, x: number, y: number) {
-  texture.wrapS = RepeatWrapping;
-  texture.wrapT = RepeatWrapping;
-  texture.repeat.set(x, y);
-  texture.anisotropy = 8;
-  return texture;
-}
-
-/** Парча: атлас із золотим тканим візерунком. */
-function createBrocade(repeatX: number, repeatY: number) {
-  const size = 512;
-  const color = canvas(size, size);
-  const surfaceContext = canvas(size, size);
-  const map = repeating(new CanvasTexture(color.canvas), repeatX, repeatY);
-  map.colorSpace = SRGBColorSpace;
-  const surfaceMap = repeating(new CanvasTexture(surfaceContext.canvas), repeatX, repeatY);
-  const material = new MeshPhysicalMaterial({
-    map,
-    roughnessMap: surfaceMap,
-    metalnessMap: surfaceMap,
-    metalness: 1,
-    roughness: 1,
-    sheen: 0.15,
-    sheenRoughness: 0.4,
-    envMapIntensity: 0.45,
-    side: DoubleSide,
-  });
-  const motif = (context: CanvasRenderingContext2D, x: number, y: number) => {
-    for (const flip of [1, -1]) {
-      drawScroll(context, x, y, 58, -0.5 * flip, flip);
-      drawScroll(context, x, y + 66, 40, 0.5 * flip, flip);
-      drawScroll(context, x, y - 60, 34, -1.1 * flip, flip);
-    }
-    context.beginPath();
-    context.ellipse(x, y - 84, 11, 34, 0, 0, TURN);
-    context.ellipse(x, y + 20, 8, 22, 0, 0, TURN);
-    context.fill();
-  };
-  const paint = (base: string) => {
-    for (const [context, ground, thread] of [
-      [color, base, GOLD],
-      [surfaceContext, 'rgb(0,165,0)', 'rgb(0,88,225)'],
-    ] as const) {
-      context.fillStyle = ground;
-      context.fillRect(0, 0, size, size);
-      context.fillStyle = thread;
-      context.strokeStyle = thread;
-      context.lineWidth = 9;
-      context.lineCap = 'round';
-      motif(context, 128, 128);
-      motif(context, 384, 384);
-    }
-    map.needsUpdate = true;
-    surfaceMap.needsUpdate = true;
-    material.sheenColor.set(base);
-  };
-  return { material, paint };
-}
-
-/** Мереживо: прозоре полотно з петель, фестони по краю. */
-function createLace(repeat: number) {
-  const context = canvas(256, 256);
-  context.fillStyle = '#000';
-  context.fillRect(0, 0, 256, 256);
-  context.fillStyle = '#fff';
-  context.strokeStyle = '#fff';
-  context.fillRect(0, 0, 256, 26);
-  context.lineWidth = 6;
-  for (let y = 26; y < 190; y += 26) {
-    for (let x = (y / 26) % 2 ? 0 : 16; x <= 256; x += 32) {
-      context.beginPath();
-      context.ellipse(x, y + 12, 14, 14, 0, 0, TURN);
-      context.stroke();
-    }
-  }
-  for (const x of [64, 192]) {
-    for (let petal = 0; petal < 6; petal += 1) {
-      context.beginPath();
-      context.ellipse(x + Math.cos(petal * 1.047) * 24, 112 + Math.sin(petal * 1.047) * 24, 20, 10, petal * 1.047, 0, TURN);
-      context.fill();
-    }
-    context.beginPath();
-    context.arc(x, 178, 60, 0, Math.PI);
-    context.lineWidth = 18;
-    context.stroke();
-  }
-  const alphaMap = repeating(new CanvasTexture(context.canvas), repeat, 1);
-  return new MeshStandardMaterial({
-    color: '#efe3cf',
-    alphaMap,
-    alphaTest: 0.4,
-    side: DoubleSide,
-    roughness: 0.9,
-    envMapIntensity: 0.5,
-  });
-}
-
 function createCrown() {
   const crown = new Group();
   const metal = new MeshStandardMaterial({ metalness: 1, roughness: 0.22, envMapIntensity: 1.8 });
@@ -248,7 +142,7 @@ function createCrown() {
   return { crown, paint };
 }
 
-export type RoyalLook = { gown: GownColor; crown: CrownColor; cloak: CloakColor };
+export type RoyalLook = { gown: GownColor; crown: CrownColor; cloak: CloakColor; mask: MaskColor | 'немає' };
 
 export function createRoyalGown(): Outfit<RoyalLook> {
   const skirtVelvet = createVelvet(true);
@@ -391,7 +285,8 @@ export function createRoyalGown(): Outfit<RoyalLook> {
   wearer.add(cord(collar, 0.012, cloakVelvet.outside));
 
   const { crown, paint: paintCrown } = createCrown();
-  wearer.add(crown);
+  const { mask, paint: paintMask } = createMask();
+  wearer.add(crown, mask);
 
   return {
     fabrics: [
@@ -406,6 +301,8 @@ export function createRoyalGown(): Outfit<RoyalLook> {
       underskirt.paint(gown.brocade);
       panel.paint(gown.brocade);
       cloakVelvet.paint(CLOAKS[look.cloak]);
+      mask.visible = look.mask !== 'немає';
+      if (look.mask !== 'немає') paintMask(MASKS[look.mask]);
       paintCrown(CROWNS[look.crown].metal);
     },
   };

@@ -1,5 +1,18 @@
 /** Костюми, які вже мають 3D-модель. Назва збігається з назвою файлу картинки. */
-export const MODELS = ['royal-gown'] as const;
+export const MODELS = [
+  'royal-gown',
+  'pirate-captain',
+  'venetian-domino',
+  'knight',
+  'forest-elf',
+  'wizard',
+  'flapper',
+  'tuxedo',
+  'vampire-count',
+  'midnight-witch',
+  'space-explorer',
+  'cossack',
+] as const;
 export type ModelName = (typeof MODELS)[number];
 
 export function modelOf(imageUrl: string | null | undefined): ModelName | undefined {

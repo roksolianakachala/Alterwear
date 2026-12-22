@@ -22,5 +22,20 @@ export const CROWNS = {
   золотий: { metal: '#e0a035', swatch: '#d99a2b' },
   срібний: { metal: '#cfd2d6', swatch: '#c4c8cd' },
 } as const;
+/** Однотонний оксамит або сукно для камзолів, жупанів і мантій. */
+export const CLOTHS = {
+  синій: { velvet: '#0b1c4a', sheen: '#27458f', lining: '#1a0d10', swatch: '#23408f' },
+  червоний: { velvet: '#5c060d', sheen: '#8f1f26', lining: '#2a0a08', swatch: '#b3202c' },
+  фіолетовий: { velvet: '#2a1052', sheen: '#6a3fb0', lining: '#12071f', swatch: '#5b3a94' },
+  зелений: { velvet: '#0f3d20', sheen: '#3a7a4c', lining: '#07190d', swatch: '#2f6b3c' },
+  сірий: { velvet: '#4c4f56', sheen: '#8a8d95', lining: '#1b1c20', swatch: '#7d7f85' },
+} satisfies Record<string, VelvetLook>;
+/** Капелюхи. */
+export const FELTS = {
+  чорний: { felt: '#0d0c0e', sheen: '#4a4550', swatch: '#1d1b20' },
+  коричневий: { felt: '#3a2113', sheen: '#8a5a38', swatch: '#6b4426' },
+  синій: { felt: '#0b1c4a', sheen: '#35539c', swatch: '#23408f' },
+} as const;
+export type FeltColor = keyof typeof FELTS;
 export type GownColor = keyof typeof GOWNS;
 export type CrownColor = keyof typeof CROWNS;
