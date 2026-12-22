@@ -6,6 +6,7 @@ import { DB } from '../../db/database.module.js';
 import { discounts as discountsTable, sizeCharts } from '../../db/schema.js';
 import { occupiedPeriod } from '../inventory/infrastructure/availability.sql.js';
 import { loadConflicts, loadKitPositions } from '../inventory/infrastructure/kit-candidates.js';
+import { checkPeriod, loadRules } from '../rules/rules.store.js';
 import type { SizeChart } from './domain/fit.js';
 import { matchCostume, type MatchingCostume } from './domain/match-costume.js';
 
@@ -17,6 +18,7 @@ export class MatchingService {
   constructor(@Inject(DB) private readonly db: Database) {}
 
   async match(request: MatchingRequest): Promise<MatchingResult> {
+    checkPeriod(await loadRules(this.db), request.from, request.to);
     const [costumes, charts, conflicts, discounts] = await Promise.all([
       this.loadCostumes(request),
       this.db.select().from(sizeCharts),

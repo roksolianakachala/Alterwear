@@ -1,4 +1,4 @@
-import type { LookChoice, LookPart } from '@alterwear/shared';
+import type { LookPart, PartChoice } from '@alterwear/shared';
 import type { KitItem } from '../../inventory/application/inventory-reservation.port.js';
 import { solveKit } from '../../inventory/domain/kit-solver.js';
 
@@ -26,7 +26,7 @@ const priceOf = (item: KitItem) => (item.isRequired ? item.surcharge : item.dail
  */
 export function composeLook(
   positions: LookPosition[],
-  choices: LookChoice[],
+  choices: PartChoice[],
   conflictOf: (a: KitItem, b: KitItem) => string | null,
 ): ComposedLook {
   const colorOf = new Map(choices.map((choice) => [choice.componentId, choice.color]));
@@ -78,7 +78,7 @@ export function composeLook(
 
 function findProblems(
   positions: LookPosition[],
-  colorOf: ReadonlyMap<number, string>,
+  colorOf: ReadonlyMap<number, string | undefined>,
   chosen: KitItem[],
   conflictOf: (a: KitItem, b: KitItem) => string | null,
 ): string[] {

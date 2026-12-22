@@ -1,7 +1,8 @@
-import { BOOKING_HORIZON_DAYS, rentalDays } from '@alterwear/shared';
+import { rentalDays } from '@alterwear/shared';
 import { sql, type SQL } from 'drizzle-orm';
 import type { DatabaseExecutor } from '../../../db/client.js';
 import type { InventoryReservationPort, KitItem, KitRequest } from '../application/inventory-reservation.port.js';
+import { loadRules } from '../../rules/rules.store.js';
 import { solveKit } from '../domain/kit-solver.js';
 import { isNeeded, itemFits, itemIsChosen, kitIsAvailable, occupiedPeriod } from './availability.sql.js';
 import { loadConflicts, loadKitPositions } from './kit-candidates.js';
@@ -54,11 +55,12 @@ export class PostgresInventory implements InventoryReservationPort {
   async findNearestStart(request: KitRequest): Promise<string | null> {
     const { costumeId, from, to, extras } = request;
     const length = rentalDays(from, to) - 1;
+    const { horizonDays } = await loadRules(this.db);
     const { rows } = await this.db.execute<{ start: string }>(sql`
       select to_char(d, 'YYYY-MM-DD') as start
       from generate_series(
         ${from}::date::timestamp,
-        (now() at time zone 'Europe/Kyiv')::date + ${BOOKING_HORIZON_DAYS}::int,
+        (now() at time zone 'Europe/Kyiv')::date + ${horizonDays}::int,
         interval '1 day'
       ) d
       where ${kitIsAvailable(sql`${costumeId}`, suitable(request), occupiedPeriod(sql`d`, sql`d::date + ${length}::int`), extras)}

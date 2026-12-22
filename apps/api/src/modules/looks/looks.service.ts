@@ -7,6 +7,7 @@ import { calculatePrice } from '../booking/domain/pricing.js';
 import { discountsJson } from '../booking/infrastructure/discounts.sql.js';
 import { itemFits, occupiedPeriod } from '../inventory/infrastructure/availability.sql.js';
 import { loadConflictReasons, loadKitPositions } from '../inventory/infrastructure/kit-candidates.js';
+import { checkPeriod, loadRules } from '../rules/rules.store.js';
 import { composeLook } from './domain/compose-look.js';
 
 const MAX_SAVED = 30;
@@ -18,6 +19,7 @@ export class LooksService {
   async compose({ costumeId, size, from, to, choices }: LookRequest): Promise<LookResult> {
     const { rows } = await this.db.execute<{ dailyPrice: number; deposit: number; discounts: Discount[] }>(sql`
       select daily_price as "dailyPrice", deposit, ${discountsJson} as "discounts" from costumes where id = ${costumeId} and is_published`);
+    if (from && to) checkPeriod(await loadRules(this.db), from, to);
     const tariff = rows[0];
     if (!tariff) throw new NotFoundException('Такого костюма немає');
 

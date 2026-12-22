@@ -1,12 +1,14 @@
+import { DEFAULT_RULES } from '@alterwear/shared';
 import { sql, type SQL } from 'drizzle-orm';
 
-/** Після кожної оренди річ добу чистять. */
-export const CLEANING_DAYS = 1;
+/** Правило прокату в днях. База обчислює такий підзапит один раз на весь запит. */
+const daysOf = (key: 'preparationDays' | 'cleaningDays'): SQL =>
+  sql`coalesce((select br.value::int from business_rules br where br.key = ${key}), ${DEFAULT_RULES[key]}::int)`;
 
-/** Період зайнятості: від початку першого дня до кінця чищення, за київським часом. */
+/** Період зайнятості: від початку підготовки до кінця чищення, за київським часом. */
 export const occupiedPeriod = (from: SQL | string, to: SQL | string): SQL => sql`tstzrange(
-  (${from})::date::timestamp at time zone 'Europe/Kyiv',
-  ((${to})::date + ${1 + CLEANING_DAYS}::int)::timestamp at time zone 'Europe/Kyiv'
+  ((${from})::date - ${daysOf('preparationDays')})::timestamp at time zone 'Europe/Kyiv',
+  ((${to})::date + 1 + ${daysOf('cleaningDays')})::timestamp at time zone 'Europe/Kyiv'
 )`;
 
 /** Річ видано, а строк оренди минув. Коли її повернуть, невідомо. */

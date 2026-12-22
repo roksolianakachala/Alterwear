@@ -1,8 +1,9 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { SIZES, type CatalogPage, type CatalogQuery, type CostumeCard, type CostumeDetails, type Theme } from '@alterwear/shared';
+import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { rentalDays, SIZES, type CatalogPage, type CatalogQuery, type CostumeCard, type CostumeDetails, type Size, type Theme } from '@alterwear/shared';
 import { sql, type SQL } from 'drizzle-orm';
 import type { Database } from '../../db/client.js';
 import { DB } from '../../db/database.module.js';
+import { loadRules } from '../rules/rules.store.js';
 import { itemFits, itemIsFree, kitIsAvailable, occupiedPeriod } from '../inventory/infrastructure/availability.sql.js';
 
 /** Нижча межа знаходить більше, але й більше зайвого. 0,45 пропускає 1-2 помилки в слові. */
@@ -53,6 +54,12 @@ export class CatalogService {
   constructor(@Inject(DB) private readonly db: Database) {}
 
   async search(query: CatalogQuery): Promise<CatalogPage> {
+    if (query.from && query.to) {
+      const { maxRentalDays } = await loadRules(this.db);
+      if (rentalDays(query.from, query.to) > maxRentalDays) {
+        throw new BadRequestException(`Оренда триває не довше ${maxRentalDays} днів`);
+      }
+    }
     const period = query.from && query.to ? occupiedPeriod(query.from, query.to) : undefined;
     const where = sql.join(this.filters(query, period), sql` and `);
 
@@ -68,6 +75,25 @@ export class CatalogService {
         limit ${query.pageSize} offset ${(query.page - 1) * query.pageSize}`);
       return { items: items.rows, total: count.rows[0]!.total, page: query.page, pageSize: query.pageSize };
     });
+  }
+
+  /** Інші костюми, вільні на ці дати. Спершу зі спільною тематикою, серед них ближчі за ціною. */
+  async alternatives(wish: { costumeId: number; size: Size | null; from: string; to: string }): Promise<CostumeCard[]> {
+    const { rows } = await this.db.execute<{ price: number; themes: string[] }>(sql`
+      select c.daily_price as "price", (
+        select coalesce(json_agg(t.slug), '[]') from costume_themes ct join themes t on t.id = ct.theme_id
+        where ct.costume_id = c.id
+      ) as "themes"
+      from costumes c where c.id = ${wish.costumeId}`);
+    if (!rows[0]) throw new NotFoundException('Такого костюма немає');
+    const { price, themes } = rows[0];
+    const { from, to, size } = wish;
+    const { items } = await this.search({ from, to, size: size ?? undefined, sort: 'relevance', page: 1, pageSize: 200 });
+    const shared = (costume: CostumeCard) => costume.themes.filter(({ slug }) => themes.includes(slug)).length;
+    const gap = (costume: CostumeCard) => Math.abs(costume.dailyPrice - price);
+    return items
+      .filter(({ id, sizes }) => id !== wish.costumeId && sizes.length > 0)
+      .sort((a, b) => shared(b) - shared(a) || gap(a) - gap(b));
   }
 
   async findOne(id: number): Promise<CostumeDetails> {
