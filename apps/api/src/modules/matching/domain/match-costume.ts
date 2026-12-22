@@ -1,4 +1,4 @@
-import type { Match, MatchingRequest, Measurements } from '@alterwear/shared';
+import type { Discount, Match, MatchingRequest, Measurements } from '@alterwear/shared';
 import { rentalDays } from '@alterwear/shared';
 import { calculatePrice, discountPercentFor } from '../../booking/domain/pricing.js';
 import type { KitItem } from '../../inventory/application/inventory-reservation.port.js';
@@ -24,6 +24,7 @@ export type MatchingCostume = {
 export type MatchingContext = {
   charts: ReadonlyMap<string, SizeChart>;
   conflicts: (a: KitItem, b: KitItem) => boolean;
+  discounts: Discount[];
 };
 
 export type RankedMatch = { match: Match; penalty: number };
@@ -34,7 +35,7 @@ type Candidate = { id: number; cost: number; penalty: number; item: KitItem | nu
 export function matchCostume(
   costume: MatchingCostume,
   request: MatchingRequest,
-  { charts, conflicts }: MatchingContext,
+  { charts, conflicts, discounts }: MatchingContext,
 ): RankedMatch | null {
   const days = rentalDays(request.from, request.to);
   const positions = costume.positions.filter(({ isRequired }) => isRequired || request.withExtras);
@@ -62,7 +63,7 @@ export function matchCostume(
   });
 
   const { budget } = request;
-  const percentToPay = 100 - discountPercentFor(days);
+  const percentToPay = 100 - discountPercentFor(days, discounts);
   const totalOf = (cost: number) => ((costume.dailyPrice + cost) * days * percentToPay) / 100;
 
   const solution = solveKit(domains, {
@@ -84,6 +85,7 @@ export function matchCostume(
     surcharges: items.map((item) => item.surcharge),
     extrasDailyPrices: items.filter((item) => !item.isRequired).map((item) => item.dailyPrice),
     deposit: costume.deposit,
+    discounts,
   });
   const hasTheme = !request.theme || costume.themes.some(({ slug }) => slug === request.theme);
 

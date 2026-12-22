@@ -6,6 +6,7 @@ import { AuthModule } from './auth/auth.module.js';
 import { validateEnvironment } from './config.js';
 import { DatabaseModule } from './db/database.module.js';
 import { HealthModule } from './health/health.module.js';
+import { AdminModule } from './modules/admin/admin.module.js';
 import { BookingModule } from './modules/booking/booking.module.js';
 import { CatalogModule } from './modules/catalog/catalog.module.js';
 import { CustomersModule } from './modules/customers/customers.module.js';
@@ -40,6 +41,7 @@ const isProduction = process.env.NODE_ENV === 'production';
     RentalModule,
     ReviewsModule,
     NotificationsModule,
+    AdminModule,
     HealthModule,
   ],
 })

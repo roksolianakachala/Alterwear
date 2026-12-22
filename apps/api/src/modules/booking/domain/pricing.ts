@@ -1,7 +1,7 @@
-import type { Price } from '@alterwear/shared';
+import type { Discount, Price } from '@alterwear/shared';
 
-/** Чим довша оренда, тим більша знижка. Від найдовшого строку до найкоротшого. */
-const DISCOUNTS = [
+/** Знижки, з якими починає новий прокат. Далі їх змінює адміністратор. */
+export const DEFAULT_DISCOUNTS: Discount[] = [
   { fromDays: 7, percent: 15 },
   { fromDays: 5, percent: 10 },
   { fromDays: 3, percent: 5 },
@@ -9,7 +9,11 @@ const DISCOUNTS = [
 
 const sumOf = (prices: number[]) => prices.reduce((sum, price) => sum + price, 0);
 
-export const discountPercentFor = (days: number) => DISCOUNTS.find(({ fromDays }) => days >= fromDays)?.percent ?? 0;
+/** Діє знижка за найдовший строк, якого досягла оренда. */
+export function discountPercentFor(days: number, discounts: Discount[]): number {
+  const reached = discounts.filter(({ fromDays }) => days >= fromDays);
+  return reached.sort((a, b) => b.fromDays - a.fromDays)[0]?.percent ?? 0;
+}
 
 export function calculatePrice(input: {
   days: number;
@@ -18,11 +22,12 @@ export function calculatePrice(input: {
   surcharges?: number[];
   extrasDailyPrices: number[];
   deposit: number;
+  discounts: Discount[];
 }): Price {
   const costume = input.costumeDailyPrice * input.days;
   const surcharge = sumOf(input.surcharges ?? []) * input.days;
   const extras = sumOf(input.extrasDailyPrices) * input.days;
-  const discountPercent = discountPercentFor(input.days);
+  const discountPercent = discountPercentFor(input.days, input.discounts);
   const discount = Math.round(((costume + surcharge + extras) * discountPercent) / 100);
   return {
     days: input.days,

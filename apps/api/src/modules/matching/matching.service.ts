@@ -3,7 +3,7 @@ import type { MatchingOptions, MatchingRequest, MatchingResult } from '@alterwea
 import { sql } from 'drizzle-orm';
 import type { Database } from '../../db/client.js';
 import { DB } from '../../db/database.module.js';
-import { sizeCharts } from '../../db/schema.js';
+import { discounts as discountsTable, sizeCharts } from '../../db/schema.js';
 import { occupiedPeriod } from '../inventory/infrastructure/availability.sql.js';
 import { loadConflicts, loadKitPositions } from '../inventory/infrastructure/kit-candidates.js';
 import type { SizeChart } from './domain/fit.js';
@@ -17,12 +17,13 @@ export class MatchingService {
   constructor(@Inject(DB) private readonly db: Database) {}
 
   async match(request: MatchingRequest): Promise<MatchingResult> {
-    const [costumes, charts, conflicts] = await Promise.all([
+    const [costumes, charts, conflicts, discounts] = await Promise.all([
       this.loadCostumes(request),
       this.db.select().from(sizeCharts),
       loadConflicts(this.db),
+      this.db.select().from(discountsTable),
     ]);
-    const context = { charts: new Map(charts.map((chart) => [chart.size, chart as SizeChart])), conflicts };
+    const context = { charts: new Map(charts.map((chart) => [chart.size, chart as SizeChart])), conflicts, discounts };
 
     const ranked = costumes
       .flatMap((costume) => matchCostume(costume, request, context) ?? [])

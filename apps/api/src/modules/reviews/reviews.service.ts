@@ -2,6 +2,7 @@ import { ConflictException, Inject, Injectable, NotFoundException } from '@nestj
 import type { ModeratedReview, Moderation, Profile, Review, ReviewRequest, ReviewStatus } from '@alterwear/shared';
 import { sql } from 'drizzle-orm';
 import type { Database } from '../../db/client.js';
+import { audit } from '../admin/audit.js';
 import { DB } from '../../db/database.module.js';
 
 const reviewColumns = sql`
@@ -45,8 +46,14 @@ export class ReviewsService {
   }
 
   async moderate(moderator: Profile, id: number, { status }: Moderation): Promise<void> {
-    const { rowCount } = await this.db.execute(sql`
-      update reviews set status = ${status}, moderated_by = ${moderator.id} where id = ${id}`);
-    if (!rowCount) throw new NotFoundException('Такого відгуку немає');
+    await this.db.transaction(async (tx) => {
+      const { rows } = await tx.execute<{ bookingId: number }>(sql`
+        update reviews set status = ${status}, moderated_by = ${moderator.id} where id = ${id}
+        returning booking_id::int as "bookingId"`);
+      if (!rows[0]) throw new NotFoundException('Такого відгуку немає');
+      const { bookingId } = rows[0];
+      const text = status === 'published' ? 'Відгук опубліковано' : 'Відгук приховано';
+      await audit(tx, moderator, `${text}, бронь №${bookingId}`, `/manager/bookings/${bookingId}`);
+    });
   }
 }

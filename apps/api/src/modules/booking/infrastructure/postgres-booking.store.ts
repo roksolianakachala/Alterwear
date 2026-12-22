@@ -4,6 +4,7 @@ import { sql, type SQL } from 'drizzle-orm';
 import type { Database, DatabaseExecutor } from '../../../db/client.js';
 import { DB } from '../../../db/database.module.js';
 import { PostgresInventory } from '../../inventory/infrastructure/postgres-inventory.js';
+import { discountsJson } from './discounts.sql.js';
 import type { BookingState, BookingStore, BookingTransaction, Tariff } from '../application/booking.ports.js';
 
 /** 23P01: спрацювало prevent_double_booking. 40P01: база розірвала взаємне блокування. */
@@ -99,7 +100,7 @@ export class PostgresBookingStore implements BookingStore {
 
   async findTariff(costumeId: number) {
     const { rows } = await this.db.execute<Tariff>(sql`
-      select c.daily_price as "dailyPrice", c.deposit as "deposit",
+      select c.daily_price as "dailyPrice", c.deposit as "deposit", ${discountsJson} as "discounts",
         (
           select coalesce(json_agg(r.component_type_id), '[]') from kit_requirements r
           where r.costume_id = c.id and r.is_required

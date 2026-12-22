@@ -2,10 +2,16 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, Navigate, RouterProvider } from 'react-router';
-import { RequireManager } from '@/entities/session/require-manager';
+import { RequireRole } from '@/entities/session/require-role';
 import { RequireSession } from '@/entities/session/require-session';
 import { SessionProvider } from '@/entities/session/session';
 import { AccountPage } from '@/pages/account-page';
+import { AdminCostumePage } from '@/pages/admin-costume-page';
+import { AdminCostumesPage } from '@/pages/admin-costumes-page';
+import { AdminDiscountsPage } from '@/pages/admin-discounts-page';
+import { AdminLogPage } from '@/pages/admin-log-page';
+import { AdminReferencesPage } from '@/pages/admin-references-page';
+import { AdminUsersPage } from '@/pages/admin-users-page';
 import { BookingPage } from '@/pages/booking-page';
 import { BookingsPage } from '@/pages/bookings-page';
 import { CatalogPage } from '@/pages/catalog-page';
@@ -70,7 +76,7 @@ const router = createBrowserRouter([
           { path: 'bookings/:id', element: <BookingPage /> },
           {
             path: 'manager',
-            element: <RequireManager />,
+            element: <RequireRole role="manager" />,
             children: [
               {
                 element: <ManagerLayout />,
@@ -80,6 +86,18 @@ const router = createBrowserRouter([
                   { path: 'bookings/:id', element: <ManagerBookingPage /> },
                   { path: 'items', element: <ManagerItemsPage /> },
                   { path: 'reviews', element: <ManagerReviewsPage /> },
+                  {
+                    element: <RequireRole role="admin" />,
+                    children: [
+                      { path: 'costumes', element: <AdminCostumesPage /> },
+                      { path: 'costumes/new', element: <AdminCostumePage key="new" /> },
+                      { path: 'costumes/:id', element: <AdminCostumePage key="edit" /> },
+                      { path: 'references', element: <AdminReferencesPage /> },
+                      { path: 'discounts', element: <AdminDiscountsPage /> },
+                      { path: 'users', element: <AdminUsersPage /> },
+                      { path: 'log', element: <AdminLogPage /> },
+                    ],
+                  },
                   {
                     path: 'analytics',
                     // Бібліотека графіків велика, тому вантажиться лише разом із цією сторінкою.

@@ -1,3 +1,4 @@
+import { hasRole } from '@alterwear/shared';
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import { Bell } from '@/entities/notification/bell';
@@ -21,9 +22,9 @@ function AccountLinks() {
   }
   return (
     <>
-      {profile.data?.role === 'manager' && (
+      {profile.data && hasRole(profile.data.role, 'manager') && (
         <NavLink to="/manager" className={linkClass}>
-          Менеджер
+          {profile.data.role === 'admin' ? 'Прокат' : 'Менеджер'}
         </NavLink>
       )}
       <NavLink to="/bookings" className={linkClass} title={profile.data?.email}>

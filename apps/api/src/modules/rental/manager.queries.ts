@@ -11,10 +11,12 @@ import {
   type ManagerBookingDetails,
   type ManagerBookingsPage,
   type ManagerBookingsQuery,
+  type Profile,
 } from '@alterwear/shared';
 import { sql, type SQL } from 'drizzle-orm';
 import type { Database } from '../../db/client.js';
 import { DB } from '../../db/database.module.js';
+import { audit } from '../admin/audit.js';
 import { bookingColumns, currentStatus } from '../booking/infrastructure/postgres-booking.store.js';
 import { itemIsOverdue } from '../inventory/infrastructure/availability.sql.js';
 
@@ -125,8 +127,13 @@ export class ManagerQueries {
     return { items: items.rows, total: total.rows[0]!.total, page, pageSize: PAGE_SIZE };
   }
 
-  async setCondition(id: number, { condition }: ItemConditionChange): Promise<InventoryItem> {
-    await this.db.execute(sql`update inventory_items set condition = ${condition} where id = ${id}`);
+  async setCondition(manager: Profile, id: number, { condition }: ItemConditionChange): Promise<InventoryItem> {
+    await this.db.transaction(async (tx) => {
+      const { rows } = await tx.execute<{ code: string }>(sql`
+        update inventory_items set condition = ${condition} where id = ${id} and condition <> ${condition} returning code`);
+      const states = { available: 'справна', repair: 'у ремонті', retired: 'списана' };
+      if (rows[0]) await audit(tx, manager, `Річ ${rows[0].code}: ${states[condition]}`, `/manager/items?q=${rows[0].code}`);
+    });
     const { rows } = await this.db.execute<InventoryItem>(sql`select ${itemColumns} from inventory_items i where i.id = ${id}`);
     if (!rows[0]) throw new NotFoundException('Такої речі немає');
     return rows[0];

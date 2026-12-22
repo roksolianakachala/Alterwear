@@ -18,6 +18,7 @@
     "db:generate": "pnpm --filter @alterwear/api db:generate",
     "db:migrate": "pnpm --filter @alterwear/api db:migrate",
     "db:demo": "pnpm --filter @alterwear/api db:demo",
+    "db:admin": "pnpm --filter @alterwear/api db:admin",
     "db:manager": "pnpm --filter @alterwear/api db:manager",
     "db:seed": "pnpm --filter @alterwear/api db:seed"
   },

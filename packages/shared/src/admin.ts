@@ -1,0 +1,137 @@
+import { z } from 'zod';
+import { MAX_RENTAL_DAYS, ONE_SIZE, SIZES } from './catalog.js';
+import { ROLES } from './customers.js';
+
+const id = z.number().int().positive();
+const name = (label: string, max = 80) =>
+  z.string().trim().min(2, `${label}: щонайменше 2 символи`).max(max, `${label}: не довше ${max} символів`);
+const kopecks = (label: string) =>
+  z
+    .number({ error: `${label}: вкажіть суму` })
+    .int()
+    .nonnegative(`${label}: не менше нуля`)
+    .max(100_000_000);
+
+// Костюми
+
+/** Або картинка із сайту, або завантажена адміністратором. */
+const imageUrl = z.string().regex(/^\/(costumes\/[\w-]+\.\w+|api\/v1\/files\/[0-9a-f-]{36})$/, 'Невідома картинка');
+
+export const costumeInputSchema = z.object({
+  title: name('Назва'),
+  description: name('Опис', 2000),
+  rentalTerms: name('Умови прокату', 2000),
+  dailyPrice: kopecks('Ціна').min(100, 'Ціна: щонайменше 1 грн'),
+  deposit: kopecks('Застава'),
+  isPublished: z.boolean(),
+  themeIds: z.array(id).max(20),
+  components: z
+    .array(z.object({ componentTypeId: id, isRequired: z.boolean() }))
+    .max(20)
+    .refine((list) => list.some((item) => item.isRequired), 'Додайте хоча б одну обов’язкову річ')
+    .refine((list) => new Set(list.map((item) => item.componentTypeId)).size === list.length, 'Річ додано двічі'),
+  images: z.array(imageUrl).max(10),
+});
+export const adminCostumeSchema = costumeInputSchema.extend({ id });
+export const adminCostumeRowSchema = z.object({
+  id,
+  title: z.string(),
+  imageUrl: z.string().nullable(),
+  dailyPrice: z.number().int(),
+  deposit: z.number().int(),
+  isPublished: z.boolean(),
+  /** Розміри, у яких є повний комплект справних речей. */
+  sizes: z.array(z.string()),
+});
+
+/** Після стискання в браузері фото важить значно менше. */
+export const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
+
+// Довідники
+
+export const themeInputSchema = z.object({ name: name('Назва', 40), description: name('Опис', 200) });
+export const componentInputSchema = z.object({ name: name('Назва', 60) });
+const color = name('Колір', 30).transform((text) => text.toLowerCase());
+export const ruleInputSchema = z
+  .object({ firstTypeId: id, firstColor: color, secondTypeId: id, secondColor: color, reason: name('Пояснення', 200) })
+  .refine((rule) => rule.firstTypeId !== rule.secondTypeId, { path: ['secondTypeId'], message: 'Виберіть дві різні речі' });
+export const discountSchema = z.object({
+  fromDays: z
+    .number({ error: 'Вкажіть кількість діб' })
+    .int()
+    .min(2, 'Щонайменше 2 доби')
+    .max(MAX_RENTAL_DAYS, `Не більше ${MAX_RENTAL_DAYS} діб`),
+  percent: z.number({ error: 'Вкажіть відсоток' }).int().min(1, 'Щонайменше 1%').max(90, 'Не більше 90%'),
+});
+export const discountsSchema = z
+  .array(discountSchema)
+  .max(10)
+  .refine(
+    (list) => new Set(list.map((item) => item.fromDays)).size === list.length,
+    'Для однієї тривалості може бути лише одна знижка',
+  );
+
+export const referencesSchema = z.object({
+  themes: z.array(z.object({ id, name: z.string(), description: z.string(), costumeCount: z.number().int() })),
+  components: z.array(
+    z.object({ id, name: z.string(), itemCount: z.number().int(), costumeCount: z.number().int(), colors: z.array(z.string()) }),
+  ),
+  rules: z.array(
+    z.object({ id, firstTypeId: id, firstColor: z.string(), secondTypeId: id, secondColor: z.string(), reason: z.string() }),
+  ),
+  discounts: z.array(discountSchema),
+});
+
+// Речі
+
+export const itemInputSchema = z.object({
+  name: name('Назва'),
+  color,
+  size: z.enum([...SIZES, ONE_SIZE], 'Виберіть розмір'),
+  dailyPrice: kopecks('Ціна'),
+});
+export const newItemSchema = itemInputSchema.extend({
+  componentTypeId: z.number({ error: 'Виберіть вид речі' }).int().positive(),
+  code: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-ZА-ЯІЇЄҐ0-9-]{2,20}$/, 'Код: літери, цифри й дефіс, від 2 до 20'),
+});
+
+// Користувачі й журнал
+
+export const usersQuerySchema = z.object({
+  q: z.string().trim().max(80).optional(),
+  page: z.coerce.number().int().min(1).max(1000).default(1),
+});
+export const adminUserSchema = z.object({
+  id: z.uuid(),
+  email: z.string(),
+  fullName: z.string().nullable(),
+  phone: z.string().nullable(),
+  role: z.enum(ROLES),
+  bookings: z.number().int(),
+  createdAt: z.string(),
+});
+const page = { total: z.number().int(), page: z.number().int(), pageSize: z.number().int() };
+export const usersPageSchema = z.object({ items: z.array(adminUserSchema), ...page });
+export const roleChangeSchema = z.object({ role: z.enum(ROLES) });
+
+export const logEntrySchema = z.object({ at: z.string(), actor: z.string(), text: z.string(), link: z.string().nullable() });
+export const logPageSchema = z.object({ items: z.array(logEntrySchema), ...page });
+
+export type CostumeInput = z.infer<typeof costumeInputSchema>;
+export type AdminCostume = z.infer<typeof adminCostumeSchema>;
+export type AdminCostumeRow = z.infer<typeof adminCostumeRowSchema>;
+export type ThemeInput = z.infer<typeof themeInputSchema>;
+export type ComponentInput = z.infer<typeof componentInputSchema>;
+export type RuleInput = z.infer<typeof ruleInputSchema>;
+export type Discount = z.infer<typeof discountSchema>;
+export type References = z.infer<typeof referencesSchema>;
+export type ItemInput = z.infer<typeof itemInputSchema>;
+export type NewItem = z.infer<typeof newItemSchema>;
+export type UsersQuery = z.infer<typeof usersQuerySchema>;
+export type AdminUser = z.infer<typeof adminUserSchema>;
+export type UsersPage = z.infer<typeof usersPageSchema>;
+export type LogPage = z.infer<typeof logPageSchema>;

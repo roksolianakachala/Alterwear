@@ -1,9 +1,15 @@
-import type { Booking, BookingRequest, BookingStatus, Price, Size } from '@alterwear/shared';
+import type { Booking, BookingRequest, BookingStatus, Discount, Price, Size } from '@alterwear/shared';
 import type { InventoryReservationPort } from '../../inventory/application/inventory-reservation.port.js';
 
 export type BookingState = { id: number; customerId: string; status: BookingStatus; startDate: string };
 
-export type Tariff = { dailyPrice: number; deposit: number; requiredTypes: number[]; optionalTypes: number[] };
+export type Tariff = {
+  dailyPrice: number;
+  deposit: number;
+  discounts: Discount[];
+  requiredTypes: number[];
+  optionalTypes: number[];
+};
 
 /** Дії, що виконуються разом: або всі, або жодна. */
 export interface BookingTransaction {

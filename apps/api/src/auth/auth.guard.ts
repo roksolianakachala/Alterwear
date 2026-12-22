@@ -1,6 +1,6 @@
 import { ForbiddenException, Inject, Injectable, UnauthorizedException, type CanActivate, type ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import type { Role } from '@alterwear/shared';
+import { hasRole, type Role } from '@alterwear/shared';
 import { CustomersService } from '../modules/customers/customers.service.js';
 import { IS_PUBLIC, REQUIRED_ROLE, type AuthenticatedRequest } from './decorators.js';
 import { TokenVerifier } from './token-verifier.js';
@@ -24,7 +24,7 @@ export class AuthGuard implements CanActivate {
     // Роль береться з бази, а не з токена: зміна прав діє одразу.
     const profile = await this.customers.findOrCreate(await this.tokens.verify(token));
     const role = this.reflector.getAllAndOverride<Role>(REQUIRED_ROLE, targets);
-    if (role && profile.role !== role) throw new ForbiddenException('Недостатньо прав');
+    if (role && !hasRole(profile.role, role)) throw new ForbiddenException('Недостатньо прав');
 
     request.user = profile;
     return true;

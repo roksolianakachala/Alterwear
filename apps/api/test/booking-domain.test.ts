@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { canChangeStatus } from '../src/modules/booking/domain/booking-status.js';
-import { calculatePrice } from '../src/modules/booking/domain/pricing.js';
+import { calculatePrice, DEFAULT_DISCOUNTS } from '../src/modules/booking/domain/pricing.js';
 
 describe('ціна', () => {
   const price = (days: number) =>
-    calculatePrice({ days, costumeDailyPrice: 65000, extrasDailyPrices: [8000], deposit: 250000 });
+    calculatePrice({ days, costumeDailyPrice: 65000, extrasDailyPrices: [8000], deposit: 250000, discounts: DEFAULT_DISCOUNTS });
 
   it('не має знижки за одну-дві доби', () => {
     expect(price(2)).toEqual({
@@ -18,7 +18,7 @@ describe('ціна', () => {
   });
 
   it('округлює до цілої копійки', () => {
-    const { discount, total } = calculatePrice({ days: 3, costumeDailyPrice: 101, extrasDailyPrices: [], deposit: 0 });
+    const { discount, total } = calculatePrice({ days: 3, costumeDailyPrice: 101, extrasDailyPrices: [], deposit: 0, discounts: DEFAULT_DISCOUNTS });
     expect([discount, total]).toEqual([15, 288]);
   });
 });

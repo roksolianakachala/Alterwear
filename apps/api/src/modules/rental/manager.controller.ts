@@ -18,8 +18,9 @@ import {
   type ManagerBookingDetails,
   type ManagerBookingsPage,
   type ManagerBookingsQuery,
+  type Profile,
 } from '@alterwear/shared';
-import { RequireRole } from '../../auth/decorators.js';
+import { CurrentUser, RequireRole } from '../../auth/decorators.js';
 import { openApi, ZodPipe } from '../../common/zod.js';
 import { ManagerQueries } from './manager.queries.js';
 
@@ -54,10 +55,11 @@ export class ManagerController {
   @ApiBody({ schema: openApi(itemConditionChangeSchema) })
   @ApiOkResponse({ schema: openApi(inventoryItemSchema) })
   setCondition(
+    @CurrentUser() user: Profile,
     @Param('id', ParseIntPipe) id: number,
     @Body(new ZodPipe(itemConditionChangeSchema)) change: ItemConditionChange,
   ): Promise<InventoryItem> {
-    return this.queries.setCondition(id, change);
+    return this.queries.setCondition(user, id, change);
   }
 
   @Get('analytics')

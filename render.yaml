@@ -25,3 +25,6 @@ services:
         sync: false
       - key: WEB_ORIGIN
         sync: false
+      # Пошта, з якою зареєструється перший адміністратор.
+      - key: ADMIN_EMAIL
+        sync: false

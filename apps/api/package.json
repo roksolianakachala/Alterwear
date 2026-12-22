@@ -14,7 +14,8 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/db/migrate.ts",
     "db:demo": "tsx src/db/demo.ts",
-    "db:manager": "tsx src/db/make-manager.ts",
+    "db:admin": "tsx src/db/make-staff.ts admin",
+    "db:manager": "tsx src/db/make-staff.ts manager",
     "db:seed": "tsx src/db/seed.ts"
   },
   "dependencies": {

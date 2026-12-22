@@ -1,4 +1,5 @@
 import { ConflictException, Inject, Injectable, UnauthorizedException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import type { AccountExport, Measurements, Profile, ProfileUpdate } from '@alterwear/shared';
 import { eq, sql } from 'drizzle-orm';
 import type { Identity } from '../../auth/token-verifier.js';
@@ -26,7 +27,10 @@ const withoutDeletedAt = ({ id, email, fullName, phone, role }: StoredProfile): 
 
 @Injectable()
 export class CustomersService {
-  constructor(@Inject(DB) private readonly db: Database) {}
+  constructor(
+    @Inject(DB) private readonly db: Database,
+    @Inject(ConfigService) private readonly config: ConfigService,
+  ) {}
 
   /** Профіль з'являється під час першого запиту після реєстрації. */
   async findOrCreate({ issuedAt, ...identity }: Identity): Promise<Profile> {
@@ -35,7 +39,7 @@ export class CustomersService {
       await this.db.insert(profiles).values(identity).onConflictDoNothing();
     } else {
       const { deletedAt } = existing;
-      if (!deletedAt) return withoutDeletedAt(existing);
+      if (!deletedAt) return this.promoteFirstAdmin(withoutDeletedAt(existing));
       // Старий токен видаленого акаунта ще якийсь час дійсний, але дані він не поверне.
       if (issuedAt <= deletedAt) throw new UnauthorizedException('Акаунт видалено');
       await this.db
@@ -43,7 +47,7 @@ export class CustomersService {
         .set({ ...identity, deletedAt: null })
         .where(eq(profiles.id, identity.id));
     }
-    return withoutDeletedAt((await this.find(identity.id))!);
+    return this.promoteFirstAdmin(withoutDeletedAt((await this.find(identity.id))!));
   }
 
   async updateProfile(id: string, { fullName, phone }: ProfileUpdate): Promise<Profile> {
@@ -118,6 +122,16 @@ export class CustomersService {
 
   async deleteMeasurements(profileId: string): Promise<void> {
     await this.db.delete(measurements).where(eq(measurements.profileId, profileId));
+  }
+
+  /** Пошта з ADMIN_EMAIL отримує роль, поки в прокаті немає жодного адміністратора. */
+  private async promoteFirstAdmin(profile: Profile): Promise<Profile> {
+    const adminEmail = this.config.get<string>('ADMIN_EMAIL');
+    if (!adminEmail || profile.role === 'admin' || profile.email.toLowerCase() !== adminEmail) return profile;
+    const { rowCount } = await this.db.execute(sql`
+      update profiles set role = 'admin'
+      where id = ${profile.id} and not exists (select 1 from profiles where role = 'admin')`);
+    return rowCount ? { ...profile, role: 'admin' } : profile;
   }
 
   private async find(id: string): Promise<StoredProfile | undefined> {

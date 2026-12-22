@@ -1,9 +1,10 @@
 import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { rentalDays, type LookRequest, type LookResult, type SavedLook, type SavedLookRequest } from '@alterwear/shared';
+import { rentalDays, type Discount, type LookRequest, type LookResult, type SavedLook, type SavedLookRequest } from '@alterwear/shared';
 import { sql, type SQL } from 'drizzle-orm';
 import type { Database } from '../../db/client.js';
 import { DB } from '../../db/database.module.js';
 import { calculatePrice } from '../booking/domain/pricing.js';
+import { discountsJson } from '../booking/infrastructure/discounts.sql.js';
 import { itemFits, occupiedPeriod } from '../inventory/infrastructure/availability.sql.js';
 import { loadConflictReasons, loadKitPositions } from '../inventory/infrastructure/kit-candidates.js';
 import { composeLook } from './domain/compose-look.js';
@@ -15,8 +16,8 @@ export class LooksService {
   constructor(@Inject(DB) private readonly db: Database) {}
 
   async compose({ costumeId, size, from, to, choices }: LookRequest): Promise<LookResult> {
-    const { rows } = await this.db.execute<{ dailyPrice: number; deposit: number }>(sql`
-      select daily_price as "dailyPrice", deposit from costumes where id = ${costumeId} and is_published`);
+    const { rows } = await this.db.execute<{ dailyPrice: number; deposit: number; discounts: Discount[] }>(sql`
+      select daily_price as "dailyPrice", deposit, ${discountsJson} as "discounts" from costumes where id = ${costumeId} and is_published`);
     const tariff = rows[0];
     if (!tariff) throw new NotFoundException('Такого костюма немає');
 
@@ -47,6 +48,7 @@ export class LooksService {
           surcharges: items.map((item) => item.surcharge),
           extrasDailyPrices: items.filter((item) => !item.isRequired).map((item) => item.dailyPrice),
           deposit: tariff.deposit,
+          discounts: tariff.discounts,
         }),
       },
     };

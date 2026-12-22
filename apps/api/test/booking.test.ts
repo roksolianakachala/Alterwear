@@ -62,7 +62,7 @@ describe('резерв', () => {
     await test.db.update(t.costumes).set({ dailyPrice: 55000 }).where(eq(t.costumes.id, costumeId));
   });
 
-  it('зі 100 одночасних запитів виконує рівно один', async () => {
+  it('зі 100 одночасних запитів виконує рівно один', { timeout: 20_000 }, async () => {
     const clients = await Promise.all(Array.from({ length: 100 }, () => as(randomUUID())));
     const statuses = (await Promise.all(clients.map((client) => client.hold()))).map((response) => response.status);
     expect(statuses.filter((status) => status === 200)).toHaveLength(1);

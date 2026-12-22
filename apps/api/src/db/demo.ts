@@ -1,6 +1,6 @@
 import { addDays, kyivDate, SIZES } from '@alterwear/shared';
 import { sql } from 'drizzle-orm';
-import { calculatePrice } from '../modules/booking/domain/pricing.js';
+import { calculatePrice, DEFAULT_DISCOUNTS } from '../modules/booking/domain/pricing.js';
 import { occupiedPeriod } from '../modules/inventory/infrastructure/availability.sql.js';
 import { isLocalDatabase } from './connection-string.js';
 import { createDatabase, type DatabaseExecutor } from './client.js';
@@ -72,6 +72,7 @@ async function create(tx: DatabaseExecutor): Promise<number> {
       costumeDailyPrice: costume.dailyPrice,
       extrasDailyPrices: [],
       deposit: costume.deposit,
+      discounts: DEFAULT_DISCOUNTS,
     });
     const { rows } = await tx.execute<{ id: number }>(sql`
       insert into bookings (customer_id, costume_id, size, start_date, end_date, status, total_price, deposit, created_at)

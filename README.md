@@ -50,11 +50,13 @@ pnpm dev
 4. У Supabase відкрийте Authentication, URL Configuration і вкажіть Site URL `http://localhost:5173`.
 5. Перезапустіть `pnpm dev`.
 
-Щоб користувач став менеджером, він має зареєструватися й увійти на сайті, а потім:
+Щоб користувач став адміністратором, він має зареєструватися й увійти на сайті, а потім:
 
 ```powershell
-pnpm db:manager name@example.com
+pnpm db:admin name@example.com
 ```
+
+Менеджерів адміністратор призначає вже на сайті.
 
 ## Розгортання
 
@@ -70,6 +72,7 @@ pnpm db:manager name@example.com
 | Render | `DATABASE_PASSWORD` | пароль бази |
 | Render | `SUPABASE_URL` | Project URL |
 | Render | `WEB_ORIGIN` | адреса сайту на Vercel |
+| Render | `ADMIN_EMAIL` | пошта, з якою зареєструється перший адміністратор |
 | Vercel | `VITE_API_URL` | адреса сервера на Render |
 | Vercel | `VITE_SUPABASE_URL` | Project URL |
 | Vercel | `VITE_SUPABASE_PUBLISHABLE_KEY` | ключ Publishable |
@@ -84,6 +87,7 @@ pnpm db:manager name@example.com
 | `pnpm test` | Запускає тести на окремій тимчасовій базі |
 | `pnpm lint`, `pnpm typecheck` | Перевіряють код |
 | `pnpm db:manager <пошта>` | Робить користувача менеджером |
+| `pnpm db:admin <пошта>` | Робить користувача адміністратором |
 | `pnpm db:demo` | Додає вигадані оренди для графіків, `pnpm db:demo --remove` прибирає їх |
 | `pnpm db:generate` | Створює міграцію після зміни `schema.ts` |
 

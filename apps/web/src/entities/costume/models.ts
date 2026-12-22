@@ -7,8 +7,9 @@ export function modelOf(imageUrl: string | null | undefined): ModelName | undefi
   return MODELS.find((model) => model === name);
 }
 
-/** Для костюма з моделлю показуємо її знімок замість малюнка. */
+/** Для костюма з моделлю показуємо її знімок замість малюнка. Завантажені фото віддає сервер. */
 export function pictureOf(imageUrl: string): string {
   const model = modelOf(imageUrl);
-  return model ? `/costumes/${model}.webp` : imageUrl;
+  if (model) return `/costumes/${model}.webp`;
+  return imageUrl.startsWith('/api/') ? `${import.meta.env.VITE_API_URL ?? ''}${imageUrl}` : imageUrl;
 }

@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import {
+  hasRole,
   kyivDate,
   rentalDays,
   type BookingStatus,
@@ -154,8 +155,8 @@ export class RentalService {
 
     await this.inBooking(bookingId, async (tx, booking) => {
       const isOwner = booking.customerId === user.id;
-      if (!isOwner && user.role !== 'manager') throw new NotFoundException('Такої пропозиції немає');
-      if (status === 'cancelled' ? user.role !== 'manager' : !isOwner) {
+      if (!isOwner && !hasRole(user.role, 'manager')) throw new NotFoundException('Такої пропозиції немає');
+      if (status === 'cancelled' ? !hasRole(user.role, 'manager') : !isOwner) {
         throw new ConflictException(
           status === 'cancelled' ? 'Відкликати пропозицію може лише менеджер' : 'Рішення про заміну приймає клієнт',
         );

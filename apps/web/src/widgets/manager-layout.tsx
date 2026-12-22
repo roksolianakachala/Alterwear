@@ -1,17 +1,26 @@
 import { Outlet } from 'react-router';
+import { useProfile } from '@/entities/session/session';
 import { Tabs } from '@/shared/ui/tabs';
 
-const links = [
+const managerLinks = [
   { to: '/manager/bookings', label: 'Бронювання' },
   { to: '/manager/items', label: 'Склад' },
   { to: '/manager/reviews', label: 'Відгуки' },
   { to: '/manager/analytics', label: 'Аналітика' },
 ];
+const adminLinks = [
+  { to: '/manager/costumes', label: 'Костюми' },
+  { to: '/manager/references', label: 'Довідники' },
+  { to: '/manager/discounts', label: 'Знижки' },
+  { to: '/manager/users', label: 'Користувачі' },
+  { to: '/manager/log', label: 'Журнал' },
+];
 
 export function ManagerLayout() {
+  const isAdmin = useProfile().data?.role === 'admin';
   return (
     <div className="mt-4">
-      <Tabs label="Кабінет менеджера" links={links} />
+      <Tabs label="Кабінет прокату" links={isAdmin ? [...managerLinks, ...adminLinks] : managerLinks} />
       <Outlet />
     </div>
   );

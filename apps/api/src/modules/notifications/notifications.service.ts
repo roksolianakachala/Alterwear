@@ -99,7 +99,7 @@ export class NotificationsService {
       insert into notifications (profile_id, dedupe_key, title, body, link)
       select id, ${dedupeKey}, ${title}, ${body}, ${`${isClient ? '' : '/manager'}/bookings/${booking.id}`}
       from profiles
-      where deleted_at is null and ${isClient ? sql`id = ${booking.customerId}` : sql`role = 'manager'`}
+      where deleted_at is null and ${isClient ? sql`id = ${booking.customerId}` : sql`role in ('manager', 'admin')`}
       on conflict (profile_id, dedupe_key) do nothing`);
   }
 }

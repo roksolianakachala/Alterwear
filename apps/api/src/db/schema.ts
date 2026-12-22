@@ -31,10 +31,11 @@ import {
 const id = () => bigint({ mode: 'number' }).primaryKey().generatedAlwaysAsIdentity();
 const createdAt = () => timestamp({ withTimezone: true }).notNull().defaultNow();
 
+const bytea = customType<{ data: Buffer }>({ dataType: () => 'bytea' });
 /** Діапазон часу PostgreSQL; у Drizzle такого типу немає. */
 const tstzrange = customType<{ data: string }>({ dataType: () => 'tstzrange' });
 
-export const userRole = pgEnum('user_role', ['client', 'manager']);
+export const userRole = pgEnum('user_role', ['client', 'manager', 'admin']);
 export const mediaKind = pgEnum('media_kind', ['photo', 'model']);
 export const itemCondition = pgEnum('item_condition', ['available', 'repair', 'retired']);
 export const bookingStatus = pgEnum('booking_status', [
@@ -125,7 +126,15 @@ export const costumeThemes = pgTable(
   (t) => [primaryKey({ columns: [t.costumeId, t.themeId] }), index('costume_themes_theme').on(t.themeId)],
 ).enableRLS();
 
-/** Самі файли лежать у сховищі, у базі лише шлях до них. */
+/** Фото, які завантажив адміністратор. Окремого сховища файлів у проєкту немає, а фото невеликі. */
+export const uploadedImages = pgTable('uploaded_images', {
+  id: uuid().primaryKey().defaultRandom(),
+  mimeType: text().notNull(),
+  content: bytea().notNull(),
+  createdAt: createdAt(),
+}).enableRLS();
+
+/** url веде на файл сайту або на /api/v1/files для завантажених фото. */
 export const mediaAssets = pgTable(
   'media_assets',
   {
@@ -226,6 +235,13 @@ export const compatibilityRules = pgTable(
     check('compatibility_rules_types', sql`${t.firstTypeId} <> ${t.secondTypeId}`),
     unique('compatibility_rules_pair').on(t.firstTypeId, t.firstColor, t.secondTypeId, t.secondColor),
   ],
+).enableRLS();
+
+/** Знижка за довгу оренду. Діє та, що відповідає найбільшій кількості діб. */
+export const discounts = pgTable(
+  'discounts',
+  { fromDays: integer().primaryKey(), percent: integer().notNull() },
+  (t) => [check('discounts_values', sql`${t.fromDays} > 1 and ${t.percent} between 1 and 90`)],
 ).enableRLS();
 
 // Бронювання
@@ -457,6 +473,21 @@ export const reviews = pgTable(
 ).enableRLS();
 
 // Системні
+
+/** Що змінювали працівники. Зміни статусів броней мають власну історію. */
+export const auditLog = pgTable(
+  'audit_log',
+  {
+    id: id(),
+    actorId: uuid()
+      .notNull()
+      .references(() => profiles.id),
+    text: text().notNull(),
+    link: text(),
+    createdAt: createdAt(),
+  },
+  (t) => [index('audit_log_created').on(t.createdAt)],
+).enableRLS();
 
 export const notifications = pgTable(
   'notifications',

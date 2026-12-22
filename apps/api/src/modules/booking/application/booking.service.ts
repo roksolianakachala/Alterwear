@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { kyivDate, rentalDays, SIZES, type Booking, type BookingRequest, type BookingStatus, type Profile, type Quote } from '@alterwear/shared';
+import { hasRole, kyivDate, rentalDays, SIZES, type Booking, type BookingRequest, type BookingStatus, type Profile, type Quote } from '@alterwear/shared';
 import type { KitItem, KitRequest } from '../../inventory/application/inventory-reservation.port.js';
 import { canChangeStatus, releasesItems } from '../domain/booking-status.js';
 import { calculatePrice } from '../domain/pricing.js';
@@ -90,7 +90,7 @@ export class BookingService {
   }
 
   async findOne(user: Profile, id: number): Promise<Booking> {
-    const [booking] = await this.store.find({ id, customerId: user.role === 'manager' ? undefined : user.id });
+    const [booking] = await this.store.find({ id, customerId: hasRole(user.role, 'manager') ? undefined : user.id });
     if (!booking) throw new NotFoundException('Такої броні немає');
     return booking;
   }
@@ -112,7 +112,7 @@ export class BookingService {
       const booking = await tx.lockBooking(id);
       // Чужа бронь виглядає як неіснуюча, щоб не розкривати номери.
       const isOwner = booking?.customerId === user.id;
-      if (!booking || (!isOwner && user.role !== 'manager')) throw new NotFoundException('Такої броні немає');
+      if (!booking || (!isOwner && !hasRole(user.role, 'manager'))) throw new NotFoundException('Такої броні немає');
       if (booking.status === status) return;
       if (booking.status === 'expired') {
         throw new ConflictException('Час резерву минув. Забронюйте костюм ще раз.');
@@ -164,6 +164,7 @@ export class BookingService {
       surcharges: kit.map((item) => item.surcharge),
       extrasDailyPrices: kit.filter((item) => !item.isRequired).map((item) => item.dailyPrice),
       deposit: tariff.deposit,
+      discounts: tariff.discounts,
     });
   }
 }

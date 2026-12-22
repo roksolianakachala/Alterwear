@@ -10,6 +10,11 @@ const environmentSchema = z.object({
     .transform((url) => new URL(url).origin),
   DATABASE_URL: z.string().min(1, 'Немає DATABASE_URL. Скопіюйте .env.example у .env'),
   DATABASE_PASSWORD: z.string().optional(),
+  /** Хто стане першим адміністратором, коли увійде. Далі ролі роздає він сам. */
+  ADMIN_EMAIL: z
+    .union([z.literal(''), z.email()])
+    .optional()
+    .transform((email) => email?.toLowerCase() || undefined),
   SUPABASE_URL: z
     .union([z.literal(''), z.url()])
     .optional()

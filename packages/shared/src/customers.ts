@@ -1,6 +1,9 @@
 import { z } from 'zod';
 
-export const ROLES = ['client', 'manager'] as const;
+/** Кожна наступна роль може все, що й попередня. */
+export const ROLES = ['client', 'manager', 'admin'] as const;
+
+export const hasRole = (role: Role, needed: Role) => ROLES.indexOf(role) >= ROLES.indexOf(needed);
 
 const centimetres = (label: string, min: number, max: number) =>
   z

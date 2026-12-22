@@ -1,8 +1,11 @@
 import { ITEM_STATES, type InventoryItem, type ItemState } from '@alterwear/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 import { Link } from 'react-router';
 import { describeItem } from '@/entities/booking/item-text';
 import { inventoryOptions, managerKey } from '@/entities/booking/manager-queries';
+import { useProfile } from '@/entities/session/session';
+import { ItemForm } from '@/features/admin/item-form';
 import { api } from '@/shared/api/http';
 import { usePageTitle } from '@/shared/lib/use-page-title';
 import { useUrlState } from '@/shared/lib/use-url-state';
@@ -25,6 +28,8 @@ export function ManagerItemsPage() {
   usePageTitle('Кабінет: склад');
   const { params, update } = useUrlState();
   const q = params.get('q') ?? '';
+  const isAdmin = useProfile().data?.role === 'admin';
+  const [isAdding, setIsAdding] = useState(false);
   const { data, error, refetch } = useQuery(inventoryOptions(params.toString()));
 
   return (
@@ -46,9 +51,11 @@ export function ManagerItemsPage() {
             ))}
           </select>
           <SearchBox key={q} label="Пошук речі" placeholder="Назва чи код" value={q} onSearch={(value) => update({ q: value })} />
+          {isAdmin && <Button onClick={() => setIsAdding(true)}>Додати річ</Button>}
         </div>
       </div>
       <div className="mt-6">
+        {isAdding && <ItemForm onClose={() => setIsAdding(false)} />}
         {error ? (
           <Message title="Склад не завантажився" action={<Button onClick={() => refetch()}>Спробувати ще раз</Button>}>
             {error.message}
@@ -63,7 +70,7 @@ export function ManagerItemsPage() {
           <>
             <ul className="divide-y divide-line rounded-3xl bg-surface px-5">
               {data.items.map((item) => (
-                <ItemRow key={item.id} item={item} />
+                <ItemRow key={item.id} item={item} isAdmin={isAdmin} />
               ))}
             </ul>
             <Pager {...data} onChange={(page) => update({ page: String(page) })} />
@@ -74,7 +81,8 @@ export function ManagerItemsPage() {
   );
 }
 
-function ItemRow({ item }: { item: InventoryItem }) {
+function ItemRow({ item, isAdmin }: { item: InventoryItem; isAdmin: boolean }) {
+  const [isEditing, setIsEditing] = useState(false);
   const queryClient = useQueryClient();
   const change = useMutation({
     mutationFn: (condition: string) => api(`/manager/items/${item.id}`, { method: 'PATCH', body: { condition } }),
@@ -118,7 +126,7 @@ function ItemRow({ item }: { item: InventoryItem }) {
           </p>
         )}
       </div>
-      <div className="flex gap-5 md:w-56 md:justify-end">
+      <div className="flex flex-wrap gap-x-5 md:w-64 md:justify-end">
         {actions.map(({ condition, label }) => (
           <button
             key={condition}
@@ -130,7 +138,22 @@ function ItemRow({ item }: { item: InventoryItem }) {
             {label}
           </button>
         ))}
+        {isAdmin && (
+          <button
+            type="button"
+            aria-expanded={isEditing}
+            onClick={() => setIsEditing(!isEditing)}
+            className="min-h-11 font-semibold text-accent hover:underline"
+          >
+            Змінити
+          </button>
+        )}
       </div>
+      {isEditing && (
+        <div className="mt-2 md:col-span-3">
+          <ItemForm item={item} onClose={() => setIsEditing(false)} />
+        </div>
+      )}
     </li>
   );
 }

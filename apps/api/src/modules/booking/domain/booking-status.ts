@@ -1,4 +1,4 @@
-import type { BookingStatus, Role } from '@alterwear/shared';
+import { hasRole, type BookingStatus, type Role } from '@alterwear/shared';
 
 /** Єдине місце, де записано, хто й куди може перевести бронь. */
 const TRANSITIONS: Record<BookingStatus, Partial<Record<BookingStatus, readonly Role[]>>> = {
@@ -13,7 +13,7 @@ const TRANSITIONS: Record<BookingStatus, Partial<Record<BookingStatus, readonly 
 };
 
 export const canChangeStatus = (from: BookingStatus, to: BookingStatus, role: Role): boolean =>
-  TRANSITIONS[from][to]?.includes(role) ?? false;
+  TRANSITIONS[from][to]?.includes(hasRole(role, 'manager') ? 'manager' : 'client') ?? false;
 
 /** Після цих статусів речі знову вільні. */
 export const releasesItems = (status: BookingStatus): boolean =>

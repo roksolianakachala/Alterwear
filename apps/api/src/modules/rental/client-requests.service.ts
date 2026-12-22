@@ -8,10 +8,12 @@ import {
 } from '@nestjs/common';
 import {
   addDays,
+  hasRole,
   kyivDate,
   MAX_RENTAL_DAYS,
   rentalDays,
   type ClientRequestDecision,
+  type Discount,
   type ExtensionOptions,
   type NewClientRequest,
   type Profile,
@@ -20,6 +22,7 @@ import { sql } from 'drizzle-orm';
 import type { Database, DatabaseExecutor } from '../../db/client.js';
 import { DB } from '../../db/database.module.js';
 import { calculatePrice } from '../booking/domain/pricing.js';
+import { discountsJson } from '../booking/infrastructure/discounts.sql.js';
 import { occupiedPeriod } from '../inventory/infrastructure/availability.sql.js';
 import { PostgresInventory } from '../inventory/infrastructure/postgres-inventory.js';
 import { recordEvent } from '../notifications/outbox.js';
@@ -82,8 +85,8 @@ export class ClientRequestsService {
 
     await this.rental.inBooking(bookingId, async (tx, booking) => {
       const isOwner = booking.customerId === user.id;
-      if (!isOwner && user.role !== 'manager') throw new NotFoundException('Такого прохання немає');
-      if (status === 'cancelled' ? !isOwner : user.role !== 'manager') {
+      if (!isOwner && !hasRole(user.role, 'manager')) throw new NotFoundException('Такого прохання немає');
+      if (status === 'cancelled' ? !isOwner : !hasRole(user.role, 'manager')) {
         throw new ForbiddenException(
           status === 'cancelled' ? 'Відкликати прохання може лише клієнт' : 'Рішення приймає менеджер',
         );
@@ -145,23 +148,24 @@ export class ClientRequestsService {
 
   /** Ціна цього комплекту за вказану кількість діб. */
   private async tariff(tx: DatabaseExecutor, bookingId: number): Promise<(days: number) => number> {
-    const { rows } = await tx.execute<{ dailyPrice: number; surcharges: number[]; extras: number[] }>(sql`
-      select c.daily_price as "dailyPrice",
-        coalesce(json_agg(i.daily_price - base.price) filter (where r.is_required), '[]') as "surcharges",
+    const { rows } = await tx.execute<{ dailyPrice: number; discounts: Discount[]; surcharges: number[]; extras: number[] }>(sql`
+      select c.daily_price as "dailyPrice", ${discountsJson} as "discounts",
+        coalesce(json_agg(i.daily_price - base.price) filter (where coalesce(r.is_required, true)), '[]') as "surcharges",
         coalesce(json_agg(i.daily_price) filter (where not r.is_required), '[]') as "extras"
       from bookings b
       join costumes c on c.id = b.costume_id
       join inventory_allocations a on a.booking_id = b.id
       join inventory_items i on i.id = a.inventory_item_id
-      join kit_requirements r on r.costume_id = c.id and r.component_type_id = i.component_type_id
+      -- Комплектацію могли змінити після бронювання, тоді річ рахуємо як обов'язкову.
+      left join kit_requirements r on r.costume_id = c.id and r.component_type_id = i.component_type_id
       cross join lateral (
         select min(x.daily_price) as price from inventory_items x where x.component_type_id = i.component_type_id
       ) base
       where b.id = ${bookingId}
       group by c.id`);
-    const { dailyPrice, surcharges, extras } = rows[0]!;
+    const { dailyPrice, discounts, surcharges, extras } = rows[0]!;
     return (days) =>
-      calculatePrice({ days, costumeDailyPrice: dailyPrice, surcharges, extrasDailyPrices: extras, deposit: 0 }).total;
+      calculatePrice({ days, costumeDailyPrice: dailyPrice, surcharges, extrasDailyPrices: extras, deposit: 0, discounts }).total;
   }
 
   private async extend(tx: DatabaseExecutor, booking: LockedBooking, endDate: string, extraPrice: number) {

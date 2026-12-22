@@ -20,7 +20,13 @@ async function authHeader(): Promise<Record<string, string>> {
 
 type RequestOptions = { method?: string; body?: unknown; signal?: AbortSignal; headers?: Record<string, string> };
 
-export async function api<T>(path: string, init: RequestOptions = {}): Promise<T> {
+/** Надсилає файл як є. */
+export const apiUpload = <T>(path: string, file: Blob) => request<T>(path, { method: 'POST' }, file, file.type);
+
+export const api = <T>(path: string, init: RequestOptions = {}) =>
+  init.body === undefined ? request<T>(path, init) : request<T>(path, init, JSON.stringify(init.body), 'application/json');
+
+async function request<T>(path: string, init: RequestOptions, body?: BodyInit, contentType?: string): Promise<T> {
   let response: Response;
   try {
     response = await fetch(BASE_URL + path, {
@@ -29,18 +35,18 @@ export async function api<T>(path: string, init: RequestOptions = {}): Promise<T
       headers: {
         ...(await authHeader()),
         ...init.headers,
-        ...(init.body === undefined ? {} : { 'Content-Type': 'application/json' }),
+        ...(contentType ? { 'Content-Type': contentType } : {}),
       },
-      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+      body,
     });
   } catch (error) {
     if (init.signal?.aborted) throw error;
     throw new ApiError(0, 'Немає зв’язку із сервером. Перевірте інтернет і спробуйте ще раз.');
   }
   if (!response.ok) {
-    const body = (await response.json().catch(() => null)) as Record<string, unknown> | null;
-    const message = response.status < 500 && typeof body?.message === 'string' ? body.message : null;
-    throw new ApiError(response.status, message ?? 'Сервер не зміг відповісти. Спробуйте ще раз за хвилину.', body ?? {});
+    const details = (await response.json().catch(() => null)) as Record<string, unknown> | null;
+    const message = response.status < 500 && typeof details?.message === 'string' ? details.message : null;
+    throw new ApiError(response.status, message ?? 'Сервер не зміг відповісти. Спробуйте ще раз за хвилину.', details ?? {});
   }
   // 204: сервер виконав дію, і відповідати йому нічим.
   return (response.status === 204 ? undefined : await response.json()) as T;
