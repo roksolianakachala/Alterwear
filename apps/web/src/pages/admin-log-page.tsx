@@ -1,45 +1,36 @@
 import { useQuery } from '@tanstack/react-query';
-import { Link } from 'react-router';
 import { logOptions, systemOptions, useAdminChange } from '@/entities/admin/admin-queries';
-import { formatDateTime } from '@/shared/lib/format';
+import { DecisionList } from '@/entities/booking/decision-list';
 import { usePageTitle } from '@/shared/lib/use-page-title';
 import { useUrlState } from '@/shared/lib/use-url-state';
 import { Button } from '@/shared/ui/button';
 import { Loaded } from '@/shared/ui/loaded';
 import { Message } from '@/shared/ui/message';
 import { Pager } from '@/shared/ui/pager';
+import { Switch } from '@/shared/ui/switch';
+
+const authors = { all: 'Усе', auto: 'Система', manual: 'Працівники' };
 
 export function AdminLogPage() {
   usePageTitle('Адмін: журнал');
   const { params, update } = useUrlState();
-  const query = useQuery(logOptions(params.get('page') ?? '1'));
+  const chosen = params.get('by');
+  const by = chosen === 'auto' || chosen === 'manual' ? chosen : 'all';
+  const query = useQuery(logOptions(by, params.get('page') ?? '1'));
   return (
     <>
       <h1 className="mb-6 text-5xl">Журнал операцій</h1>
       <System />
+      <div className="mb-6">
+        <Switch options={authors} value={by} onChange={(value) => update({ by: value })} />
+      </div>
       <Loaded query={query}>
         {(data) =>
           data.items.length === 0 ? (
             <Message title="Записів ще немає" />
           ) : (
             <>
-              <ol className="divide-y divide-line rounded-3xl bg-surface px-5">
-                {data.items.map((entry, index) => (
-                  <li key={`${entry.at}-${index}`} className="grid gap-x-6 py-3 sm:grid-cols-[9rem_12rem_1fr]">
-                    <time dateTime={entry.at} className="text-muted">
-                      {formatDateTime(entry.at)}
-                    </time>
-                    <span className="truncate font-semibold">{entry.actor}</span>
-                    {entry.link ? (
-                      <Link to={entry.link} className="hover:underline">
-                        {entry.text}
-                      </Link>
-                    ) : (
-                      <span>{entry.text}</span>
-                    )}
-                  </li>
-                ))}
-              </ol>
+              <DecisionList items={data.items} />
               <Pager {...data} onChange={(page) => update({ page: String(page) })} />
             </>
           )

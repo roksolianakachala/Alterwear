@@ -12,13 +12,13 @@ import { Pager } from '@/shared/ui/pager';
 import { SearchBox } from '@/shared/ui/search-box';
 
 const tabLabels: Record<BookingTab, string> = {
-  pending: 'Нові',
+  pending: 'Потребують рішення',
   confirmed: 'До видачі',
   issued: 'На руках',
   closed: 'Завершені',
 };
 const emptyTexts: Record<BookingTab, string> = {
-  pending: 'Нових броней немає',
+  pending: 'Усі броні підтверджено автоматично',
   confirmed: 'Видавати нічого не треба',
   issued: 'Усі костюми на місці',
   closed: 'Завершених броней ще немає',
@@ -28,7 +28,7 @@ const tabs = Object.keys(BOOKING_TABS) as BookingTab[];
 export function ManagerBookingsPage() {
   usePageTitle('Кабінет: бронювання');
   const { params, update } = useUrlState();
-  const tab = tabs.find((item) => item === params.get('tab')) ?? 'pending';
+  const tab = tabs.find((item) => item === params.get('tab')) ?? 'confirmed';
   const q = params.get('q') ?? '';
   const { data, error, refetch } = useQuery(managerBookingsOptions(params.toString()));
 

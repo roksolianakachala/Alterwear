@@ -3,6 +3,8 @@ import { useProfile } from '@/entities/session/session';
 import { Tabs } from '@/shared/ui/tabs';
 
 const managerLinks = [
+  { to: '/manager', label: 'Огляд', end: true },
+  { to: '/manager/exceptions', label: 'Винятки' },
   { to: '/manager/bookings', label: 'Бронювання' },
   { to: '/manager/calendar', label: 'Календар' },
   { to: '/manager/items', label: 'Склад' },
@@ -14,6 +16,7 @@ const adminLinks = [
   { to: '/manager/costumes', label: 'Костюми' },
   { to: '/manager/references', label: 'Довідники' },
   { to: '/manager/discounts', label: 'Знижки' },
+  { to: '/manager/rules', label: 'Правила' },
   { to: '/manager/users', label: 'Користувачі' },
   { to: '/manager/log', label: 'Журнал' },
 ];

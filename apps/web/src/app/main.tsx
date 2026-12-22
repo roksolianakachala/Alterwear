@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { createBrowserRouter, Navigate, RouterProvider } from 'react-router';
+import { createBrowserRouter, RouterProvider } from 'react-router';
 import { RequireRole } from '@/entities/session/require-role';
 import { RequireSession } from '@/entities/session/require-session';
 import { SessionProvider } from '@/entities/session/session';
@@ -11,6 +11,7 @@ import { AdminCostumesPage } from '@/pages/admin-costumes-page';
 import { AdminDiscountsPage } from '@/pages/admin-discounts-page';
 import { AdminLogPage } from '@/pages/admin-log-page';
 import { AdminReferencesPage } from '@/pages/admin-references-page';
+import { AdminRulesPage } from '@/pages/admin-rules-page';
 import { AdminUsersPage } from '@/pages/admin-users-page';
 import { BookingPage } from '@/pages/booking-page';
 import { BookingsPage } from '@/pages/bookings-page';
@@ -26,7 +27,9 @@ import { ManagerBookingPage } from '@/pages/manager-booking-page';
 import { ManagerBookingsPage } from '@/pages/manager-bookings-page';
 import { ManagerCalendarPage } from '@/pages/manager-calendar-page';
 import { ManagerCashPage } from '@/pages/manager-cash-page';
+import { ManagerExceptionsPage } from '@/pages/manager-exceptions-page';
 import { ManagerItemsPage } from '@/pages/manager-items-page';
+import { ManagerOverviewPage } from '@/pages/manager-overview-page';
 import { ManagerReviewsPage } from '@/pages/manager-reviews-page';
 import { MatchingPage } from '@/pages/matching-page';
 import { MeasurementsPage } from '@/pages/measurements-page';
@@ -83,7 +86,8 @@ const router = createBrowserRouter([
               {
                 element: <ManagerLayout />,
                 children: [
-                  { index: true, element: <Navigate to="bookings" replace /> },
+                  { index: true, element: <ManagerOverviewPage /> },
+                  { path: 'exceptions', element: <ManagerExceptionsPage /> },
                   { path: 'bookings', element: <ManagerBookingsPage /> },
                   { path: 'bookings/:id', element: <ManagerBookingPage /> },
                   { path: 'items', element: <ManagerItemsPage /> },
@@ -102,6 +106,7 @@ const router = createBrowserRouter([
                       { path: 'costumes/:id', element: <AdminCostumePage key="edit" /> },
                       { path: 'references', element: <AdminReferencesPage /> },
                       { path: 'discounts', element: <AdminDiscountsPage /> },
+                      { path: 'rules', element: <AdminRulesPage /> },
                       { path: 'users', element: <AdminUsersPage /> },
                       { path: 'log', element: <AdminLogPage /> },
                     ],

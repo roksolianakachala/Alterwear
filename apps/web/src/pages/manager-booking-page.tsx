@@ -2,6 +2,7 @@ import { kyivDate, type BookingStatus, type KitItem, type ManagerBookingDetails 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
+import { DecisionList } from '@/entities/booking/decision-list';
 import { describeItem, problemLabels } from '@/entities/booking/item-text';
 import { managerBookingOptions, managerKey } from '@/entities/booking/manager-queries';
 import { SettlementSummary } from '@/entities/booking/settlement-summary';
@@ -16,12 +17,13 @@ import { api } from '@/shared/api/http';
 import { formatDate, formatDateTime, formatPeriod, formatPrice, plural } from '@/shared/lib/format';
 import { usePageTitle } from '@/shared/lib/use-page-title';
 import { Button } from '@/shared/ui/button';
+import { Field } from '@/shared/ui/field';
 import { Message } from '@/shared/ui/message';
 
 const historyLabels: Record<BookingStatus, string> = {
   hold: 'Зарезервовано',
-  pending: 'Клієнт підтвердив',
-  confirmed: 'Менеджер схвалив',
+  pending: 'Потребує рішення',
+  confirmed: 'Підтверджено',
   issued: 'Видано',
   returned: 'Повернено',
   cancelled: 'Скасовано',
@@ -54,11 +56,9 @@ export function ManagerBookingPage() {
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: managerKey }),
   });
-  const setStatus = (status: 'confirmed' | 'rejected' | 'cancelled') =>
-    action.mutate(() => api(`/bookings/${id}/status`, { method: 'PATCH', body: { status } }));
-  const ask = (question: string, run: () => void) => {
-    if (window.confirm(question)) run();
-  };
+  const [refusing, setRefusing] = useState(false);
+  const setStatus = (status: 'confirmed' | 'rejected' | 'cancelled', reason = '') =>
+    action.mutate(() => api(`/bookings/${id}/status`, { method: 'PATCH', body: { status, reason } }));
 
   if (error && !booking) {
     return (
@@ -143,28 +143,28 @@ export function ManagerBookingPage() {
           {action.error.message}
         </p>
       )}
-      {status === 'pending' && (
+      {refusing && isReplaceable && (
+        <ReasonForm
+          action={status === 'pending' ? 'Відхилити бронь' : 'Скасувати бронь'}
+          isPending={action.isPending}
+          onSubmit={(reason) => setStatus(status === 'pending' ? 'rejected' : 'cancelled', reason)}
+          onClose={() => setRefusing(false)}
+        />
+      )}
+      {status === 'pending' && !refusing && (
         <div className="mt-5 flex flex-wrap gap-3">
           <Button disabled={action.isPending} onClick={() => setStatus('confirmed')}>
             Схвалити бронь
           </Button>
-          <Button
-            variant="secondary"
-            disabled={action.isPending}
-            onClick={() => ask('Відхилити бронь? Речі одразу стануть вільними.', () => setStatus('rejected'))}
-          >
+          <Button variant="secondary" disabled={action.isPending} onClick={() => setRefusing(true)}>
             Відхилити
           </Button>
         </div>
       )}
       {canIssue && <IssueForm key={items.map(({ code }) => code).join()} booking={booking} onDone={show} />}
-      {status === 'confirmed' && (
+      {status === 'confirmed' && !refusing && (
         <div className="mt-5 flex flex-wrap items-center gap-3">
-          <Button
-            variant="secondary"
-            disabled={action.isPending}
-            onClick={() => ask('Скасувати бронь? Речі одразу стануть вільними.', () => setStatus('cancelled'))}
-          >
+          <Button variant="secondary" disabled={action.isPending} onClick={() => setRefusing(true)}>
             Скасувати бронь
           </Button>
           {today < startDate && <p className="text-muted">Видати можна з {formatDate(startDate)}.</p>}
@@ -244,6 +244,12 @@ export function ManagerBookingPage() {
         <Alternatives bookingId={booking.id} />
       )}
       <BookingPayments booking={booking} onDone={show} />
+      {booking.decisions.length > 0 && (
+        <section className="mt-8">
+          <h2 className="mb-3 text-xl font-sans font-bold">Рішення та перевірки</h2>
+          <DecisionList items={booking.decisions} />
+        </section>
+      )}
       <section className="mt-8">
         <h2 className="text-xl font-sans font-bold">Історія</h2>
         <ol className="mt-3 space-y-2">
@@ -251,7 +257,10 @@ export function ManagerBookingPage() {
             <li key={entry.changedAt} className="flex flex-wrap gap-x-3">
               <span className="text-muted">{formatDateTime(entry.changedAt)}</span>
               <span className="font-semibold">{historyLabels[entry.status]}</span>
-              <span className="text-muted">{entry.changedBy ?? 'автоматично'}</span>
+              <span className="text-muted">
+                {entry.changedBy ?? 'автоматично'}
+                {entry.reason && `. ${entry.reason}`}
+              </span>
             </li>
           ))}
         </ol>
@@ -259,6 +268,38 @@ export function ManagerBookingPage() {
     </div>
   );
 }
+
+/** Клієнт побачить цю причину, а журнал її збереже. */
+function ReasonForm({ action, isPending, onSubmit, onClose }: ReasonFormProps) {
+  const [reason, setReason] = useState('');
+  const isShort = reason.trim().length < 3;
+  return (
+    <form
+      className="mt-5 max-w-xl space-y-3 rounded-3xl bg-surface p-5"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSubmit(reason);
+      }}
+    >
+      <Field
+        label="Причина для клієнта"
+        hint="Речі одразу стануть вільними, плату за скасування не беремо"
+        maxLength={300}
+        value={reason}
+        onChange={(event) => setReason(event.target.value)}
+      />
+      <div className="flex flex-wrap gap-3">
+        <Button type="submit" disabled={isPending || isShort}>
+          {action}
+        </Button>
+        <Button variant="secondary" onClick={onClose}>
+          Назад
+        </Button>
+      </div>
+    </form>
+  );
+}
+type ReasonFormProps = { action: string; isPending: boolean; onSubmit: (reason: string) => void; onClose: () => void };
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (

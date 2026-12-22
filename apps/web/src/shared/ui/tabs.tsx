@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { NavLink, useLocation } from 'react-router';
 
-export function Tabs({ label, links }: { label: string; links: { to: string; label: string }[] }) {
+export function Tabs({ label, links }: { label: string; links: { to: string; label: string; end?: boolean }[] }) {
   const nav = useRef<HTMLElement>(null);
   const { pathname } = useLocation();
   // На телефоні вкладки не вміщаються, тож показуємо відкриту.
@@ -16,6 +16,7 @@ export function Tabs({ label, links }: { label: string; links: { to: string; lab
         <NavLink
           key={link.to}
           to={link.to}
+          end={link.end}
           className="border-b-3 border-transparent px-3 py-3 font-semibold whitespace-nowrap text-muted transition hover:text-ink aria-[current=page]:border-accent aria-[current=page]:text-ink sm:px-4"
         >
           {link.label}

@@ -243,7 +243,7 @@ function Outcomes({ outcomes }: { outcomes: Analytics['outcomes'] }) {
         <Facts
           rows={[
             ['Скасував клієнт', share(cancelledByClient)],
-            ['Скасував менеджер', share(cancelledByManager)],
+            ['Скасував прокат', share(cancelledByManager)],
             ['Відхилено', share(rejected)],
             ['Резерв минув', share(expired)],
             ['Разом не відбулося', share(failed)],
