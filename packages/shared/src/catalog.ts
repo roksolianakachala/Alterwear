@@ -74,8 +74,10 @@ export const costumeDetailsSchema = costumeCardSchema.extend({
   images: z.array(z.object({ url: z.string(), alt: z.string() })),
   components: z.array(
     z.object({
+      id: z.number().int(),
       name: z.string(),
       required: z.boolean(),
+      dailyPrice: z.number().int(),
       sizes: z.array(z.string()),
       colors: z.array(z.string()),
     }),

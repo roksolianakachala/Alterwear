@@ -7,6 +7,7 @@ import {
   date,
   index,
   integer,
+  jsonb,
   pgEnum,
   pgTable,
   primaryKey,
@@ -188,6 +189,7 @@ export const bookings = pgTable(
       .references(() => costumes.id),
     startDate: date().notNull(),
     endDate: date().notNull(),
+    size: text().notNull(),
     status: bookingStatus().notNull().default('hold'),
     /** Ціна копіюється сюди, щоб новий тариф не змінив старих замовлень. */
     totalPrice: integer().notNull(),
@@ -196,6 +198,7 @@ export const bookings = pgTable(
     createdAt: createdAt(),
   },
   (t) => [
+    check('bookings_size', sql`${t.size} in ('XS', 'S', 'M', 'L', 'XL')`),
     check('bookings_dates', sql`${t.endDate} >= ${t.startDate}`),
     check('bookings_money', sql`${t.totalPrice} >= 0 and ${t.deposit} >= 0`),
     check('bookings_hold_expiry', sql`${t.status} <> 'hold' or ${t.holdExpiresAt} is not null`),
@@ -221,4 +224,51 @@ export const inventoryAllocations = pgTable(
     check('inventory_allocations_period', sql`not isempty(${t.occupiedPeriod})`),
     index('inventory_allocations_booking').on(t.bookingId),
   ],
+).enableRLS();
+
+export const bookingStatusHistory = pgTable(
+  'booking_status_history',
+  {
+    id: id(),
+    bookingId: bigint({ mode: 'number' })
+      .notNull()
+      .references(() => bookings.id),
+    status: bookingStatus().notNull(),
+    /** Порожньо, якщо статус змінила система, наприклад після завершення резерву. */
+    changedBy: uuid().references(() => profiles.id),
+    changedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('booking_status_history_booking').on(t.bookingId, t.changedAt)],
+).enableRLS();
+
+// Системні
+
+/** Повторний запит із тим самим ключем отримує вже створену бронь. */
+export const idempotencyKeys = pgTable(
+  'idempotency_keys',
+  {
+    customerId: uuid()
+      .notNull()
+      .references(() => profiles.id),
+    key: uuid().notNull(),
+    requestHash: text().notNull(),
+    bookingId: bigint({ mode: 'number' })
+      .notNull()
+      .references(() => bookings.id),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.customerId, t.key] })],
+).enableRLS();
+
+/** Подія записується разом із бронню. Надсилати сповіщення за нею буде фоновий обробник. */
+export const outboxEvents = pgTable(
+  'outbox_events',
+  {
+    id: id(),
+    type: text().notNull(),
+    payload: jsonb().$type<Record<string, unknown>>().notNull(),
+    createdAt: createdAt(),
+    processedAt: timestamp({ withTimezone: true }),
+  },
+  (t) => [index('outbox_events_unprocessed').on(t.id).where(sql`${t.processedAt} is null`)],
 ).enableRLS();
