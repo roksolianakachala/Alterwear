@@ -1,0 +1,224 @@
+import { sql } from 'drizzle-orm';
+import {
+  bigint,
+  boolean,
+  check,
+  customType,
+  date,
+  index,
+  integer,
+  pgEnum,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  uuid,
+} from 'drizzle-orm/pg-core';
+
+/*
+ * Каталог описує, що здається в прокат (costumes, kit_requirements).
+ * Інвентар зберігає конкретні речі на вішалці (inventory_items).
+ * Бронюються саме речі, тому зайнятість записана в inventory_allocations.
+ *
+ * Гроші: цілі копійки. Час: timestamptz.
+ * RLS увімкнено без політик: через публічний API Supabase таблиці недоступні,
+ * працює з ними лише наш сервер.
+ */
+
+const id = () => bigint({ mode: 'number' }).primaryKey().generatedAlwaysAsIdentity();
+const createdAt = () => timestamp({ withTimezone: true }).notNull().defaultNow();
+
+/** Діапазон часу PostgreSQL; у Drizzle такого типу немає. */
+const tstzrange = customType<{ data: string }>({ dataType: () => 'tstzrange' });
+
+export const userRole = pgEnum('user_role', ['client', 'manager']);
+export const mediaKind = pgEnum('media_kind', ['photo', 'model']);
+export const itemCondition = pgEnum('item_condition', ['available', 'repair', 'retired']);
+export const bookingStatus = pgEnum('booking_status', [
+  'hold',
+  'pending',
+  'confirmed',
+  'issued',
+  'returned',
+  'cancelled',
+  'rejected',
+  'expired',
+]);
+
+// Користувачі
+
+/** id збігається з id користувача в Supabase Auth. Паролів тут немає. */
+export const profiles = pgTable('profiles', {
+  id: uuid().primaryKey(),
+  email: text().notNull(),
+  fullName: text(),
+  role: userRole().notNull().default('client'),
+  createdAt: createdAt(),
+}).enableRLS();
+
+export const measurements = pgTable(
+  'measurements',
+  {
+    profileId: uuid()
+      .primaryKey()
+      .references(() => profiles.id, { onDelete: 'cascade' }),
+    height: integer().notNull(),
+    chest: integer().notNull(),
+    waist: integer().notNull(),
+    hips: integer().notNull(),
+    updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check('measurements_positive', sql`${t.height} > 0 and ${t.chest} > 0 and ${t.waist} > 0 and ${t.hips} > 0`),
+  ],
+).enableRLS();
+
+// Каталог
+
+export const themes = pgTable('themes', {
+  id: id(),
+  slug: text().notNull().unique(),
+  name: text().notNull(),
+  description: text().notNull(),
+}).enableRLS();
+
+export const costumes = pgTable(
+  'costumes',
+  {
+    id: id(),
+    title: text().notNull().unique(),
+    description: text().notNull(),
+    rentalTerms: text().notNull(),
+    dailyPrice: integer().notNull(),
+    deposit: integer().notNull(),
+    isPublished: boolean().notNull().default(true),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check('costumes_money', sql`${t.dailyPrice} > 0 and ${t.deposit} >= 0`),
+    index('costumes_title_trgm').using('gin', t.title.op('gin_trgm_ops')),
+    index('costumes_daily_price').on(t.dailyPrice),
+  ],
+).enableRLS();
+
+export const costumeThemes = pgTable(
+  'costume_themes',
+  {
+    costumeId: bigint({ mode: 'number' })
+      .notNull()
+      .references(() => costumes.id, { onDelete: 'cascade' }),
+    themeId: bigint({ mode: 'number' })
+      .notNull()
+      .references(() => themes.id),
+  },
+  (t) => [primaryKey({ columns: [t.costumeId, t.themeId] }), index('costume_themes_theme').on(t.themeId)],
+).enableRLS();
+
+/** Самі файли лежать у сховищі, у базі лише шлях до них. */
+export const mediaAssets = pgTable(
+  'media_assets',
+  {
+    id: id(),
+    costumeId: bigint({ mode: 'number' })
+      .notNull()
+      .references(() => costumes.id, { onDelete: 'cascade' }),
+    kind: mediaKind().notNull().default('photo'),
+    url: text().notNull(),
+    alt: text().notNull(),
+    position: integer().notNull().default(0),
+  },
+  (t) => [index('media_assets_costume').on(t.costumeId, t.position)],
+).enableRLS();
+
+// Комплектація та інвентар
+
+export const componentTypes = pgTable('component_types', {
+  id: id(),
+  slug: text().notNull().unique(),
+  name: text().notNull(),
+}).enableRLS();
+
+export const kitRequirements = pgTable(
+  'kit_requirements',
+  {
+    costumeId: bigint({ mode: 'number' })
+      .notNull()
+      .references(() => costumes.id, { onDelete: 'cascade' }),
+    componentTypeId: bigint({ mode: 'number' })
+      .notNull()
+      .references(() => componentTypes.id),
+    isRequired: boolean().notNull().default(true),
+  },
+  (t) => [primaryKey({ columns: [t.costumeId, t.componentTypeId] })],
+).enableRLS();
+
+export const inventoryItems = pgTable(
+  'inventory_items',
+  {
+    id: id(),
+    code: text().notNull().unique(),
+    componentTypeId: bigint({ mode: 'number' })
+      .notNull()
+      .references(() => componentTypes.id),
+    name: text().notNull(),
+    size: text().notNull(),
+    color: text().notNull(),
+    dailyPrice: integer().notNull(),
+    condition: itemCondition().notNull().default('available'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check('inventory_items_size', sql`${t.size} in ('XS', 'S', 'M', 'L', 'XL', 'ONE')`),
+    check('inventory_items_price', sql`${t.dailyPrice} >= 0`),
+    index('inventory_items_type_size').on(t.componentTypeId, t.size),
+  ],
+).enableRLS();
+
+// Бронювання
+
+export const bookings = pgTable(
+  'bookings',
+  {
+    id: id(),
+    customerId: uuid()
+      .notNull()
+      .references(() => profiles.id),
+    costumeId: bigint({ mode: 'number' })
+      .notNull()
+      .references(() => costumes.id),
+    startDate: date().notNull(),
+    endDate: date().notNull(),
+    status: bookingStatus().notNull().default('hold'),
+    /** Ціна копіюється сюди, щоб новий тариф не змінив старих замовлень. */
+    totalPrice: integer().notNull(),
+    deposit: integer().notNull(),
+    holdExpiresAt: timestamp({ withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check('bookings_dates', sql`${t.endDate} >= ${t.startDate}`),
+    check('bookings_money', sql`${t.totalPrice} >= 0 and ${t.deposit} >= 0`),
+    check('bookings_hold_expiry', sql`${t.status} <> 'hold' or ${t.holdExpiresAt} is not null`),
+    index('bookings_customer').on(t.customerId, t.createdAt),
+  ],
+).enableRLS();
+
+/** Обмеження prevent_double_booking додає окрема SQL-міграція: у Drizzle немає EXCLUDE. */
+export const inventoryAllocations = pgTable(
+  'inventory_allocations',
+  {
+    id: id(),
+    bookingId: bigint({ mode: 'number' })
+      .notNull()
+      .references(() => bookings.id),
+    inventoryItemId: bigint({ mode: 'number' })
+      .notNull()
+      .references(() => inventoryItems.id),
+    occupiedPeriod: tstzrange().notNull(),
+    releasedAt: timestamp({ withTimezone: true }),
+  },
+  (t) => [
+    check('inventory_allocations_period', sql`not isempty(${t.occupiedPeriod})`),
+    index('inventory_allocations_booking').on(t.bookingId),
+  ],
+).enableRLS();
