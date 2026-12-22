@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { MAX_RENTAL_DAYS, ONE_SIZE, SIZES } from './catalog.js';
+import { checkSchema } from './automation.js';
+import { LONGEST_RENTAL_DAYS, ONE_SIZE, SIZES } from './catalog.js';
 import { ROLES } from './customers.js';
 
 const id = z.number().int().positive();
@@ -67,7 +68,7 @@ export const discountSchema = z.object({
     .number({ error: 'Вкажіть кількість діб' })
     .int()
     .min(2, 'Щонайменше 2 доби')
-    .max(MAX_RENTAL_DAYS, `Не більше ${MAX_RENTAL_DAYS} діб`),
+    .max(LONGEST_RENTAL_DAYS, `Не більше ${LONGEST_RENTAL_DAYS} діб`),
   percent: z.number({ error: 'Вкажіть відсоток' }).int().min(1, 'Щонайменше 1%').max(90, 'Не більше 90%'),
 });
 export const discountsSchema = z
@@ -125,7 +126,20 @@ const page = { total: z.number().int(), page: z.number().int(), pageSize: z.numb
 export const usersPageSchema = z.object({ items: z.array(adminUserSchema), ...page });
 export const roleChangeSchema = z.object({ role: z.enum(ROLES) });
 
-export const logEntrySchema = z.object({ at: z.string(), actor: z.string(), text: z.string(), link: z.string().nullable() });
+/** auto: рішення системи, manual: дії працівників. */
+export const logQuerySchema = z.object({
+  by: z.enum(['all', 'auto', 'manual']).default('all'),
+  page: z.coerce.number().int().min(1).max(1000).default(1),
+});
+export const logEntrySchema = z.object({
+  at: z.string(),
+  /** null: рішення ухвалила система. */
+  actor: z.string().nullable(),
+  text: z.string(),
+  link: z.string().nullable(),
+  /** Перевірки, на яких ґрунтується рішення. */
+  details: z.array(checkSchema),
+});
 export const logPageSchema = z.object({ items: z.array(logEntrySchema), ...page });
 
 /** Стан фонових задач: події, які ще не стали сповіщеннями, і листи. */
@@ -151,4 +165,5 @@ export type NewItem = z.infer<typeof newItemSchema>;
 export type UsersQuery = z.infer<typeof usersQuerySchema>;
 export type AdminUser = z.infer<typeof adminUserSchema>;
 export type UsersPage = z.infer<typeof usersPageSchema>;
+export type LogQuery = z.infer<typeof logQuerySchema>;
 export type LogPage = z.infer<typeof logPageSchema>;

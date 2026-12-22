@@ -3,7 +3,7 @@ import { z } from 'zod';
 export const REQUEST_KINDS = ['extension', 'replacement'] as const;
 export const REQUEST_STATUSES = ['pending', 'accepted', 'declined', 'cancelled'] as const;
 
-/** Прохання клієнта: продовжити оренду або замінити річ. Вирішує менеджер. */
+/** Прохання клієнта, які не вдалося виконати автоматично, розглядає працівник. */
 export const clientRequestSchema = z.object({
   id: z.number().int(),
   kind: z.enum(REQUEST_KINDS),
@@ -23,9 +23,15 @@ export const newClientRequestSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('replacement'),
     itemId: z.number({ error: 'Виберіть річ' }).int().positive(),
-    comment: comment.pipe(z.string().min(3, 'Напишіть, що не так із річчю')),
+    /** Річ із запропонованих: таку заміну система робить одразу. */
+    newItemId: z.number().int().positive().optional(),
+    comment,
   }),
-]);
+]).superRefine((request, ctx) => {
+  if (request.kind === 'replacement' && !request.newItemId && request.comment.length < 3) {
+    ctx.addIssue({ code: 'custom', path: ['comment'], message: 'Напишіть, що не так із річчю' });
+  }
+});
 
 /** Менеджер погоджує або відхиляє, клієнт може відкликати. */
 export const clientRequestDecisionSchema = z.object({

@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { clientRequestSchema } from './client-requests.js';
 import { ownReviewSchema } from './reviews.js';
-import { rentalDays, MAX_RENTAL_DAYS, SIZES } from './catalog.js';
+import { rentalDays, LONGEST_RENTAL_DAYS, SIZES } from './catalog.js';
+import type { RentalRules } from './rules.js';
 
 export const BOOKING_STATUSES = [
   'hold',
@@ -14,10 +15,6 @@ export const BOOKING_STATUSES = [
   'expired',
 ] as const;
 
-export const HOLD_MINUTES = 15;
-/** Бронювати можна не далі ніж на пів року вперед. */
-export const BOOKING_HORIZON_DAYS = 180;
-
 /** Дата РРРР-ММ-ДД за київським часом, де б не працював сервер чи браузер. */
 export const kyivDate = (moment = new Date()) => moment.toLocaleDateString('sv-SE', { timeZone: 'Europe/Kyiv' });
 
@@ -26,16 +23,26 @@ export const addDays = (date: string, days: number) =>
 
 const isoDate = z.iso.date('Дата має бути у форматі РРРР-ММ-ДД');
 
-/** Правила строку оренди, спільні для бронювання й підбору. */
-export function rentalPeriodIssues(from: string, to: string, today: string): { path: 'from' | 'to'; message: string }[] {
+export type PeriodRules = Pick<RentalRules, 'minRentalDays' | 'maxRentalDays' | 'horizonDays'>;
+/** Схеми перевіряють лише технічні межі. Діючі правила прокату знає сервер. */
+const TECHNICAL_LIMITS: PeriodRules = { minRentalDays: 1, maxRentalDays: LONGEST_RENTAL_DAYS, horizonDays: 365 };
+
+/** Правила строку оренди, спільні для бронювання, підбору й календаря. */
+export function rentalPeriodIssues(
+  from: string,
+  to: string,
+  today: string,
+  { minRentalDays, maxRentalDays, horizonDays }: PeriodRules = TECHNICAL_LIMITS,
+): { path: 'from' | 'to'; message: string }[] {
   const days = rentalDays(from, to);
   const issues: { path: 'from' | 'to'; message: string }[] = [];
   if (from < today) issues.push({ path: 'from', message: 'Ця дата вже минула' });
-  if (from > addDays(today, BOOKING_HORIZON_DAYS)) {
-    issues.push({ path: 'from', message: 'Бронювати можна не далі ніж на пів року вперед' });
+  if (from > addDays(today, horizonDays)) {
+    issues.push({ path: 'from', message: `Бронювати можна не далі ніж на ${horizonDays} днів уперед` });
   }
   if (days < 1) issues.push({ path: 'to', message: 'Повернення не може бути раніше за видачу' });
-  if (days > MAX_RENTAL_DAYS) issues.push({ path: 'to', message: `Оренда триває не довше ${MAX_RENTAL_DAYS} днів` });
+  else if (days < minRentalDays) issues.push({ path: 'to', message: `Найкоротша оренда: ${minRentalDays} дн.` });
+  if (days > maxRentalDays) issues.push({ path: 'to', message: `Оренда триває не довше ${maxRentalDays} днів` });
   return issues;
 }
 
@@ -81,15 +88,6 @@ export const quoteSchema = z.object({
   nearestFrom: z.string().nullable(),
 });
 
-export const availabilityQuerySchema = z
-  .object({ size: z.enum(SIZES), from: isoDate, to: isoDate })
-  .refine(({ from, to }) => rentalDays(from, to) >= 1 && rentalDays(from, to) <= 62, {
-    path: ['to'],
-    message: 'Календар показує від 1 до 62 днів',
-  });
-
-export const availabilitySchema = z.object({ busyDates: z.array(z.string()) });
-
 export const kitItemSchema = z.object({
   id: z.number().int(),
   code: z.string(),
@@ -102,6 +100,8 @@ export const replacementSchema = z.object({
   id: z.number().int(),
   status: z.enum(['pending', 'accepted', 'declined', 'cancelled']),
   reason: z.string(),
+  /** Наскільки зміниться ціна броні після згоди. */
+  priceDiff: z.number().int(),
   oldItem: kitItemSchema,
   newItem: kitItemSchema,
 });
@@ -134,17 +134,25 @@ export const bookingSchema = z.object({
   settlement: settlementSchema.nullable(),
   review: ownReviewSchema.nullable(),
   requests: z.array(clientRequestSchema),
+  /** Чому бронь має такий статус. Порожньо, якщо пояснювати нічого. */
+  statusReason: z.string().nullable(),
+  /** Умови скасування, з якими погодився клієнт. null: стара бронь без плати за скасування. */
+  cancelTerms: z.object({ freeDays: z.number().int(), latePercent: z.number().int() }).nullable(),
+  /** Скільки коштує скасувати зараз, а для скасованої броні скільки утримано. */
+  cancelFee: z.number().int(),
 });
 
 /** Видача й повернення мають окремі запити, бо потребують додаткових перевірок. */
-export const bookingStatusChangeSchema = z.object({ status: z.enum(['confirmed', 'rejected', 'cancelled']) });
+export const bookingStatusChangeSchema = z.object({
+  status: z.enum(['confirmed', 'rejected', 'cancelled']),
+  /** Працівник пояснює ручне рішення: причину побачить клієнт, а журнал збереже. */
+  reason: z.string().trim().max(300).default(''),
+});
 
 export type BookingStatus = (typeof BOOKING_STATUSES)[number];
 export type BookingRequest = z.infer<typeof bookingRequestSchema>;
 export type Price = z.infer<typeof priceSchema>;
 export type Quote = z.infer<typeof quoteSchema>;
-export type AvailabilityQuery = z.infer<typeof availabilityQuerySchema>;
-export type Availability = z.infer<typeof availabilitySchema>;
 export type KitItem = z.infer<typeof kitItemSchema>;
 export type Replacement = z.infer<typeof replacementSchema>;
 export type Settlement = z.infer<typeof settlementSchema>;

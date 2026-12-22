@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { decisionSchema } from './automation.js';
 import { measurementsSchema } from './customers.js';
 import { PAYMENT_METHODS, paymentSchema } from './payments.js';
 import { BOOKING_STATUSES, bookingSchema, kitItemSchema } from './bookings.js';
@@ -13,7 +14,7 @@ export const BOOKING_TABS = {
 export type BookingTab = keyof typeof BOOKING_TABS;
 
 export const managerBookingsQuerySchema = z.object({
-  tab: z.enum(Object.keys(BOOKING_TABS) as [BookingTab, ...BookingTab[]]).default('pending'),
+  tab: z.enum(Object.keys(BOOKING_TABS) as [BookingTab, ...BookingTab[]]).default('confirmed'),
   /** Номер броні, ім'я або пошта клієнта. */
   q: z.string().trim().max(80).optional(),
   page: z.coerce.number().int().min(1).max(1000).default(1),
@@ -33,8 +34,12 @@ export const managerBookingDetailsSchema = managerBookingSchema.extend({
   payments: z.array(paymentSchema),
   /** Скільки оренди ще не сплачено. Від'ємне: стільки треба повернути. */
   rentDue: z.number().int(),
+  /** Плата за запізнення за правилами прокату. Працівник може її змінити. */
+  lateFee: z.number().int(),
   measurements: measurementsSchema.nullable(),
-  history: z.array(z.object({ status: z.enum(BOOKING_STATUSES), changedAt: z.string(), changedBy: z.string().nullable() })),
+  history: z.array(z.object({ status: z.enum(BOOKING_STATUSES), changedAt: z.string(), changedBy: z.string().nullable(), reason: z.string().nullable() })),
+  /** Рішення системи та працівників щодо цієї броні. */
+  decisions: z.array(decisionSchema),
 });
 
 export const managerBookingsPageSchema = z.object({
@@ -87,6 +92,8 @@ export const replacementDecisionSchema = z.object({ status: z.enum(['accepted', 
 
 export const replacementOptionSchema = kitItemSchema.extend({
   isSameSize: z.boolean(),
+  /** Наскільки зміниться ціна броні. */
+  priceDiff: z.number().int(),
   /** Чому річ не пасує до решти комплекту. */
   conflict: z.string().nullable(),
 });

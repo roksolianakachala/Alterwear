@@ -9,6 +9,7 @@ import {
   type Discount,
   type ItemInput,
   type LogPage,
+  type LogQuery,
   type NewItem,
   type Profile,
   type References,
@@ -22,7 +23,7 @@ import { sql } from 'drizzle-orm';
 import type { Database, DatabaseExecutor } from '../../db/client.js';
 import { DB } from '../../db/database.module.js';
 import { itemFits, kitIsAvailable } from '../inventory/infrastructure/availability.sql.js';
-import { audit } from './audit.js';
+import { audit, journal, journalColumns } from './audit.js';
 import { slugOf } from './slug.js';
 
 const PAGE_SIZE = 30;
@@ -321,24 +322,14 @@ export class AdminService {
 
   // Журнал
 
-  /** Дії адміністратора разом зі змінами статусів, які зробили працівники. */
-  async log(page: number): Promise<LogPage> {
-    const entries = sql`(
-      select a.created_at as at, a.actor_id, a.text, a.link, a.id from audit_log a
-      union all
-      select h.changed_at, h.changed_by, 'Бронь №' || h.booking_id || ': ' || case h.status
-          when 'confirmed' then 'схвалено' when 'issued' then 'видано' when 'returned' then 'повернено'
-          when 'rejected' then 'відхилено' else 'скасовано' end,
-        '/manager/bookings/' || h.booking_id, h.id
-      from booking_status_history h join bookings b on b.id = h.booking_id
-      where h.changed_by <> b.customer_id
-    ) e`;
+  /** Рішення системи та дії працівників, зокрема зміни статусів броней. */
+  async log({ by, page }: LogQuery): Promise<LogPage> {
+    const where = { all: sql`true`, auto: sql`e.actor_id is null`, manual: sql`e.actor_id is not null` }[by];
     const [items, total] = await Promise.all([
       this.db.execute<LogPage['items'][number]>(sql`
-        select e.at as "at", coalesce(p.full_name, nullif(p.email, ''), 'Працівник') as "actor", e.text as "text", e.link as "link"
-        from ${entries} join profiles p on p.id = e.actor_id
+        select ${journalColumns} from ${journal} where ${where}
         order by e.at desc, e.id desc limit ${PAGE_SIZE} offset ${(page - 1) * PAGE_SIZE}`),
-      this.db.execute<{ total: number }>(sql`select count(*)::int as total from ${entries}`),
+      this.db.execute<{ total: number }>(sql`select count(*)::int as total from ${journal} where ${where}`),
     ]);
     return { items: items.rows, total: total.rows[0]!.total, page, pageSize: PAGE_SIZE };
   }

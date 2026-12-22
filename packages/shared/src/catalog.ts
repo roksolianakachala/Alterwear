@@ -5,7 +5,8 @@ export const SIZES = ['XS', 'S', 'M', 'L', 'XL'] as const;
 export const ONE_SIZE = 'ONE';
 
 export const CATALOG_SORTS = ['relevance', 'popular', 'rating', 'price-asc', 'price-desc', 'newest'] as const;
-export const MAX_RENTAL_DAYS = 14;
+/** Технічна межа. Справжній найдовший строк задають правила прокату. */
+export const LONGEST_RENTAL_DAYS = 30;
 
 const isoDate = z.iso.date('Дата має бути у форматі РРРР-ММ-ДД');
 const kopecks = z.coerce.number().int().nonnegative();
@@ -36,8 +37,8 @@ export const catalogQuerySchema = z
       const days = rentalDays(query.from, query.to);
       if (days < 1) {
         ctx.addIssue({ code: 'custom', path: ['to'], message: 'Повернення не може бути раніше за видачу' });
-      } else if (days > MAX_RENTAL_DAYS) {
-        ctx.addIssue({ code: 'custom', path: ['to'], message: `Оренда триває не довше ${MAX_RENTAL_DAYS} днів` });
+      } else if (days > LONGEST_RENTAL_DAYS) {
+        ctx.addIssue({ code: 'custom', path: ['to'], message: `Оренда триває не довше ${LONGEST_RENTAL_DAYS} днів` });
       }
     }
     if (query.minPrice !== undefined && query.maxPrice !== undefined && query.minPrice > query.maxPrice) {

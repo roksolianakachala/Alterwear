@@ -1,4 +1,4 @@
-import { PAYMENT_KINDS, PAYMENT_METHODS } from '@alterwear/shared';
+import { EXCEPTION_KINDS, PAYMENT_KINDS, PAYMENT_METHODS, type Check } from '@alterwear/shared';
 import { sql } from 'drizzle-orm';
 import {
   bigint,
@@ -54,6 +54,8 @@ export const replacementStatus = pgEnum('replacement_status', ['pending', 'accep
 export const returnState = pgEnum('return_state', ['ok', 'damaged', 'lost']);
 export const requestKind = pgEnum('request_kind', ['extension', 'replacement']);
 export const reviewStatus = pgEnum('review_status', ['pending', 'published', 'rejected']);
+
+export const exceptionKind = pgEnum('exception_kind', EXCEPTION_KINDS);
 
 // Користувачі
 
@@ -246,6 +248,14 @@ export const discounts = pgTable(
   (t) => [check('discounts_values', sql`${t.fromDays} > 1 and ${t.percent} between 1 and 90`)],
 ).enableRLS();
 
+/** Правила прокату, які змінив адміністратор. Для решти діють значення з rentalRulesSchema. */
+export const businessRules = pgTable('business_rules', {
+  key: text().primaryKey(),
+  value: jsonb().notNull(),
+  updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  updatedBy: uuid().references(() => profiles.id),
+}).enableRLS();
+
 // Бронювання
 
 export const bookings = pgTable(
@@ -267,12 +277,17 @@ export const bookings = pgTable(
     totalPrice: integer().notNull(),
     deposit: integer().notNull(),
     holdExpiresAt: timestamp({ withTimezone: true }),
+    /** Умови скасування, з якими погодився клієнт. Порожні в броней, створених до появи цих правил. */
+    freeCancelDays: integer(),
+    lateCancelPercent: integer(),
+    /** Плата за пізнє скасування. */
+    cancelFee: integer().notNull().default(0),
     createdAt: createdAt(),
   },
   (t) => [
     check('bookings_size', sql`${t.size} in ('XS', 'S', 'M', 'L', 'XL')`),
     check('bookings_dates', sql`${t.endDate} >= ${t.startDate}`),
-    check('bookings_money', sql`${t.totalPrice} >= 0 and ${t.deposit} >= 0`),
+    check('bookings_money', sql`${t.totalPrice} >= 0 and ${t.deposit} >= 0 and ${t.cancelFee} >= 0`),
     check('bookings_hold_expiry', sql`${t.status} <> 'hold' or ${t.holdExpiresAt} is not null`),
     index('bookings_customer').on(t.customerId, t.createdAt),
   ],
@@ -309,6 +324,8 @@ export const bookingStatusHistory = pgTable(
     /** Порожньо, якщо статус змінила система, наприклад після завершення резерву. */
     changedBy: uuid().references(() => profiles.id),
     changedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    /** Пояснення для клієнта й журналу. */
+    reason: text(),
   },
   (t) => [index('booking_status_history_booking').on(t.bookingId, t.changedAt)],
 ).enableRLS();
@@ -316,7 +333,7 @@ export const bookingStatusHistory = pgTable(
 // Прокат
 
 /**
- * Менеджер пропонує іншу річ того самого виду, рішення приймає клієнт.
+ * Система або працівник пропонує іншу річ того самого виду, рішення приймає клієнт.
  * Після згоди змінюється запис в inventory_allocations, а тут лишається історія.
  */
 export const replacementRequests = pgTable(
@@ -334,9 +351,10 @@ export const replacementRequests = pgTable(
       .references(() => inventoryItems.id),
     reason: text().notNull(),
     status: replacementStatus().notNull().default('pending'),
-    createdBy: uuid()
-      .notNull()
-      .references(() => profiles.id),
+    /** Наскільки зміниться ціна броні після згоди. */
+    priceDiff: integer().notNull().default(0),
+    /** Порожньо, якщо заміну підібрала система. */
+    createdBy: uuid().references(() => profiles.id),
     createdAt: createdAt(),
     decidedAt: timestamp({ withTimezone: true }),
   },
@@ -500,19 +518,47 @@ export const reviews = pgTable(
 
 // Системні
 
-/** Що змінювали працівники. Зміни статусів броней мають власну історію. */
+/** Рішення системи та дії працівників. Зміни статусів броней мають ще й власну історію. */
 export const auditLog = pgTable(
   'audit_log',
   {
     id: id(),
-    actorId: uuid()
-      .notNull()
-      .references(() => profiles.id),
+    /** Порожньо, якщо рішення ухвалила система. */
+    actorId: uuid().references(() => profiles.id),
     text: text().notNull(),
     link: text(),
+    bookingId: bigint({ mode: 'number' }).references(() => bookings.id),
+    /** Перевірки, на яких ґрунтується рішення. */
+    details: jsonb().$type<Check[]>().notNull().default([]),
     createdAt: createdAt(),
   },
-  (t) => [index('audit_log_created').on(t.createdAt)],
+  (t) => [index('audit_log_created').on(t.createdAt), index('audit_log_booking').on(t.bookingId)],
+).enableRLS();
+
+/** Випадки, які система не змогла вирішити сама. Один відкритий запис на одну причину. */
+export const exceptions = pgTable(
+  'exceptions',
+  {
+    id: id(),
+    kind: exceptionKind().notNull(),
+    bookingId: bigint({ mode: 'number' })
+      .notNull()
+      .references(() => bookings.id),
+    itemId: bigint({ mode: 'number' }).references(() => inventoryItems.id),
+    text: text().notNull(),
+    details: jsonb().$type<Check[]>().notNull().default([]),
+    createdAt: createdAt(),
+    resolvedAt: timestamp({ withTimezone: true }),
+    /** Порожньо, якщо випадок закрила система. */
+    resolvedBy: uuid().references(() => profiles.id),
+    resolution: text(),
+  },
+  (t) => [
+    uniqueIndex('exceptions_one_open')
+      .on(t.kind, t.bookingId, sql`coalesce(${t.itemId}, 0)`)
+      .where(sql`${t.resolvedAt} is null`),
+    index('exceptions_booking').on(t.bookingId),
+  ],
 ).enableRLS();
 
 export const notifications = pgTable(

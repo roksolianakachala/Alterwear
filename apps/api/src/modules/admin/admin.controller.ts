@@ -22,6 +22,7 @@ import {
   discountsSchema,
   itemInputSchema,
   logPageSchema,
+  logQuerySchema,
   newItemSchema,
   referencesSchema,
   roleChangeSchema,
@@ -36,6 +37,7 @@ import {
   type Discount,
   type ItemInput,
   type LogPage,
+  type LogQuery,
   type NewItem,
   type Profile,
   type References,
@@ -200,7 +202,7 @@ export class AdminController {
 
   @Get('log')
   @ApiOkResponse({ schema: openApi(logPageSchema) })
-  log(@Query(new ZodPipe(usersQuerySchema)) { page }: UsersQuery): Promise<LogPage> {
-    return this.admin.log(page);
+  log(@Query(new ZodPipe(logQuerySchema)) query: LogQuery): Promise<LogPage> {
+    return this.admin.log(query);
   }
 }
