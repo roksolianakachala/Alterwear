@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { supabase } from '@/shared/api/supabase';
 import { Button } from '@/shared/ui/button';
 import { Field } from '@/shared/ui/field';
+import { authErrorText, MIN_PASSWORD } from './auth-errors';
 
 const signInSchema = z.object({
   fullName: z.string(),
@@ -13,18 +14,9 @@ const signInSchema = z.object({
 });
 const signUpSchema = signInSchema.extend({
   fullName: z.string().trim().min(2, 'Вкажіть ім’я'),
-  password: z.string().min(8, 'Щонайменше 8 символів'),
+  password: z.string().min(MIN_PASSWORD, 'Щонайменше 8 символів'),
 });
 type Values = z.infer<typeof signInSchema>;
-
-const errorTexts: Record<string, string> = {
-  invalid_credentials: 'Неправильна пошта або пароль.',
-  email_not_confirmed: 'Підтвердьте пошту: ми надіслали на неї лист із посиланням.',
-  user_already_exists: 'Ця пошта вже зареєстрована. Спробуйте увійти.',
-  weak_password: 'Пароль надто простий. Додайте літери, цифри або зробіть його довшим.',
-  over_request_rate_limit: 'Забагато спроб. Зачекайте кілька хвилин.',
-  over_email_send_rate_limit: 'Забагато листів за короткий час. Спробуйте пізніше.',
-};
 
 export function AuthForm({ mode }: { mode: 'sign-in' | 'sign-up' }) {
   const isSignUp = mode === 'sign-up';
@@ -53,7 +45,7 @@ export function AuthForm({ mode }: { mode: 'sign-in' | 'sign-up' }) {
         })
       : await auth.signInWithPassword({ email, password });
     if (error) {
-      setError('root', { message: errorTexts[error.code ?? ''] ?? 'Не вдалося виконати вхід. Спробуйте ще раз.' });
+      setError('root', { message: authErrorText(error) });
     } else if (!data.session) {
       setSentTo(email);
     }
@@ -70,9 +62,7 @@ export function AuthForm({ mode }: { mode: 'sign-in' | 'sign-up' }) {
 
   return (
     <form onSubmit={handleSubmit(submit)} noValidate className="space-y-5">
-      {isSignUp && (
-        <Field label="Ім’я" autoComplete="name" error={errors.fullName?.message} {...register('fullName')} />
-      )}
+      {isSignUp && <Field label="Ім’я" autoComplete="name" error={errors.fullName?.message} {...register('fullName')} />}
       <Field label="Пошта" type="email" autoComplete="email" error={errors.email?.message} {...register('email')} />
       <Field
         label="Пароль"

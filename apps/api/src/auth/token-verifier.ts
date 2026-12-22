@@ -4,11 +4,12 @@ import { z } from 'zod';
 
 const claimsSchema = z.object({
   sub: z.uuid(),
+  iat: z.number(),
   email: z.string().default(''),
   user_metadata: z.object({ full_name: z.string().optional().catch(undefined) }).optional(),
 });
 
-export type Identity = { id: string; email: string; fullName: string | null };
+export type Identity = { id: string; email: string; fullName: string | null; issuedAt: Date };
 
 /**
  * Паролі перевіряє Supabase, а сервер перевіряє лише підписаний токен:
@@ -38,7 +39,7 @@ export class TokenVerifier {
         requiredClaims: ['exp', 'sub'],
       });
       const claims = claimsSchema.parse(payload);
-      return { id: claims.sub, email: claims.email, fullName: claims.user_metadata?.full_name ?? null };
+      return { id: claims.sub, email: claims.email, fullName: claims.user_metadata?.full_name ?? null, issuedAt: new Date(claims.iat * 1000) };
     } catch (error) {
       if (error instanceof errors.JWKSTimeout) {
         throw new ServiceUnavailableException('Сервіс входу не відповідає, спробуйте ще раз');

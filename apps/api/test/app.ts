@@ -21,6 +21,8 @@ export async function startApp(): Promise<TestApp> {
   process.env.DATABASE_URL = inject('databaseUrl');
   process.env.SUPABASE_URL = SUPABASE_URL;
   process.env.LOG_LEVEL = 'silent';
+  // Фонові задачі тести запускають самі.
+  process.env.JOBS = 'off';
 
   const { privateKey, publicKey } = await generateKeyPair('ES256');
   const jwks = createLocalJWKSet({ keys: [{ ...(await exportJWK(publicKey)), kid: 'test', alg: 'ES256' }] });

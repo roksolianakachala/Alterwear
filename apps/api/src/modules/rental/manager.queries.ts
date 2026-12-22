@@ -22,7 +22,7 @@ const PAGE_SIZE = 20;
 const today = sql`(now() at time zone 'Europe/Kyiv')::date`;
 
 const managerColumns = sql`${bookingColumns},
-  json_build_object('fullName', p.full_name, 'email', p.email) as "customer",
+  json_build_object('fullName', p.full_name, 'email', p.email, 'phone', p.phone) as "customer",
   case when b.status = 'issued' then greatest(0, ${today} - b.end_date) else 0 end as "daysOverdue",
   case when b.status in ('pending', 'confirmed') then (
     select coalesce(json_agg(json_build_object(

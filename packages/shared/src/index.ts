@@ -1,5 +1,7 @@
 export * from './catalog.js';
 export * from './customers.js';
+export * from './account.js';
+export * from './client-requests.js';
 export * from './bookings.js';
 export * from './matching.js';
 export * from './rental.js';

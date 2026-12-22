@@ -1,0 +1,42 @@
+import { z } from 'zod';
+
+export const REQUEST_KINDS = ['extension', 'replacement'] as const;
+export const REQUEST_STATUSES = ['pending', 'accepted', 'declined', 'cancelled'] as const;
+
+/** Прохання клієнта: продовжити оренду або замінити річ. Вирішує менеджер. */
+export const clientRequestSchema = z.object({
+  id: z.number().int(),
+  kind: z.enum(REQUEST_KINDS),
+  status: z.enum(REQUEST_STATUSES),
+  /** Для заміни: яку річ. */
+  itemId: z.number().int().nullable(),
+  /** Для продовження: новий день повернення та доплата. */
+  endDate: z.string().nullable(),
+  extraPrice: z.number().int().nullable(),
+  comment: z.string(),
+  answer: z.string().nullable(),
+});
+
+const comment = z.string().trim().max(300, 'Коментар задовгий').default('');
+export const newClientRequestSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('extension'), endDate: z.iso.date('Виберіть дату'), comment }),
+  z.object({
+    kind: z.literal('replacement'),
+    itemId: z.number({ error: 'Виберіть річ' }).int().positive(),
+    comment: comment.pipe(z.string().min(3, 'Напишіть, що не так із річчю')),
+  }),
+]);
+
+/** Менеджер погоджує або відхиляє, клієнт може відкликати. */
+export const clientRequestDecisionSchema = z.object({
+  status: z.enum(['accepted', 'declined', 'cancelled']),
+  answer: z.string().trim().max(300).default(''),
+});
+
+/** Дні, до яких можна продовжити оренду, і доплата за кожен варіант. */
+export const extensionOptionsSchema = z.array(z.object({ endDate: z.string(), extraPrice: z.number().int() }));
+
+export type ClientRequest = z.infer<typeof clientRequestSchema>;
+export type NewClientRequest = z.infer<typeof newClientRequestSchema>;
+export type ClientRequestDecision = z.infer<typeof clientRequestDecisionSchema>;
+export type ExtensionOptions = z.infer<typeof extensionOptionsSchema>;

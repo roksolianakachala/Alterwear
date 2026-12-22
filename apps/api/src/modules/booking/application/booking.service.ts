@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { rentalDays, SIZES, type Booking, type BookingRequest, type BookingStatus, type Profile, type Quote } from '@alterwear/shared';
+import { kyivDate, rentalDays, SIZES, type Booking, type BookingRequest, type BookingStatus, type Profile, type Quote } from '@alterwear/shared';
 import type { KitItem, KitRequest } from '../../inventory/application/inventory-reservation.port.js';
 import { canChangeStatus, releasesItems } from '../domain/booking-status.js';
 import { calculatePrice } from '../domain/pricing.js';
@@ -121,6 +121,9 @@ export class BookingService {
         canChangeStatus(booking.status, status, user.role) ||
         (isOwner && canChangeStatus(booking.status, status, 'client'));
       if (!allowed) throw new ConflictException('Для цієї броні така дія недоступна');
+      if (status === 'cancelled' && user.role === 'client' && booking.status === 'confirmed' && booking.startDate <= kyivDate()) {
+        throw new ConflictException('У день видачі бронь скасовує лише менеджер. Зв’яжіться з прокатом.');
+      }
       await this.apply(tx, id, status, user.id);
     });
   }

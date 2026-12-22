@@ -7,6 +7,7 @@ import { managerBookingOptions, managerKey } from '@/entities/booking/manager-qu
 import { SettlementSummary } from '@/entities/booking/settlement-summary';
 import { StatusBadge } from '@/entities/booking/status-badge';
 import { ReplacementForm } from '@/features/rental/replacement-form';
+import { RequestDecision } from '@/features/rental/request-decision';
 import { ReturnForm } from '@/features/rental/return-form';
 import { api } from '@/shared/api/http';
 import { formatDate, formatDateTime, formatPeriod, formatPrice, plural } from '@/shared/lib/format';
@@ -58,15 +59,17 @@ export function ManagerBookingPage() {
 
   if (error && !booking) {
     return (
-      <Message
-        title="Бронь не завантажилась"
-        action={<Button onClick={() => refetch()}>Спробувати ще раз</Button>}
-      >
+      <Message title="Бронь не завантажилась" action={<Button onClick={() => refetch()}>Спробувати ще раз</Button>}>
         {error.message}
       </Message>
     );
   }
-  if (!booking) return <p role="status" className="text-muted">Завантажуємо бронь…</p>;
+  if (!booking)
+    return (
+      <p role="status" className="text-muted">
+        Завантажуємо бронь…
+      </p>
+    );
 
   const { status, customer, costume, items, problems, replacements, daysOverdue, startDate, endDate } = booking;
   const isReplaceable = status === 'pending' || status === 'confirmed';
@@ -92,6 +95,11 @@ export function ManagerBookingPage() {
           <a href={`mailto:${customer.email}`} className="break-all underline">
             {customer.email}
           </a>
+          {customer.phone && (
+            <a href={`tel:${customer.phone}`} className="block underline">
+              {customer.phone}
+            </a>
+          )}
         </Fact>
         <Fact label="Костюм">
           <Link to={`/costumes/${costume.id}`} className="underline">
@@ -107,6 +115,20 @@ export function ManagerBookingPage() {
         </Fact>
       </dl>
 
+      {booking.requests
+        .filter((request) => request.status === 'pending')
+        .map((request) => (
+          <RequestDecision
+            key={request.id}
+            request={request}
+            items={items}
+            onReplace={(itemId) => {
+              setReplacing(itemId);
+              document.getElementById('items')?.scrollIntoView({ behavior: 'smooth' });
+            }}
+            onDecided={() => void queryClient.invalidateQueries({ queryKey: managerKey })}
+          />
+        ))}
       {action.isError && (
         <p role="alert" className="mt-5 rounded-2xl bg-accent/10 p-4 text-accent">
           {action.error.message}
@@ -149,7 +171,7 @@ export function ManagerBookingPage() {
       {status === 'issued' && <ReturnForm key={daysOverdue} booking={booking} onDone={show} />}
 
       {status !== 'issued' && (
-        <section className="mt-8">
+        <section id="items" className="mt-8">
           <h2 className="text-xl font-sans font-bold">Речі комплекту</h2>
           <ul className="mt-3 divide-y divide-line border-y border-line">
             {items.map((item) => {

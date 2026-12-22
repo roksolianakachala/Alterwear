@@ -21,7 +21,7 @@ export const managerBookingsQuerySchema = z.object({
 export const ITEM_PROBLEMS = ['repair', 'retired', 'overdue'] as const;
 
 export const managerBookingSchema = bookingSchema.extend({
-  customer: z.object({ fullName: z.string().nullable(), email: z.string() }),
+  customer: z.object({ fullName: z.string().nullable(), email: z.string(), phone: z.string().nullable() }),
   /** Скільки днів клієнт тримає костюм понад строк. */
   daysOverdue: z.number().int(),
   problems: z.array(z.object({ itemId: z.number().int(), problem: z.enum(ITEM_PROBLEMS) })),

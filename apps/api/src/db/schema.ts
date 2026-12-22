@@ -50,6 +50,7 @@ export const bookingStatus = pgEnum('booking_status', [
 
 export const replacementStatus = pgEnum('replacement_status', ['pending', 'accepted', 'declined', 'cancelled']);
 export const returnState = pgEnum('return_state', ['ok', 'damaged', 'lost']);
+export const requestKind = pgEnum('request_kind', ['extension', 'replacement']);
 export const reviewStatus = pgEnum('review_status', ['pending', 'published', 'rejected']);
 
 // Користувачі
@@ -59,8 +60,11 @@ export const profiles = pgTable('profiles', {
   id: uuid().primaryKey(),
   email: text().notNull(),
   fullName: text(),
+  phone: text(),
   role: userRole().notNull().default('client'),
   createdAt: createdAt(),
+  /** Клієнт видалив свої дані. Рядок лишається, бо на нього посилаються старі броні. */
+  deletedAt: timestamp({ withTimezone: true }),
 }).enableRLS();
 
 export const measurements = pgTable(
@@ -327,6 +331,38 @@ export const replacementRequests = pgTable(
   ],
 ).enableRLS();
 
+/** Прохання клієнта: продовжити оренду або замінити річ. */
+export const clientRequests = pgTable(
+  'client_requests',
+  {
+    id: id(),
+    bookingId: bigint({ mode: 'number' })
+      .notNull()
+      .references(() => bookings.id),
+    kind: requestKind().notNull(),
+    itemId: bigint({ mode: 'number' }).references(() => inventoryItems.id),
+    endDate: date(),
+    /** Доплата, яку бачив клієнт. Саме її й додамо до броні. */
+    extraPrice: integer(),
+    comment: text().notNull().default(''),
+    status: replacementStatus().notNull().default('pending'),
+    answer: text(),
+    createdAt: createdAt(),
+    decidedAt: timestamp({ withTimezone: true }),
+    decidedBy: uuid().references(() => profiles.id),
+  },
+  (t) => [
+    check(
+      'client_requests_kind',
+      sql`case ${t.kind} when 'extension' then ${t.endDate} is not null and ${t.extraPrice} >= 0 else ${t.itemId} is not null end`,
+    ),
+    index('client_requests_booking').on(t.bookingId),
+    uniqueIndex('client_requests_one_pending')
+      .on(t.bookingId, t.kind)
+      .where(sql`${t.status} = 'pending'`),
+  ],
+).enableRLS();
+
 /** Повернення костюма. Запізнення рахується від останнього дня оренди. */
 export const bookingReturns = pgTable(
   'booking_returns',
@@ -422,6 +458,27 @@ export const reviews = pgTable(
 
 // Системні
 
+export const notifications = pgTable(
+  'notifications',
+  {
+    id: id(),
+    profileId: uuid()
+      .notNull()
+      .references(() => profiles.id, { onDelete: 'cascade' }),
+    /** Одна подія дає людині одне сповіщення, навіть якщо обробник повторить роботу. */
+    dedupeKey: text().notNull(),
+    title: text().notNull(),
+    body: text().notNull(),
+    link: text(),
+    createdAt: createdAt(),
+    readAt: timestamp({ withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex('notifications_once').on(t.profileId, t.dedupeKey),
+    index('notifications_unread').on(t.profileId).where(sql`${t.readAt} is null`),
+  ],
+).enableRLS();
+
 /** Повторний запит із тим самим ключем отримує вже створену бронь. */
 export const idempotencyKeys = pgTable(
   'idempotency_keys',
@@ -439,7 +496,7 @@ export const idempotencyKeys = pgTable(
   (t) => [primaryKey({ columns: [t.customerId, t.key] })],
 ).enableRLS();
 
-/** Подія записується разом із бронню. Надсилати сповіщення за нею буде фоновий обробник. */
+/** Подія записується разом із бронню. Сповіщення за нею створює NotificationsJob. */
 export const outboxEvents = pgTable(
   'outbox_events',
   {
@@ -448,6 +505,10 @@ export const outboxEvents = pgTable(
     payload: jsonb().$type<Record<string, unknown>>().notNull(),
     createdAt: createdAt(),
     processedAt: timestamp({ withTimezone: true }),
+    /** Невдалу обробку повторюємо, щоразу рідше. */
+    attempts: integer().notNull().default(0),
+    nextAttemptAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    lastError: text(),
   },
   (t) => [index('outbox_events_unprocessed').on(t.id).where(sql`${t.processedAt} is null`)],
 ).enableRLS();

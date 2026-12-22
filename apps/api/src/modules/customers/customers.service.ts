@@ -1,6 +1,7 @@
-import { Inject, Injectable } from '@nestjs/common';
-import type { Measurements, Profile } from '@alterwear/shared';
-import { eq } from 'drizzle-orm';
+import { ConflictException, Inject, Injectable, UnauthorizedException } from '@nestjs/common';
+import type { AccountExport, Measurements, Profile, ProfileUpdate } from '@alterwear/shared';
+import { eq, sql } from 'drizzle-orm';
+import type { Identity } from '../../auth/token-verifier.js';
 import type { Database } from '../../db/client.js';
 import { DB } from '../../db/database.module.js';
 import { measurements, profiles } from '../../db/schema.js';
@@ -9,6 +10,7 @@ const profileColumns = {
   id: profiles.id,
   email: profiles.email,
   fullName: profiles.fullName,
+  phone: profiles.phone,
   role: profiles.role,
 };
 
@@ -19,16 +21,85 @@ const measurementColumns = {
   hips: measurements.hips,
 };
 
+type StoredProfile = Profile & { deletedAt: Date | null };
+const withoutDeletedAt = ({ id, email, fullName, phone, role }: StoredProfile): Profile => ({ id, email, fullName, phone, role });
+
 @Injectable()
 export class CustomersService {
   constructor(@Inject(DB) private readonly db: Database) {}
 
   /** Профіль з'являється під час першого запиту після реєстрації. */
-  async findOrCreate(identity: { id: string; email: string; fullName: string | null }): Promise<Profile> {
+  async findOrCreate({ issuedAt, ...identity }: Identity): Promise<Profile> {
     const existing = await this.find(identity.id);
-    if (existing) return existing;
-    await this.db.insert(profiles).values(identity).onConflictDoNothing();
-    return (await this.find(identity.id))!;
+    if (!existing) {
+      await this.db.insert(profiles).values(identity).onConflictDoNothing();
+    } else {
+      const { deletedAt } = existing;
+      if (!deletedAt) return withoutDeletedAt(existing);
+      // Старий токен видаленого акаунта ще якийсь час дійсний, але дані він не поверне.
+      if (issuedAt <= deletedAt) throw new UnauthorizedException('Акаунт видалено');
+      await this.db
+        .update(profiles)
+        .set({ ...identity, deletedAt: null })
+        .where(eq(profiles.id, identity.id));
+    }
+    return withoutDeletedAt((await this.find(identity.id))!);
+  }
+
+  async updateProfile(id: string, { fullName, phone }: ProfileUpdate): Promise<Profile> {
+    const [row] = await this.db
+      .update(profiles)
+      .set({ fullName, phone: phone || null })
+      .where(eq(profiles.id, id))
+      .returning(profileColumns);
+    return row!;
+  }
+
+  async export(profile: Profile): Promise<AccountExport> {
+    const { rows } = await this.db.execute<Omit<AccountExport, 'profile'>>(sql`
+      select
+        (select to_jsonb(m) - 'profile_id' from measurements m where m.profile_id = ${profile.id}) as "measurements",
+        (
+          select coalesce(jsonb_agg(to_jsonb(b) - 'customer_id' || jsonb_build_object(
+            'costume', c.title,
+            'review', (select to_jsonb(r) - 'moderated_by' from reviews r where r.booking_id = b.id),
+            'requests', (select coalesce(jsonb_agg(to_jsonb(q) - 'decided_by'), '[]') from client_requests q where q.booking_id = b.id)
+          ) order by b.id), '[]')
+          from bookings b join costumes c on c.id = b.costume_id where b.customer_id = ${profile.id}
+        ) as "bookings",
+        (
+          select coalesce(jsonb_agg(c.title order by f.created_at), '[]')
+          from favorites f join costumes c on c.id = f.costume_id where f.profile_id = ${profile.id}
+        ) as "favorites",
+        (select coalesce(jsonb_agg(to_jsonb(l) - 'profile_id' order by l.id), '[]') from saved_looks l where l.profile_id = ${profile.id}) as "looks",
+        (
+          select coalesce(jsonb_agg(jsonb_build_object('title', n.title, 'text', n.body, 'createdAt', n.created_at) order by n.id), '[]')
+          from notifications n where n.profile_id = ${profile.id}
+        ) as "notifications"`);
+    return { profile, ...rows[0]! };
+  }
+
+  /** Стирає особисті дані. Самі броні лишаються в обліку прокату, але вже без імені й контактів. */
+  async deleteAccount(profile: Profile): Promise<void> {
+    if (profile.role !== 'client') throw new ConflictException('Акаунт працівника видаляє адміністратор');
+    await this.db.transaction(async (tx) => {
+      // Те саме блокування бере бронювання, тож нова бронь не з'явиться посеред видалення.
+      await tx.execute(sql`select 1 from profiles where id = ${profile.id} for no key update`);
+      const { rows } = await tx.execute(sql`
+        select 1 from bookings
+        where customer_id = ${profile.id} and status in ('pending', 'confirmed', 'issued') limit 1`);
+      if (rows.length > 0) throw new ConflictException('Спершу завершіть або скасуйте активні бронювання');
+      for (const table of [sql`measurements`, sql`favorites`, sql`saved_looks`, sql`notifications`]) {
+        await tx.execute(sql`delete from ${table} where profile_id = ${profile.id}`);
+      }
+      await tx
+        .update(profiles)
+        .set({ email: '', fullName: null, phone: null, deletedAt: new Date() })
+        .where(eq(profiles.id, profile.id));
+      // У хмарі вхід зберігає та сама база Supabase, тому разом із даними зникає й він.
+      const { rows: auth } = await tx.execute<{ exists: boolean }>(sql`select to_regclass('auth.users') is not null as "exists"`);
+      if (auth[0]!.exists) await tx.execute(sql`delete from auth.users where id = ${profile.id}`);
+    });
   }
 
   async getMeasurements(profileId: string): Promise<Measurements | null> {
@@ -49,8 +120,11 @@ export class CustomersService {
     await this.db.delete(measurements).where(eq(measurements.profileId, profileId));
   }
 
-  private async find(id: string): Promise<Profile | undefined> {
-    const [row] = await this.db.select(profileColumns).from(profiles).where(eq(profiles.id, id));
+  private async find(id: string): Promise<StoredProfile | undefined> {
+    const [row] = await this.db
+      .select({ ...profileColumns, deletedAt: profiles.deletedAt })
+      .from(profiles)
+      .where(eq(profiles.id, id));
     return row;
   }
 }

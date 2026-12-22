@@ -1,6 +1,6 @@
-import type { Booking } from '@alterwear/shared';
+import { kyivDate, type Booking } from '@alterwear/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { describeItem } from '@/entities/booking/item-text';
 import { pictureOf } from '@/entities/costume/models';
@@ -9,6 +9,7 @@ import { SettlementSummary } from '@/entities/booking/settlement-summary';
 import { StatusBadge } from '@/entities/booking/status-badge';
 import { useSession } from '@/entities/session/session';
 import { HoldCountdown } from '@/features/booking/hold-countdown';
+import { ClientRequests } from '@/features/rental/client-requests';
 import { ReplacementDecision } from '@/features/rental/replacement-decision';
 import { ReviewForm } from '@/features/reviews/review-form';
 import { api, ApiError } from '@/shared/api/http';
@@ -23,6 +24,7 @@ export function BookingPage() {
   const queryClient = useQueryClient();
   const options = bookingOptions(userId, id);
   const { data: booking, error, refetch } = useQuery(options);
+  const [hasAgreed, setHasAgreed] = useState(false);
   usePageTitle(`Бронь №${id}`);
 
   const showUpdated = (updated: Booking) => {
@@ -63,7 +65,9 @@ export function BookingPage() {
       </p>
     );
 
-  const canCancel = ['hold', 'pending', 'confirmed'].includes(booking.status);
+  // У день видачі костюм уже зібрано, тому схвалену бронь скасовує лише менеджер.
+  const isTooLate = booking.status === 'confirmed' && booking.startDate <= kyivDate();
+  const canCancel = ['hold', 'pending', 'confirmed'].includes(booking.status) && !isTooLate;
   const cancel = () => {
     if (window.confirm('Скасувати бронь? Дати одразу стануть вільними для інших.')) action.mutate('cancel');
   };
@@ -81,9 +85,21 @@ export function BookingPage() {
             <p className="text-muted">Комплект тримаємо для вас ще</p>
             <HoldCountdown key={booking.id} secondsLeft={booking.holdSecondsLeft} onExpire={reload} />
           </div>
-          <Button disabled={action.isPending} onClick={() => action.mutate('confirm')}>
+          <Button disabled={action.isPending || !hasAgreed} onClick={() => action.mutate('confirm')}>
             Підтвердити бронь
           </Button>
+          <label className="flex w-full cursor-pointer items-start gap-3 border-t border-line pt-5">
+            <input
+              type="checkbox"
+              className="mt-1 size-5 shrink-0 accent-accent"
+              checked={hasAgreed}
+              onChange={(event) => setHasAgreed(event.target.checked)}
+            />
+            <span>
+              Погоджуюся з умовами: застава {formatPrice(booking.deposit)} повертається після огляду, за пошкодження й запізнення
+              прокат може утримати її частину. Скасувати безкоштовно можна до дня видачі.
+            </span>
+          </label>
         </section>
       )}
       {booking.status === 'pending' && (
@@ -149,6 +165,8 @@ export function BookingPage() {
               <dd className="text-2xl font-bold">{formatPrice(booking.deposit)}</dd>
             </div>
           </dl>
+          <ClientRequests booking={booking} onUpdated={showUpdated} />
+          {isTooLate && <p className="mt-6 text-muted">Сьогодні день видачі. Щоб скасувати бронь, зв’яжіться з прокатом.</p>}
           {canCancel && (
             <Button variant="secondary" className="mt-7" disabled={action.isPending} onClick={cancel}>
               Скасувати бронь

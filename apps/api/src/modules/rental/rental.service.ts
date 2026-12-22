@@ -19,10 +19,11 @@ import {
   itemIsOverdue,
   occupiedPeriod,
 } from '../inventory/infrastructure/availability.sql.js';
+import { recordEvent } from '../notifications/outbox.js';
 import { PostgresInventory } from '../inventory/infrastructure/postgres-inventory.js';
 
 type RentedItem = { id: number; name: string; isUsable: boolean };
-type LockedBooking = { id: number; customerId: string; status: BookingStatus; startDate: string; endDate: string; deposit: number };
+export type LockedBooking = { id: number; customerId: string; status: BookingStatus; startDate: string; endDate: string; deposit: number };
 
 /** Усе, що відбувається з комплектом після бронювання: заміна, видача, повернення. */
 @Injectable()
@@ -136,7 +137,11 @@ export class RentalService {
       await tx.execute(sql`
         insert into replacement_requests (booking_id, old_item_id, new_item_id, reason, created_by)
         values (${bookingId}, ${request.oldItemId}, ${request.newItemId}, ${request.reason}, ${manager.id})`);
-      await this.recordEvent(tx, 'replacement.proposed', { bookingId });
+      // Якщо заміни просив сам клієнт, пропозиція і є відповіддю.
+      await tx.execute(sql`
+        update client_requests set status = 'accepted', decided_at = now(), decided_by = ${manager.id}
+        where booking_id = ${bookingId} and item_id = ${request.oldItemId} and status = 'pending'`);
+      await recordEvent(tx, 'replacement.proposed', { bookingId });
     });
   }
 
@@ -165,7 +170,7 @@ export class RentalService {
 
       if (status === 'accepted') await this.swapItem(tx, bookingId, request.oldItemId, request.newItemId);
       await tx.execute(sql`update replacement_requests set status = ${status}, decided_at = now() where id = ${id}`);
-      await this.recordEvent(tx, `replacement.${status}`, { bookingId });
+      await recordEvent(tx, `replacement.${status}`, { bookingId });
     });
     return bookingId;
   }
@@ -224,7 +229,7 @@ export class RentalService {
     return rows;
   }
 
-  private inBooking(id: number, work: (tx: DatabaseExecutor, booking: LockedBooking) => Promise<void>): Promise<void> {
+  inBooking(id: number, work: (tx: DatabaseExecutor, booking: LockedBooking) => Promise<void>): Promise<void> {
     return this.db.transaction(async (tx) => {
       const state = await new PostgresBookingTransaction(tx).lockBooking(id);
       if (!state) throw new NotFoundException('Такої броні немає');
@@ -233,10 +238,6 @@ export class RentalService {
         from bookings where id = ${id}`);
       await work(tx, { ...state, ...rows[0]! });
     });
-  }
-
-  private async recordEvent(tx: DatabaseExecutor, type: string, payload: object) {
-    await tx.execute(sql`insert into outbox_events (type, payload) values (${type}, ${JSON.stringify(payload)}::jsonb)`);
   }
 }
 

@@ -1,0 +1,87 @@
+import type { BookingStatus } from '@alterwear/shared';
+
+export type BookingFacts = {
+  id: number;
+  customerId: string;
+  customer: string;
+  costume: string;
+  startDate: string;
+  endDate: string;
+  refund: number | null;
+};
+export type Message = { to: 'client' | 'managers'; title: string; body: string };
+export type OutboxEvent = {
+  type: string;
+  payload: { bookingId: number; status?: string; previous?: string; changedBy?: string | null; kind?: string; answer?: string };
+};
+
+const longDate = new Intl.DateTimeFormat('uk-UA', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+const day = (date: string) => longDate.format(new Date(date));
+const money = (kopecks: number) => `${Math.round(kopecks / 100).toLocaleString('uk-UA')} грн`;
+
+/** Що й кому сказати про подію. null означає, що сповіщення не потрібне. */
+export function messageFor({ type, payload }: OutboxEvent, booking: BookingFacts): Message | null {
+  const { costume, customer } = booking;
+  const client = (title: string, body: string): Message => ({ to: 'client', title, body });
+  const managers = (title: string, body: string): Message => ({ to: 'managers', title, body });
+  const about = `${customer}, «${costume}»`;
+
+  switch (type) {
+    case 'booking.status_changed': {
+      const byClient = payload.changedBy === booking.customerId;
+      // Резерв, який клієнт скасував до підтвердження, менеджер навіть не бачив.
+      if (byClient && payload.status === 'cancelled' && payload.previous === 'hold') return null;
+      const texts: Partial<Record<BookingStatus, Message>> = {
+        pending: managers('Нова бронь', `${about}, видача ${day(booking.startDate)}`),
+        confirmed: client('Бронь схвалено', `«${costume}» чекатиме на вас ${day(booking.startDate)}.`),
+        rejected: client('Бронь відхилено', `Прокат не зможе видати «${costume}». Спробуйте інші дати або інший костюм.`),
+        cancelled: byClient
+          ? managers('Клієнт скасував бронь', about)
+          : client('Бронь скасовано', `Менеджер скасував бронь костюма «${costume}».`),
+        issued: client('Костюм у вас', `Гарного свята! «${costume}» поверніть до ${day(booking.endDate)}.`),
+        returned: client(
+          'Костюм повернено',
+          `Застава до повернення: ${money(booking.refund ?? 0)}. Розкажіть, як вам «${costume}».`,
+        ),
+        expired: client('Час резерву минув', `«${costume}» знову вільний для всіх. Його можна забронювати ще раз.`),
+      };
+      return texts[payload.status as BookingStatus] ?? null;
+    }
+    case 'replacement.proposed':
+      return client(
+        'Менеджер пропонує заміну',
+        `Одну з речей костюма «${costume}» пропонують замінити. Погодьтеся або відмовтеся.`,
+      );
+    case 'replacement.accepted':
+      return managers('Клієнт погодився на заміну', about);
+    case 'replacement.declined':
+      return managers('Клієнт відмовився від заміни', about);
+    case 'request.created':
+      return managers(payload.kind === 'extension' ? 'Просять продовжити оренду' : 'Просять замінити річ', about);
+    case 'request.decided': {
+      const answer = payload.answer ? ` ${payload.answer}` : '';
+      if (payload.status === 'accepted')
+        return client('Оренду продовжено', `«${costume}» поверніть до ${day(booking.endDate)}.${answer}`);
+      return client(
+        payload.kind === 'extension' ? 'Продовжити оренду не вийде' : 'Замінити річ не вийде',
+        answer.trim() || `Менеджер відхилив прохання щодо костюма «${costume}».`,
+      );
+    }
+    default:
+      return null;
+  }
+}
+
+export type ReminderKind = 'issue' | 'return' | 'overdue';
+
+export function reminderFor(kind: ReminderKind, { costume, startDate, endDate }: BookingFacts): Message {
+  const texts = {
+    issue: { title: 'Скоро свято', body: `${day(startDate)} заберіть «${costume}» у прокаті.` },
+    return: { title: 'Час повертати костюм', body: `«${costume}» чекаємо до ${day(endDate)} включно.` },
+    overdue: {
+      title: 'Ви запізнюєтеся з поверненням',
+      body: `«${costume}» мали повернути ${day(endDate)}. Зв’яжіться з прокатом.`,
+    },
+  };
+  return { to: 'client', ...texts[kind] };
+}

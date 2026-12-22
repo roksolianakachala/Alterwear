@@ -1,7 +1,7 @@
 import type { Booking, BookingRequest, BookingStatus, Price, Size } from '@alterwear/shared';
 import type { InventoryReservationPort } from '../../inventory/application/inventory-reservation.port.js';
 
-export type BookingState = { id: number; customerId: string; status: BookingStatus };
+export type BookingState = { id: number; customerId: string; status: BookingStatus; startDate: string };
 
 export type Tariff = { dailyPrice: number; deposit: number; requiredTypes: number[]; optionalTypes: number[] };
 

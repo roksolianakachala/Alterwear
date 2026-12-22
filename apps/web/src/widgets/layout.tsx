@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
+import { Bell } from '@/entities/notification/bell';
 import { useProfile, useSession } from '@/entities/session/session';
 import { supabase } from '@/shared/api/supabase';
 
@@ -52,6 +53,10 @@ export function Layout() {
           <img src="/favicon.svg" alt="" width="36" height="36" />
           Alterwear
         </Link>
+        {/* order: на ноутбуці дзвіночок стоїть після меню, на телефоні перед кнопкою. */}
+        <div className="ml-auto lg:order-last lg:-ml-3">
+          <Bell />
+        </div>
         <button
           type="button"
           aria-expanded={isMenuOpen}
@@ -65,7 +70,7 @@ export function Layout() {
           id="menu"
           aria-label="Головне меню"
           onClick={() => setIsMenuOpen(false)}
-          className={`absolute inset-x-4 top-full flex-col rounded-2xl border border-line bg-surface p-2 shadow-2xl sm:left-auto sm:w-72 lg:static lg:-mr-3 lg:flex lg:w-auto lg:flex-row lg:items-center lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none ${isMenuOpen ? 'flex' : 'hidden'}`}
+          className={`absolute inset-x-4 top-full flex-col rounded-2xl border border-line bg-surface p-2 shadow-2xl sm:left-auto sm:w-72 lg:static lg:ml-auto lg:flex lg:w-auto lg:flex-row lg:items-center lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none ${isMenuOpen ? 'flex' : 'hidden'}`}
         >
           <NavLink to="/catalog" className={linkClass}>
             Каталог

@@ -70,7 +70,14 @@ export const bookingColumns = sql`
   (
     select json_build_object('rating', v.rating, 'text', v.text, 'status', v.status)
     from reviews v where v.booking_id = b.id
-  ) as "review"`;
+  ) as "review",
+  (
+    select coalesce(json_agg(json_build_object(
+      'id', q.id, 'kind', q.kind, 'status', q.status, 'itemId', q.item_id, 'endDate', to_char(q.end_date, 'YYYY-MM-DD'),
+      'extraPrice', q.extra_price, 'comment', q.comment, 'answer', q.answer
+    ) order by q.id desc), '[]')
+    from client_requests q where q.booking_id = b.id
+  ) as "requests"`;
 
 @Injectable()
 export class PostgresBookingStore implements BookingStore {
@@ -179,27 +186,38 @@ export class PostgresBookingTransaction implements BookingTransaction {
     // Два запити навмисно: статус читаємо вже після очікування на блокування.
     await this.tx.execute(sql`select 1 from bookings where id = ${id} for update`);
     const { rows } = await this.tx.execute<BookingState>(sql`
-      select b.id::int as "id", b.customer_id as "customerId", ${currentStatus} as "status"
+      select b.id::int as "id", b.customer_id as "customerId", ${currentStatus} as "status",
+        to_char(b.start_date, 'YYYY-MM-DD') as "startDate"
       from bookings b where b.id = ${id}`);
     return rows[0] ?? null;
   }
 
   async changeStatus(id: number, status: BookingState['status'], changedBy: string | null) {
-    await this.tx.execute(sql`update bookings set status = ${status}, hold_expires_at = null where id = ${id}`);
+    const { rows } = await this.tx.execute<{ previous: string }>(sql`
+      update bookings b set status = ${status}, hold_expires_at = null
+      from (select id, status from bookings where id = ${id}) old
+      where b.id = old.id returning old.status as "previous"`);
     if (status !== 'pending' && status !== 'confirmed') {
       await this.tx.execute(sql`
         update replacement_requests set status = 'cancelled', decided_at = now()
         where booking_id = ${id} and status = 'pending'`);
     }
-    await this.record(id, status, changedBy);
+    // Прохання, які після зміни статусу втратили сенс.
+    await this.tx.execute(sql`
+      update client_requests set status = 'cancelled', decided_at = now()
+      where booking_id = ${id} and status = 'pending' and not (
+        kind = 'replacement' and ${status} in ('pending', 'confirmed')
+        or kind = 'extension' and ${status} in ('confirmed', 'issued')
+      )`);
+    await this.record(id, status, changedBy, rows[0]?.previous);
   }
 
   /** Історія та подія для сповіщень зберігаються в тій самій транзакції, тому не загубляться. */
-  private async record(bookingId: number, status: BookingState['status'], changedBy: string | null) {
+  private async record(bookingId: number, status: BookingState['status'], changedBy: string | null, previous?: string) {
     await this.tx.execute(sql`
       insert into booking_status_history (booking_id, status, changed_by) values (${bookingId}, ${status}, ${changedBy})`);
     await this.tx.execute(sql`
       insert into outbox_events (type, payload)
-      values ('booking.status_changed', ${JSON.stringify({ bookingId, status })}::jsonb)`);
+      values ('booking.status_changed', ${JSON.stringify({ bookingId, status, previous, changedBy })}::jsonb)`);
   }
 }

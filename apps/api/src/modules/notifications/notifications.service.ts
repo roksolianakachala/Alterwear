@@ -1,0 +1,105 @@
+import { Inject, Injectable } from '@nestjs/common';
+import type { Notification, Notifications } from '@alterwear/shared';
+import { sql, type SQL } from 'drizzle-orm';
+import type { Database, DatabaseExecutor } from '../../db/client.js';
+import { DB } from '../../db/database.module.js';
+import { messageFor, reminderFor, type BookingFacts, type Message, type OutboxEvent, type ReminderKind } from './messages.js';
+
+const LIST_SIZE = 50;
+const BATCH_SIZE = 50;
+const MAX_ATTEMPTS = 8;
+const today = sql`(now() at time zone 'Europe/Kyiv')::date`;
+
+const bookingFacts = sql`
+  b.id::int as "id", b.customer_id as "customerId", coalesce(p.full_name, p.email) as "customer", c.title as "costume",
+  to_char(b.start_date, 'YYYY-MM-DD') as "startDate", to_char(b.end_date, 'YYYY-MM-DD') as "endDate",
+  (
+    select b.deposit - ret.late_fee - coalesce((select sum(cr.charge) from condition_reports cr where cr.booking_id = b.id), 0)
+    from booking_returns ret where ret.booking_id = b.id
+  )::int as "refund"
+  from bookings b join profiles p on p.id = b.customer_id join costumes c on c.id = b.costume_id`;
+
+const reminders: { kind: ReminderKind; when: SQL }[] = [
+  { kind: 'issue', when: sql`b.status = 'confirmed' and b.start_date = ${today} + 1` },
+  {
+    kind: 'return',
+    when: sql`b.status = 'issued' and b.end_date between ${today} and ${today} + 1 and b.start_date < b.end_date`,
+  },
+  { kind: 'overdue', when: sql`b.status = 'issued' and b.end_date < ${today}` },
+];
+
+@Injectable()
+export class NotificationsService {
+  constructor(@Inject(DB) private readonly db: Database) {}
+
+  async list(profileId: string): Promise<Notifications> {
+    const [items, unread] = await Promise.all([
+      this.db.execute<Notification>(sql`
+        select id::int as "id", title as "title", body as "text", link as "link",
+          read_at is not null as "isRead", created_at as "createdAt"
+        from notifications where profile_id = ${profileId} order by id desc limit ${LIST_SIZE}`),
+      this.db.execute<{ count: number }>(sql`
+        select count(*)::int as count from notifications where profile_id = ${profileId} and read_at is null`),
+    ]);
+    return { unread: unread.rows[0]!.count, items: items.rows };
+  }
+
+  async markRead(profileId: string, upTo: number): Promise<void> {
+    await this.db.execute(sql`
+      update notifications set read_at = now() where profile_id = ${profileId} and read_at is null and id <= ${upTo}`);
+  }
+
+  /** Обробляє чергу подій. Подія, що не вдалася, не затримує інших: її повторимо пізніше. */
+  async processEvents(): Promise<number> {
+    const { rows } = await this.db.execute<{ id: number }>(sql`
+      select id::int as id from outbox_events
+      where processed_at is null and attempts < ${MAX_ATTEMPTS} and next_attempt_at <= now()
+      order by id limit ${BATCH_SIZE}`);
+    for (const { id } of rows) {
+      try {
+        await this.db.transaction((tx) => this.processEvent(tx, id));
+      } catch (error) {
+        // Пауза подвоюється: 1, 2, 4 хвилини й далі.
+        await this.db.execute(sql`
+          update outbox_events
+          set next_attempt_at = now() + make_interval(mins => power(2, attempts)::int), attempts = attempts + 1,
+            last_error = ${String(error).slice(0, 500)}
+          where id = ${id}`);
+      }
+    }
+    return rows.length;
+  }
+
+  /** Одне нагадування кожного виду на бронь і дату: після продовження оренди нагадаємо ще раз. */
+  async remind(): Promise<void> {
+    for (const { kind, when } of reminders) {
+      const { rows } = await this.db.execute<BookingFacts>(sql`select ${bookingFacts} where ${when}`);
+      for (const booking of rows) {
+        const date = kind === 'issue' ? booking.startDate : booking.endDate;
+        await this.send(this.db, booking, reminderFor(kind, booking), `${kind}:${booking.id}:${date}`);
+      }
+    }
+  }
+
+  private async processEvent(tx: DatabaseExecutor, id: number) {
+    // skip locked: дві копії сервера не візьмуть ту саму подію.
+    const { rows } = await tx.execute<OutboxEvent>(sql`
+      select type, payload from outbox_events where id = ${id} and processed_at is null for update skip locked`);
+    if (!rows[0]) return;
+    const { rows: bookings } = await tx.execute<BookingFacts>(sql`
+      select ${bookingFacts} where b.id = ${rows[0].payload.bookingId}`);
+    const message = bookings[0] && messageFor(rows[0], bookings[0]);
+    if (message) await this.send(tx, bookings[0]!, message, `event:${id}`);
+    await tx.execute(sql`update outbox_events set processed_at = now() where id = ${id}`);
+  }
+
+  private async send(tx: DatabaseExecutor, booking: BookingFacts, { to, title, body }: Message, dedupeKey: string) {
+    const isClient = to === 'client';
+    await tx.execute(sql`
+      insert into notifications (profile_id, dedupe_key, title, body, link)
+      select id, ${dedupeKey}, ${title}, ${body}, ${`${isClient ? '' : '/manager'}/bookings/${booking.id}`}
+      from profiles
+      where deleted_at is null and ${isClient ? sql`id = ${booking.customerId}` : sql`role = 'manager'`}
+      on conflict (profile_id, dedupe_key) do nothing`);
+  }
+}

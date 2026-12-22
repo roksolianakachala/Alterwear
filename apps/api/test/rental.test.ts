@@ -265,7 +265,7 @@ describe('заміна деталі', () => {
   });
 
   it('скасування броні закриває пропозицію', async () => {
-    const { client, id, items } = await booked();
+    const { client, id, items } = await booked(addDays(today, 3), addDays(today, 3));
     const [best] = await options(id, items[0]!.id);
     await manager.post(`/bookings/${id}/replacements`, { oldItemId: items[0]!.id, newItemId: best!.id, reason: 'Причина' }).expect(200);
     const { body } = await client.patch(`/bookings/${id}/status`, { status: 'cancelled' }).expect(200);

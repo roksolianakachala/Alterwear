@@ -5,6 +5,7 @@ import { createBrowserRouter, Navigate, RouterProvider } from 'react-router';
 import { RequireManager } from '@/entities/session/require-manager';
 import { RequireSession } from '@/entities/session/require-session';
 import { SessionProvider } from '@/entities/session/session';
+import { AccountPage } from '@/pages/account-page';
 import { BookingPage } from '@/pages/booking-page';
 import { BookingsPage } from '@/pages/bookings-page';
 import { CatalogPage } from '@/pages/catalog-page';
@@ -21,7 +22,9 @@ import { ManagerItemsPage } from '@/pages/manager-items-page';
 import { ManagerReviewsPage } from '@/pages/manager-reviews-page';
 import { MatchingPage } from '@/pages/matching-page';
 import { MeasurementsPage } from '@/pages/measurements-page';
+import { NewPasswordPage } from '@/pages/new-password-page';
 import { NotFoundPage } from '@/pages/not-found-page';
+import { NotificationsPage } from '@/pages/notifications-page';
 import { ApiError } from '@/shared/api/http';
 import { AccountLayout } from '@/widgets/account-layout';
 import { Layout } from '@/widgets/layout';
@@ -49,6 +52,7 @@ const router = createBrowserRouter([
       { path: 'matching', element: <MatchingPage /> },
       { path: 'constructor', element: <ConstructorPage /> },
       { path: 'login', element: <LoginPage /> },
+      { path: 'new-password', element: <NewPasswordPage /> },
       {
         element: <RequireSession />,
         children: [
@@ -59,6 +63,8 @@ const router = createBrowserRouter([
               { path: 'favorites', element: <FavoritesPage /> },
               { path: 'looks', element: <LooksPage /> },
               { path: 'measurements', element: <MeasurementsPage /> },
+              { path: 'notifications', element: <NotificationsPage /> },
+              { path: 'account', element: <AccountPage /> },
             ],
           },
           { path: 'bookings/:id', element: <BookingPage /> },

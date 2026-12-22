@@ -2,13 +2,19 @@ import { Body, Controller, Get, HttpCode, Inject, Param, ParseIntPipe, Patch, Po
 import { ApiBearerAuth, ApiBody, ApiConflictResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import {
   bookingSchema,
+  clientRequestDecisionSchema,
+  extensionOptionsSchema,
   managerBookingDetailsSchema,
+  newClientRequestSchema,
   replacementDecisionSchema,
   replacementOptionSchema,
   replacementRequestSchema,
   returnRequestSchema,
   type Booking,
+  type ClientRequestDecision,
+  type ExtensionOptions,
   type ManagerBookingDetails,
+  type NewClientRequest,
   type Profile,
   type ReplacementDecision,
   type ReplacementOption,
@@ -18,6 +24,7 @@ import {
 import { CurrentUser, RequireRole } from '../../auth/decorators.js';
 import { openApi, ZodPipe } from '../../common/zod.js';
 import { BookingService } from '../booking/application/booking.service.js';
+import { ClientRequestsService } from './client-requests.service.js';
 import { ManagerQueries } from './manager.queries.js';
 import { RentalService } from './rental.service.js';
 
@@ -29,6 +36,7 @@ export class RentalController {
     @Inject(RentalService) private readonly rental: RentalService,
     @Inject(ManagerQueries) private readonly queries: ManagerQueries,
     @Inject(BookingService) private readonly bookings: BookingService,
+    @Inject(ClientRequestsService) private readonly requests: ClientRequestsService,
   ) {}
 
   @RequireRole('manager')
@@ -77,6 +85,38 @@ export class RentalController {
   ): Promise<ManagerBookingDetails> {
     await this.rental.proposeReplacement(user, id, request);
     return this.queries.booking(id);
+  }
+
+  /** До яких днів можна продовжити оренду та скільки це коштує. */
+  @Get('bookings/:id/extension')
+  @ApiOkResponse({ schema: openApi(extensionOptionsSchema) })
+  extensionOptions(@CurrentUser() user: Profile, @Param('id', ParseIntPipe) id: number): Promise<ExtensionOptions> {
+    return this.requests.extensionOptions(user, id);
+  }
+
+  /** Клієнт просить продовжити оренду або замінити річ. */
+  @Post('bookings/:id/requests')
+  @HttpCode(200)
+  @ApiBody({ schema: openApi(newClientRequestSchema, 'input') })
+  @ApiOkResponse({ schema: openApi(bookingSchema) })
+  async createRequest(
+    @CurrentUser() user: Profile,
+    @Param('id', ParseIntPipe) id: number,
+    @Body(new ZodPipe(newClientRequestSchema)) request: NewClientRequest,
+  ): Promise<Booking> {
+    await this.requests.create(user, id, request);
+    return this.bookings.findOne(user, id);
+  }
+
+  @Patch('requests/:id')
+  @ApiBody({ schema: openApi(clientRequestDecisionSchema, 'input') })
+  @ApiOkResponse({ schema: openApi(bookingSchema) })
+  async decideRequest(
+    @CurrentUser() user: Profile,
+    @Param('id', ParseIntPipe) id: number,
+    @Body(new ZodPipe(clientRequestDecisionSchema)) decision: ClientRequestDecision,
+  ): Promise<Booking> {
+    return this.bookings.findOne(user, await this.requests.decide(user, id, decision));
   }
 
   /** Клієнт погоджує або відхиляє заміну, менеджер може її відкликати. */

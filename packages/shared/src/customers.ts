@@ -20,6 +20,7 @@ export const profileSchema = z.object({
   id: z.uuid(),
   email: z.string(),
   fullName: z.string().nullable(),
+  phone: z.string().nullable(),
   role: z.enum(ROLES),
 });
 

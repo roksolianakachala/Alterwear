@@ -1,8 +1,17 @@
-import { NavLink } from 'react-router';
+import { useEffect, useRef } from 'react';
+import { NavLink, useLocation } from 'react-router';
 
 export function Tabs({ label, links }: { label: string; links: { to: string; label: string }[] }) {
+  const nav = useRef<HTMLElement>(null);
+  const { pathname } = useLocation();
+  // На телефоні вкладки не вміщаються, тож показуємо відкриту.
+  useEffect(() => {
+    const active = nav.current?.querySelector<HTMLElement>('[aria-current=page]');
+    if (active) nav.current!.scrollLeft = active.offsetLeft - (nav.current!.clientWidth - active.offsetWidth) / 2;
+  }, [pathname]);
+
   return (
-    <nav aria-label={label} className="mb-8 flex gap-1 overflow-x-auto border-b border-line">
+    <nav ref={nav} aria-label={label} className="relative mb-8 flex gap-1 overflow-x-auto border-b border-line">
       {links.map((link) => (
         <NavLink
           key={link.to}

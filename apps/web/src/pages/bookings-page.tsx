@@ -1,3 +1,4 @@
+import type { Booking } from '@alterwear/shared';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { bookingsOptions } from '@/entities/booking/queries';
@@ -8,6 +9,8 @@ import { formatPeriod, formatPrice } from '@/shared/lib/format';
 import { usePageTitle } from '@/shared/lib/use-page-title';
 import { Button, buttonClass } from '@/shared/ui/button';
 import { Message } from '@/shared/ui/message';
+
+const isActive = ({ status }: Booking) => ['hold', 'pending', 'confirmed', 'issued'].includes(status);
 
 export function BookingsPage() {
   usePageTitle('Мої бронювання');
@@ -37,6 +40,23 @@ export function BookingsPage() {
           Виберіть костюм і дати, а тут з’явиться ваша бронь.
         </Message>
       ) : (
+        <>
+          <BookingList title="Зараз" bookings={bookings.filter(isActive)} empty="Активних броней немає" />
+          <BookingList title="Історія" bookings={bookings.filter((booking) => !isActive(booking))} />
+        </>
+      )}
+    </div>
+  );
+}
+
+function BookingList({ title, bookings, empty }: { title: string; bookings: Booking[]; empty?: string }) {
+  if (bookings.length === 0 && !empty) return null;
+  return (
+    <section className="mb-10">
+      <h2 className="mb-3 text-3xl">{title}</h2>
+      {bookings.length === 0 ? (
+        <p className="text-muted">{empty}</p>
+      ) : (
         <ul className="divide-y divide-line border-y border-line">
           {bookings.map((booking) => (
             <li key={booking.id} className="relative flex items-center gap-4 py-4 sm:gap-6">
@@ -65,6 +85,6 @@ export function BookingsPage() {
           ))}
         </ul>
       )}
-    </div>
+    </section>
   );
 }

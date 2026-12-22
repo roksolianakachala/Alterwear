@@ -6,6 +6,8 @@ const links = [
   { to: '/favorites', label: 'Обране' },
   { to: '/looks', label: 'Мої образи' },
   { to: '/measurements', label: 'Мірки' },
+  { to: '/notifications', label: 'Сповіщення' },
+  { to: '/account', label: 'Мої дані' },
 ];
 
 export function AccountLayout() {

@@ -85,12 +85,14 @@ export function ManagerBookingsPage() {
 }
 
 function BookingRow({ booking }: { booking: ManagerBooking }) {
-  const { id, costume, customer, status, startDate, endDate, totalPrice, daysOverdue, problems, replacements } = booking;
+  const { id, costume, customer, status, startDate, endDate, totalPrice, daysOverdue, problems, replacements, requests } =
+    booking;
   const today = kyivDate();
   const isWaiting = replacements.some((replacement) => replacement.status === 'pending');
   const notes = [
     daysOverdue > 0 && `Запізнення: ${plural(daysOverdue, 'день', 'дні', 'днів')}`,
     problems.length > 0 && 'Потрібна заміна речі',
+    requests.some((request) => request.status === 'pending') && 'Прохання від клієнта',
   ].filter(Boolean);
   return (
     <li className="relative grid gap-x-6 gap-y-2 py-4 sm:grid-cols-[1fr_12rem_auto] sm:items-center">
