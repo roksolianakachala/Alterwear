@@ -1,9 +1,11 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import { useProfile, useSession } from '@/entities/session/session';
 import { supabase } from '@/shared/api/supabase';
 
-const linkClass = 'rounded-full px-3 py-2.5 font-semibold transition hover:bg-ink/10 aria-[current=page]:bg-ink/10 sm:px-4';
+// На телефоні й планшеті це рядки меню, на ноутбуці кнопки в шапці.
+const linkClass =
+  'rounded-lg px-4 py-3 text-left text-lg font-semibold transition hover:bg-ink/10 aria-[current=page]:bg-ink/10 lg:rounded-full lg:py-2.5 lg:text-base';
 
 function AccountLinks() {
   const { status } = useSession();
@@ -38,6 +40,7 @@ function AccountLinks() {
 
 export function Layout() {
   const { pathname } = useLocation();
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [pathname]);
@@ -47,12 +50,26 @@ export function Layout() {
       <a href="#main" className="sr-only focus:not-sr-only focus:p-3">
         Перейти до вмісту
       </a>
-      <header className="relative z-10 mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-x-4 px-4 py-4 sm:px-6">
+      <header className="relative z-10 mx-auto flex w-full max-w-7xl items-center justify-between gap-x-4 px-4 py-4 sm:px-6">
         <Link to="/" className="flex items-center gap-2.5 py-1 font-display text-lg font-bold">
           <img src="/favicon.svg" alt="" width="36" height="36" />
           Alterwear
         </Link>
-        <nav aria-label="Головне меню" className="-mr-3 flex flex-wrap items-center text-sm sm:text-base">
+        <button
+          type="button"
+          aria-expanded={isMenuOpen}
+          aria-controls="menu"
+          onClick={() => setIsMenuOpen(!isMenuOpen)}
+          className="min-h-11 rounded-lg border border-line bg-ground/70 px-4 font-semibold lg:hidden"
+        >
+          {isMenuOpen ? 'Закрити' : 'Меню'}
+        </button>
+        <nav
+          id="menu"
+          aria-label="Головне меню"
+          onClick={() => setIsMenuOpen(false)}
+          className={`absolute inset-x-4 top-full flex-col rounded-2xl border border-line bg-surface p-2 shadow-2xl sm:left-auto sm:w-72 lg:static lg:-mr-3 lg:flex lg:w-auto lg:flex-row lg:items-center lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none ${isMenuOpen ? 'flex' : 'hidden'}`}
+        >
           <NavLink to="/catalog" className={linkClass}>
             Каталог
           </NavLink>

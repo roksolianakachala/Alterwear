@@ -18,86 +18,99 @@ export function CatalogFilters({ filters }: { filters: ReturnType<typeof useCata
   const { params, update, error } = filters;
   const themes = useQuery(themesOptions);
   const value = (key: string) => params.get(key) ?? '';
+  const [isOpen, setIsOpen] = useState(false);
+  const active = ['theme', 'maxPrice', 'size', 'from'].filter((key) => params.has(key)).length;
 
   return (
     <form role="search" onSubmit={(event) => event.preventDefault()} className="space-y-6">
       <SearchInput value={value('q')} onChange={(q) => update({ q }, { replace: true })} />
-      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-1">
-        <label>
-          <span className={labelClass}>Тематика</span>
-          <select className={inputClass} value={value('theme')} onChange={(e) => update({ theme: e.target.value })}>
-            <option value="">Усі</option>
-            {themes.data?.map((theme) => (
-              <option key={theme.slug} value={theme.slug}>
-                {theme.name}
-              </option>
+      <button
+        type="button"
+        aria-expanded={isOpen}
+        aria-controls="filters"
+        onClick={() => setIsOpen(!isOpen)}
+        className="min-h-11 w-full rounded-xl border border-line px-4 font-semibold sm:hidden"
+      >
+        {isOpen ? 'Сховати фільтри' : active > 0 ? `Фільтри: ${active}` : 'Фільтри'}
+      </button>
+      <div id="filters" className={`space-y-6 sm:block ${isOpen ? '' : 'hidden'}`}>
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-1">
+          <label>
+            <span className={labelClass}>Тематика</span>
+            <select className={inputClass} value={value('theme')} onChange={(e) => update({ theme: e.target.value })}>
+              <option value="">Усі</option>
+              {themes.data?.map((theme) => (
+                <option key={theme.slug} value={theme.slug}>
+                  {theme.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            <span className={labelClass}>Ціна за добу</span>
+            <select className={inputClass} value={value('maxPrice')} onChange={(e) => update({ maxPrice: e.target.value })}>
+              {priceOptions.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <fieldset>
+          <legend className={labelClass}>Розмір</legend>
+          <div className="flex flex-wrap gap-2">
+            {SIZES.map((size) => (
+              <button
+                key={size}
+                type="button"
+                aria-pressed={value('size') === size}
+                onClick={() => update({ size: value('size') === size ? '' : size })}
+                className="size-11 rounded-full border border-line bg-surface font-semibold transition hover:border-ink aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-ground"
+              >
+                {size}
+              </button>
             ))}
-          </select>
-        </label>
-        <label>
-          <span className={labelClass}>Ціна за добу</span>
-          <select className={inputClass} value={value('maxPrice')} onChange={(e) => update({ maxPrice: e.target.value })}>
-            {priceOptions.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </label>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend className={labelClass}>Вільний на дати</legend>
+          <div className="grid gap-3 min-[22.5rem]:grid-cols-2 lg:grid-cols-1">
+            <label className="text-sm text-muted">
+              Видача
+              <input
+                type="date"
+                className={`${inputClass} text-ink`}
+                min={kyivDate()}
+                value={value('from')}
+                onChange={(e) => {
+                  const from = e.target.value;
+                  // Щойно вибрано початок, пропонуємо одну добу. Кінець можна змінити.
+                  update({ from, to: from && value('to') >= from ? value('to') : from });
+                }}
+              />
+            </label>
+            <label className="text-sm text-muted">
+              Повернення
+              <input
+                type="date"
+                className={`${inputClass} text-ink`}
+                min={value('from') || kyivDate()}
+                value={value('to')}
+                onChange={(e) => {
+                  const to = e.target.value;
+                  update({ to, from: to ? value('from') || to : '' });
+                }}
+              />
+            </label>
+          </div>
+          {error && (
+            <p role="alert" className="mt-2 text-sm text-accent">
+              {error}
+            </p>
+          )}
+        </fieldset>
       </div>
-      <fieldset>
-        <legend className={labelClass}>Розмір</legend>
-        <div className="flex flex-wrap gap-2">
-          {SIZES.map((size) => (
-            <button
-              key={size}
-              type="button"
-              aria-pressed={value('size') === size}
-              onClick={() => update({ size: value('size') === size ? '' : size })}
-              className="size-11 rounded-full border border-line bg-surface font-semibold transition hover:border-ink aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-ground"
-            >
-              {size}
-            </button>
-          ))}
-        </div>
-      </fieldset>
-      <fieldset>
-        <legend className={labelClass}>Вільний на дати</legend>
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-1">
-          <label className="text-sm text-muted">
-            Видача
-            <input
-              type="date"
-              className={`${inputClass} text-ink`}
-              min={kyivDate()}
-              value={value('from')}
-              onChange={(e) => {
-                const from = e.target.value;
-                // Щойно вибрано початок, пропонуємо одну добу. Кінець можна змінити.
-                update({ from, to: from && value('to') >= from ? value('to') : from });
-              }}
-            />
-          </label>
-          <label className="text-sm text-muted">
-            Повернення
-            <input
-              type="date"
-              className={`${inputClass} text-ink`}
-              min={value('from') || kyivDate()}
-              value={value('to')}
-              onChange={(e) => {
-                const to = e.target.value;
-                update({ to, from: to ? value('from') || to : '' });
-              }}
-            />
-          </label>
-        </div>
-        {error && (
-          <p role="alert" className="mt-2 text-sm text-accent">
-            {error}
-          </p>
-        )}
-      </fieldset>
     </form>
   );
 }

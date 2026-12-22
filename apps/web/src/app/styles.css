@@ -26,10 +26,24 @@
   --radius-3xl: 0.75rem;
 }
 
+/* Текст і костюм поруч: ноутбук, планшет або телефон, повернутий боком. */
+@custom-variant wide (@media (min-aspect-ratio: 1/1) and (min-width: 40rem));
+
 @layer base {
   :root {
     color-scheme: dark;
     --header: 4.75rem;
+  }
+  /* На великих моніторах увесь інтерфейс трохи більший. */
+  @media (min-width: 110rem) {
+    :root {
+      font-size: 112.5%;
+    }
+  }
+  @media (min-width: 150rem) {
+    :root {
+      font-size: 137.5%;
+    }
   }
   body {
     @apply bg-ground font-sans text-ink antialiased;

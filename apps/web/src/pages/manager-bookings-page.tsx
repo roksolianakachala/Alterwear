@@ -39,7 +39,7 @@ export function ManagerBookingsPage() {
         <SearchBox
           key={q}
           label="Пошук броні"
-          placeholder="Номер, ім’я або пошта"
+          placeholder="Номер чи клієнт"
           value={q}
           onSearch={(value) => update({ q: value })}
         />

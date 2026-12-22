@@ -20,7 +20,7 @@ export function CatalogPage() {
   return (
     <>
       <h1 className="mt-6 text-3xl sm:text-4xl">Каталог костюмів</h1>
-      <div className="mt-8 grid items-start gap-10 lg:grid-cols-[17rem_1fr]">
+      <div className="mt-6 grid items-start gap-6 lg:mt-8 lg:gap-10 lg:grid-cols-[17rem_1fr]">
         <aside className="lg:sticky lg:top-6">
           <CatalogFilters filters={filters} />
         </aside>

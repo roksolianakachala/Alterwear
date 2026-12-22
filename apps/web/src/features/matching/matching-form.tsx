@@ -75,7 +75,7 @@ export function MatchingForm({ initial, savedMeasurements, themes, colors, isPen
     <form onSubmit={handleSubmit(submit)} noValidate className="space-y-6">
       <fieldset>
         <legend className="mb-2 font-semibold">Коли потрібен костюм</legend>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid gap-3 min-[22.5rem]:grid-cols-2">
           <Field
             label="Видача"
             type="date"

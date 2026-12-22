@@ -45,7 +45,7 @@ export function ManagerItemsPage() {
               </option>
             ))}
           </select>
-          <SearchBox key={q} label="Пошук речі" placeholder="Назва, код або колір" value={q} onSearch={(value) => update({ q: value })} />
+          <SearchBox key={q} label="Пошук речі" placeholder="Назва чи код" value={q} onSearch={(value) => update({ q: value })} />
         </div>
       </div>
       <div className="mt-6">
@@ -91,7 +91,7 @@ function ItemRow({ item }: { item: InventoryItem }) {
         : [{ condition: 'available', label: 'Повернути в прокат' }];
 
   return (
-    <li className="grid gap-x-6 gap-y-1 py-4 sm:grid-cols-[1fr_16rem_auto] sm:items-center">
+    <li className="grid gap-x-6 gap-y-1 py-4 md:grid-cols-[minmax(0,1fr)_14rem_auto] md:items-center">
       <div>
         <p className="font-semibold">{item.name}</p>
         <p className="text-sm text-muted">{describeItem(item)}</p>
@@ -118,7 +118,7 @@ function ItemRow({ item }: { item: InventoryItem }) {
           </p>
         )}
       </div>
-      <div className="flex gap-5 sm:w-56 sm:justify-end">
+      <div className="flex gap-5 md:w-56 md:justify-end">
         {actions.map(({ condition, label }) => (
           <button
             key={condition}

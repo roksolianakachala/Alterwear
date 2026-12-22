@@ -424,7 +424,8 @@ export function createShowroom(canvas: HTMLCanvasElement, isStill: boolean): Sho
     dustGeometry.attributes.position!.needsUpdate = true;
 
     const amount = smooth(shown);
-    const isWide = width > 900;
+    // Така сама умова, як у варіанта wide у styles.css.
+    const isWide = width >= 640 && width >= height;
     const distance = isWide ? mix(4.35, 3.7, amount) : mix(6.3, 5.7, amount);
     camera.position.set(pointer.x * 0.14, 1.28 + pointer.y * 0.06, distance);
     camera.lookAt(0, 0.98, 0);
