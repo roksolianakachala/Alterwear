@@ -1,1 +1,75 @@
-hello alterwear
+# Alterwear
+
+Вебсервіс прокату костюмів. Костюм тут є комплектом із окремих речей, і кожна річ має свій розмір, стан і календар зайнятості.
+
+## Технології
+
+- **Сайт:** React, Vite, Tailwind CSS, TanStack Query, React Hook Form
+- **Сервер:** NestJS, Drizzle ORM, Swagger
+- **База та вхід:** PostgreSQL і Supabase Auth
+- **Спільне:** TypeScript, схеми Zod, pnpm workspaces
+
+## Перший запуск
+
+Потрібні Node.js 24 або новіший і pnpm (`npm install -g pnpm`).
+
+```powershell
+pnpm install
+Copy-Item apps/api/.env.example apps/api/.env
+Copy-Item apps/web/.env.example apps/web/.env
+```
+
+База працює в окремому терміналі. Docker не потрібен.
+
+```powershell
+pnpm db:start
+```
+
+У другому терміналі створіть таблиці, додайте тестові дані й запустіть сайт із сервером:
+
+```powershell
+pnpm db:migrate
+pnpm db:seed
+pnpm dev
+```
+
+- Сайт: http://localhost:5173
+- Документація API: http://localhost:3000/api/docs
+
+Надалі вистачає `pnpm db:start` і `pnpm dev`.
+
+## Вхід через Supabase
+
+Без цих налаштувань працює все, крім входу.
+
+1. Створіть проєкт на https://supabase.com.
+2. Впишіть Project URL у `SUPABASE_URL` (`apps/api/.env`) та `VITE_SUPABASE_URL` (`apps/web/.env`).
+3. Впишіть ключ Publishable у `VITE_SUPABASE_PUBLISHABLE_KEY` (`apps/web/.env`).
+4. У Supabase відкрийте Authentication, URL Configuration і вкажіть Site URL `http://localhost:5173`.
+5. Перезапустіть `pnpm dev`.
+
+Щоб зробити користувача менеджером, змініть його роль у таблиці `profiles`:
+
+```sql
+update profiles set role = 'manager' where email = 'name@example.com';
+```
+
+## Команди
+
+| Команда | Що робить |
+| --- | --- |
+| `pnpm dev` | Запускає сайт і сервер для розробки |
+| `pnpm build` | Збирає проєкт |
+| `pnpm start` | Запускає зібраний сервер |
+| `pnpm test` | Запускає тести на окремій тимчасовій базі |
+| `pnpm lint`, `pnpm typecheck` | Перевіряють код |
+| `pnpm db:generate` | Створює міграцію після зміни `schema.ts` |
+
+## Структура
+
+```
+apps/web/src      app, pages, widgets, features, entities, shared (Feature-Sliced Design)
+apps/api/src      auth, db, health, modules (модульний моноліт)
+apps/api/drizzle  SQL-міграції
+packages/shared   схеми Zod, спільні для сайту й сервера
+```
