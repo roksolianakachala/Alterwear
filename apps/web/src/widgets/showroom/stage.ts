@@ -1,11 +1,11 @@
 import {
   ACESFilmicToneMapping,
   AdditiveBlending,
+  BackSide,
   BoxGeometry,
   BufferAttribute,
   BufferGeometry,
   CanvasTexture,
-  CatmullRomCurve3,
   CircleGeometry,
   Color,
   CylinderGeometry,
@@ -17,7 +17,7 @@ import {
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
-  PCFSoftShadowMap,
+  PCFShadowMap,
   PerspectiveCamera,
   PlaneGeometry,
   PMREMGenerator,
@@ -25,116 +25,19 @@ import {
   PointsMaterial,
   Scene,
   ShaderMaterial,
-  SphereGeometry,
   SpotLight,
-  TubeGeometry,
   Vector3,
   WebGLRenderer,
   type Material,
   type Texture,
 } from 'three';
-import { Cloth, type Ellipsoid, type Pose, type Vec } from './cloth';
-import type { CloakColor, MaskColor } from './looks';
-import { createMaskMaterial, createVelvet } from './materials';
+import type { Pose, Vec } from './cloth';
+import type { Outfit } from './outfit';
 
 const GROUND = '#0b0a0a';
 const AMBER = '#ff8a2a';
 const NECK_Y = 1.5;
-
-const body: Ellipsoid[] = [
-  { center: [0, 1.37, -0.01], radius: [0.225, 0.115, 0.13] },
-  { center: [0, 1.12, 0], radius: [0.24, 0.36, 0.165] },
-  { center: [0, 0.7, 0], radius: [0.23, 0.62, 0.21] },
-  // Ширше донизу, щоб плащ розходився, а не висів стовпом.
-  { center: [0, 0.1, 0], radius: [0.36, 0.7, 0.3] },
-];
-const head: Ellipsoid[] = [{ center: [0, 1.705, -0.02], radius: [0.128, 0.19, 0.15] }];
-
-/** Точка на лінії шиї. Кут 0 дивиться на глядача. */
-const neck = (angle: number, grow = 1): Vec => [Math.sin(angle) * 0.125 * grow, NECK_Y, Math.cos(angle) * 0.105 * grow];
-
-function createCloak() {
-  const columns = 118;
-  const rows = 46;
-  const inner = 0.17;
-  const length = 1.36;
-  const fan = 4.7;
-  const gap = 0.24;
-  return new Cloth({
-    columns,
-    rows,
-    body,
-    bendStiffness: 0.3,
-    puff: (u, v) => 0.17 * Math.min(1, v * 5) * (0.5 + 0.5 * Math.sin(u * Math.PI * 2 * 15 + Math.sin(u * 17) * 1.4)),
-    // Викрійка плаща це частина кільця, тому донизу тканини стає більше й вона лягає складками.
-    pattern: (u, v) => {
-      const radius = inner + v * length;
-      return [Math.cos(u * fan) * radius, Math.sin(u * fan) * radius];
-    },
-    start: (u, v) => {
-      const angle = gap + u * (Math.PI * 2 - gap * 2);
-      const [x, y, z] = neck(angle);
-      const spread = 1 + v * 3.4 + Math.sin(u * 47) * 0.12 * v;
-      return [x * spread, y - v * length * 0.86, z * spread];
-    },
-    isPinned: (_, row) => row === 0,
-  });
-}
-
-/** Край каптура навколо обличчя тримає форму, решта тканини вільно спадає назад. */
-function hoodRim(u: number): Vec {
-  const angle = (160 - u * 320) * (Math.PI / 180);
-  const top = (1 + Math.cos(angle)) / 2;
-  return [Math.sin(angle) * 0.142, 1.7 + Math.cos(angle) * 0.225, 0.1 + top * 0.05 + Math.sin(u * 40) * 0.003];
-}
-
-function createHood() {
-  const columns = 50;
-  const rows = 20;
-  const seams: [number, number][] = [];
-  for (let column = 0; column < columns / 2; column += 1) {
-    seams.push([(rows - 1) * columns + column, (rows - 1) * columns + columns - 1 - column]);
-  }
-  return new Cloth({
-    columns,
-    rows,
-    seams,
-    body: [...head, ...body],
-    bendStiffness: 0.5,
-    // Ззаду викрійка вужча, інакше на потилиці збирається зайва тканина.
-    pattern: (u, v) => [(u - 0.5) * (1.06 - 0.34 * v * v), v * 0.36],
-    start: (u, v) => {
-      const rim = hoodRim(u);
-      if (v === 0) return rim;
-      const side = u < 0.5 ? 1 : -1;
-      const [x, y, z] = neck(0.42 + v * (Math.PI - 0.42));
-      const free = Math.sin(u * Math.PI) ** 0.4;
-      return [
-        side * x * (1 - free) + rim[0] * (1 - v * 0.3) * free,
-        y * (1 - free) + (rim[1] + 0.02) * free,
-        z * (1 - free) + (rim[2] - v * 0.36) * free,
-      ];
-    },
-    isPinned: (column, row) => row === 0 || column === 0 || column === columns - 1,
-  });
-}
-
-/** Пласку сітку вигинаємо за формою обличчя: чоло, перенісся, ніс. */
-function createMaskGeometry() {
-  const geometry = new PlaneGeometry(2, 2, 72, 48);
-  const position = geometry.attributes.position!;
-  for (let index = 0; index < position.count; index += 1) {
-    const x = position.getX(index);
-    const y = position.getY(index);
-    const curve = Math.sqrt(1 - (x * 0.86) ** 2) * 0.092;
-    const nose = Math.exp(-((x / 0.15) ** 2)) * Math.exp(-(((y + 0.62) / 0.55) ** 2)) * 0.034;
-    const brow = Math.exp(-(((Math.abs(x) - 0.42) / 0.3) ** 2)) * Math.exp(-(((y - 0.5) / 0.3) ** 2)) * 0.008;
-    const cheek = Math.exp(-(((Math.abs(x) - 0.5) / 0.25) ** 2)) * Math.exp(-(((y + 0.45) / 0.3) ** 2)) * 0.008;
-    position.setXYZ(index, x * 0.112, y * 0.07, curve + nose + brow + cheek);
-  }
-  geometry.computeVertexNormals();
-  return geometry;
-}
+const SETTLE_STEPS = 130;
 
 function gradientTexture(draw: (context: CanvasRenderingContext2D) => void) {
   const element = document.createElement('canvas');
@@ -234,8 +137,8 @@ function createBeam() {
   return beam;
 }
 
-export type Showroom = {
-  setLook: (cloak: CloakColor, mask: MaskColor) => void;
+export type Stage<Look> = {
+  setLook: (look: Look) => void;
   /** 0 на початку сторінки, 1 після прокручування сцени. */
   setProgress: (progress: number) => void;
   dispose: () => void;
@@ -244,10 +147,23 @@ export type Showroom = {
 const mix = (from: number, to: number, amount: number) => from + (to - from) * amount;
 const smooth = (value: number) => value * value * (3 - 2 * value);
 
-export function createShowroom(canvas: HTMLCanvasElement, isStill: boolean): Showroom {
+type StageOptions = {
+  isStill: boolean;
+  /** page: сцена за текстом, костюм повертає прокручування. viewer: костюм посередині, його крутять рукою. */
+  view: 'page' | 'viewer';
+  /** Як костюм стоїть до глядача, у радіанах. */
+  angle?: number;
+  /** Перший кадр намальовано, можна прибрати знімок. */
+  onReady?: () => void;
+};
+
+export function createStage<Look>(canvas: HTMLCanvasElement, outfit: Outfit<Look>, { isStill, view, angle = -0.35, onReady = () => {} }: StageOptions): Stage<Look> {
+  const isViewer = view === 'viewer';
   const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = PCFSoftShadowMap;
+  renderer.shadowMap.type = PCFShadowMap;
+  // Перевірка помилок шейдерів зупиняє сторінку, поки відеокарта їх збирає.
+  renderer.debug.checkShaderErrors = false;
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.1;
 
@@ -290,48 +206,17 @@ export function createShowroom(canvas: HTMLCanvasElement, isStill: boolean): Sho
   floor.receiveShadow = true;
   scene.add(floor);
 
-  // Плащ і каптур у світових координатах: коли тіло повертається, тканина відстає за інерцією.
-  const cloak = createCloak();
-  const hood = createHood();
-  const cloakVelvet = createVelvet(true);
-  const hoodVelvet = createVelvet(false);
   const garment = new Group();
-  for (const [cloth, velvet] of [
-    [cloak, cloakVelvet],
-    [hood, hoodVelvet],
-  ] as const) {
-    for (const material of [velvet.outside, velvet.lining]) {
+  for (const { cloth, materials } of outfit.fabrics) {
+    for (const material of materials) {
       const mesh = new Mesh(cloth.geometry, material);
       mesh.frustumCulled = false;
-      mesh.castShadow = material === velvet.outside;
+      mesh.castShadow = material.side !== BackSide;
       mesh.receiveShadow = true;
       garment.add(mesh);
     }
   }
-
-  const wearer = new Group();
-  const mask = createMaskMaterial();
-  const maskMesh = new Mesh(createMaskGeometry(), mask.material);
-  maskMesh.scale.setScalar(1.05);
-  maskMesh.position.set(0, 1.7, 0.044);
-  maskMesh.rotation.x = -0.04;
-  maskMesh.castShadow = true;
-  const shade = new Mesh(new SphereGeometry(1, 32, 24), new MeshBasicMaterial({ color: '#050404' }));
-  shade.scale.set(0.105, 0.17, 0.11);
-  shade.position.set(0, 1.69, -0.02);
-  const gold = new MeshStandardMaterial({ color: '#d8942c', metalness: 1, roughness: 0.3 });
-  const braidPath = Array.from({ length: 40 }, (_, index) => new Vector3(...neck(0.1 + (index / 39) * (Math.PI * 2 - 0.2), 1.04)));
-  // Комір закриває шов між плащем і каптуром.
-  const collarPath = braidPath.map((point) => point.clone().multiply(new Vector3(1.01, 1, 1.01)));
-  const collar = new Mesh(new TubeGeometry(new CatmullRomCurve3(collarPath), 120, 0.027, 14), hoodVelvet.outside);
-  const braid = new Mesh(new TubeGeometry(new CatmullRomCurve3(braidPath), 120, 0.012, 10), gold);
-  braid.scale.set(1.26, 1, 1.28);
-  const clasp = new Mesh(new SphereGeometry(0.024, 24, 16), gold);
-  clasp.scale.z = 0.55;
-  clasp.position.set(0, NECK_Y - 0.004, 0.14);
-  const gem = new Mesh(new SphereGeometry(0.013, 20, 14), new MeshStandardMaterial({ color: '#7a0f20', roughness: 0.08, metalness: 0.2 }));
-  gem.position.set(0, NECK_Y - 0.004, 0.152);
-  wearer.add(maskMesh, shade, collar, braid, clasp, gem);
+  const { wearer } = outfit;
   garment.add(wearer);
   scene.add(garment);
 
@@ -367,7 +252,7 @@ export function createShowroom(canvas: HTMLCanvasElement, isStill: boolean): Sho
   scene.add(dust);
 
   // Рух
-  const pose: Pose = { angle: -0.35, lift: 0 };
+  const pose: Pose = { angle, lift: 0 };
   const pointer = { x: 0, y: 0, worldX: 0, worldY: 1, pushX: 0, pushY: 0 };
   let progress = 0;
   let shown = 0;
@@ -377,8 +262,9 @@ export function createShowroom(canvas: HTMLCanvasElement, isStill: boolean): Sho
 
   let backX = 0;
   let backZ = 0;
-  const wind = (x: number, y: number, z: number, out: Vec) => {
-    const hang = Math.max(0, NECK_Y - y);
+  let windPower = 1;
+  const blow = (x: number, y: number, z: number, out: Vec) => {
+    const hang = Math.max(0, NECK_Y - y) * windPower;
     const gust = Math.sin(time * 0.9 + y * 2.2 + x * 1.6) + 0.6 * Math.sin(time * 1.7 - z * 3 + y);
     // Постійний протяг відкриває поли плаща, а пориви не дають тканині завмерти.
     out[0] = (backX * 1.6 + gust * 0.8) * hang;
@@ -398,13 +284,15 @@ export function createShowroom(canvas: HTMLCanvasElement, isStill: boolean): Sho
     shown += (progress - shown) * 0.07;
     drag += spin;
     spin *= 0.94;
-    const target = -0.35 + shown * (Math.PI * 2 + 0.7) + pointer.x * 0.3 + Math.sin(time * 0.35) * 0.12 + drag;
+    const target = angle + shown * (Math.PI * 2 + 0.7) + pointer.x * 0.3 + Math.sin(time * 0.35) * 0.12 + drag;
     pose.angle += (target - pose.angle) * 0.045;
     pose.lift = 0.05 + Math.sin(time * 0.8) * 0.018;
-    backX = -Math.sin(pose.angle - 0.35);
-    backZ = -Math.cos(pose.angle - 0.35);
-    cloak.step(pose, wind);
-    hood.step(pose, wind);
+    backX = -Math.sin(pose.angle + angle);
+    backZ = -Math.cos(pose.angle + angle);
+    for (const { cloth, wind } of outfit.fabrics) {
+      windPower = wind;
+      cloth.step(pose, blow);
+    }
     pointer.pushX *= 0.9;
     pointer.pushY *= 0.9;
     for (let index = 1; index < dustPositions.length; index += 3) {
@@ -415,8 +303,7 @@ export function createShowroom(canvas: HTMLCanvasElement, isStill: boolean): Sho
   let width = 0;
   let height = 0;
   const draw = () => {
-    cloak.updateGeometry();
-    hood.updateGeometry();
+    for (const { cloth } of outfit.fabrics) cloth.updateGeometry();
     for (const group of [wearer, reflectedWearer]) {
       group.rotation.y = pose.angle;
       group.position.y = pose.lift;
@@ -426,12 +313,13 @@ export function createShowroom(canvas: HTMLCanvasElement, isStill: boolean): Sho
     const amount = smooth(shown);
     // Така сама умова, як у варіанта wide у styles.css.
     const isWide = width >= 640 && width >= height;
-    const distance = isWide ? mix(4.35, 3.7, amount) : mix(6.3, 5.7, amount);
+    // У картці костюм має вміститися і за висотою, і за шириною.
+    const distance = isViewer ? Math.max(4.35, 3.05 / Math.min(1, width / height)) : isWide ? mix(4.35, 3.7, amount) : mix(6.3, 5.7, amount);
     camera.position.set(pointer.x * 0.14, 1.28 + pointer.y * 0.06, distance);
     camera.lookAt(0, 0.98, 0);
     // Зсуваємо кадр, щоб костюм стояв поруч із текстом, а не під ним.
-    const shiftX = isWide ? mix(-0.2, 0.2, amount) : 0;
-    const shiftY = isWide ? 0 : mix(0.13, 0.17, amount);
+    const shiftX = isViewer ? 0 : isWide ? mix(-0.2, 0.2, amount) : 0;
+    const shiftY = isWide || isViewer ? 0 : mix(0.13, 0.17, amount);
     camera.setViewOffset(width, height, width * shiftX, height * shiftY, width, height);
     renderer.render(scene, camera);
   };
@@ -445,7 +333,7 @@ export function createShowroom(canvas: HTMLCanvasElement, isStill: boolean): Sho
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
-    if (isStill) draw();
+    if (isStill && isReady) draw();
   };
 
   const onPointerMove = (event: PointerEvent) => {
@@ -461,11 +349,33 @@ export function createShowroom(canvas: HTMLCanvasElement, isStill: boolean): Sho
     pointer.worldY = point.y;
     pointer.x = x;
     pointer.y = y;
-    if (event.buttons === 1 && event.pointerType === 'mouse') spin += event.movementX * 0.0009;
+    if (event.buttons === 1 && (isViewer ? event.target === canvas : event.pointerType === 'mouse')) {
+      spin += event.movementX * (isViewer ? 0.0016 : 0.0009);
+    }
   };
 
-  // Тканина спершу має лягти складками, тому перші секунди рахуємо до показу.
-  for (let index = 0; index < 170; index += 1) simulate();
+  // Тканина спершу має лягти складками. Рахуємо це частинами, щоб сторінка не завмирала.
+  let isReady = false;
+  let isDisposed = false;
+  const settle = async () => {
+    const pause = () => new Promise((resolve) => setTimeout(resolve));
+    let started = performance.now();
+    for (const { cloth } of outfit.fabrics) cloth.place(pose);
+    for (let index = 0; index < SETTLE_STEPS; index += 1) {
+      simulate();
+      if (performance.now() - started < 12) continue;
+      await pause();
+      if (isDisposed) return;
+      started = performance.now();
+    }
+    await renderer.compileAsync(scene, camera);
+    if (isDisposed) return;
+    isReady = true;
+    resize();
+    draw();
+    onReady();
+    if (isVisible) start();
+  };
 
   let frame = 0;
   let last = 0;
@@ -493,7 +403,7 @@ export function createShowroom(canvas: HTMLCanvasElement, isStill: boolean): Sho
     }
   };
   const start = () => {
-    if (frame || isStill) return;
+    if (frame || isStill || !isReady) return;
     last = performance.now();
     frame = requestAnimationFrame(loop);
   };
@@ -504,29 +414,33 @@ export function createShowroom(canvas: HTMLCanvasElement, isStill: boolean): Sho
 
   const sizeWatcher = new ResizeObserver(resize);
   sizeWatcher.observe(canvas);
-  const visibility = new IntersectionObserver(([entry]) => (entry?.isIntersecting ? start() : stop()));
+  let isVisible = false;
+  const visibility = new IntersectionObserver(([entry]) => {
+    isVisible = entry?.isIntersecting ?? false;
+    if (isVisible) start();
+    else stop();
+  });
   visibility.observe(canvas);
   if (!isStill) window.addEventListener('pointermove', onPointerMove, { passive: true });
   resize();
+  void settle();
 
   return {
-    setLook: (cloakColor, maskColor) => {
-      cloakVelvet.paint(cloakColor);
-      hoodVelvet.paint(cloakColor);
-      mask.paint(maskColor);
-      // Зміна кольору це теж рух: плащ злегка обертається.
+    setLook: (look) => {
+      outfit.paint(look);
+      // Зміна кольору це теж рух: костюм злегка обертається.
       if (frame) spin += 0.035;
-      if (isStill) draw();
+      if (isStill && isReady) draw();
     },
     setProgress: (value) => {
       progress = value;
       if (isStill) {
         shown = value;
-        pose.angle = -0.35;
-        draw();
+        if (isReady) draw();
       }
     },
     dispose: () => {
+      isDisposed = true;
       stop();
       sizeWatcher.disconnect();
       visibility.disconnect();

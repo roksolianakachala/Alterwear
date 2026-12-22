@@ -1,6 +1,9 @@
 import { useEffect, useRef, type RefObject } from 'react';
 import type { CloakColor, MaskColor } from './looks';
-import { createShowroom, type Showroom as Scene3d } from './showroom-scene';
+import { createHoodedCloak } from './outfits/hooded-cloak';
+import { createStage, type Stage } from './stage';
+
+type Scene3d = Stage<{ cloak: CloakColor; mask: MaskColor }>;
 
 type Props = { cloak: CloakColor; mask: MaskColor; track: RefObject<HTMLElement | null> };
 
@@ -15,7 +18,13 @@ export default function Showroom({ cloak, mask, track }: Props) {
     const isStill = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let showroom: Scene3d;
     try {
-      showroom = createShowroom(element, isStill);
+      showroom = createStage(element, createHoodedCloak(), {
+        isStill,
+        view: 'page',
+        onReady: () => {
+          element.dataset.ready = '';
+        },
+      });
     } catch {
       // Немає WebGL: сторінка лишається повноцінною, просто без сцени.
       element.hidden = true;
@@ -38,7 +47,7 @@ export default function Showroom({ cloak, mask, track }: Props) {
     };
   }, [track]);
 
-  useEffect(() => scene.current?.setLook(cloak, mask), [cloak, mask]);
+  useEffect(() => scene.current?.setLook({ cloak, mask }), [cloak, mask]);
 
-  return <canvas ref={canvas} aria-hidden="true" className="size-full animate-reveal" />;
+  return <canvas ref={canvas} aria-hidden="true" className="relative size-full opacity-0 transition-opacity duration-700 data-ready:opacity-100" />;
 }

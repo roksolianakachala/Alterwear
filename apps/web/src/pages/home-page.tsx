@@ -68,6 +68,16 @@ function Hero() {
   return (
     <section ref={track} className="relative -mt-(--header) ml-[calc(50%-50cqw)] w-[100cqw]">
       <div className="sticky top-0 h-svh overflow-hidden">
+        {/* Готовий кадр тієї самої сцени: його видно одразу, поки жива тканина готується. */}
+        <picture>
+          <source media="(min-aspect-ratio: 1/1) and (min-width: 40rem)" srcSet="/showroom/cloak-wide.webp" />
+          <img
+            src="/showroom/cloak-tall.webp"
+            alt=""
+            fetchPriority="high"
+            className="absolute top-0 left-1/2 h-full max-w-none -translate-x-1/2 wide:left-[70%]"
+          />
+        </picture>
         <Suspense fallback={null}>
           <Showroom cloak={cloak} mask={mask} track={track} />
         </Suspense>

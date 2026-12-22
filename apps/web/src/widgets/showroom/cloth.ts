@@ -31,9 +31,9 @@ type ClothOptions = {
 const GRAVITY = 9.8;
 const STEP = 1 / 60;
 const DAMPING = 0.984;
-const ITERATIONS = 9;
-/** Діагоналі та згин менш важливі, тому рахуються рідше: так утричі швидше. */
-const SOFT_EVERY = 3;
+const ITERATIONS = 8;
+/** Діагоналі та згин менш важливі, тому рахуються рідше: так помітно швидше. */
+const SOFT_EVERY = 4;
 /** Наскільки тканина чіпляється за тіло. */
 const FRICTION = 0.45;
 
@@ -42,7 +42,11 @@ export class Cloth {
   private readonly count: number;
   private readonly position: Float32Array;
   private readonly previous: Float32Array;
+  /** Для показу сітка вдвічі густіша: складки гладкі, а рахувати треба вчетверо менше точок. */
+  private readonly fine: Float32Array;
   private readonly normal: Float32Array;
+  private readonly fineColumns: number;
+  private readonly fineRows: number;
   private readonly pinned: Uint8Array;
   private readonly home: Float32Array;
   private readonly puff: Float32Array;
@@ -55,10 +59,14 @@ export class Cloth {
     const { columns, rows, pattern, start, isPinned, seams = [], bendStiffness } = options;
     this.count = columns * rows;
     this.position = new Float32Array(this.count * 3);
-    this.normal = new Float32Array(this.count * 3);
+    this.fineColumns = columns * 2 - 1;
+    this.fineRows = rows * 2 - 1;
+    const fineCount = this.fineColumns * this.fineRows;
+    this.fine = new Float32Array(fineCount * 3);
+    this.normal = new Float32Array(fineCount * 3);
     this.pinned = new Uint8Array(this.count);
     this.puff = new Float32Array(this.count).fill(1);
-    const uv = new Float32Array(this.count * 2);
+    const uv = new Float32Array(fineCount * 2);
 
     for (let row = 0; row < rows; row += 1) {
       for (let column = 0; column < columns; column += 1) {
@@ -66,7 +74,6 @@ export class Cloth {
         const u = column / (columns - 1);
         const v = row / (rows - 1);
         this.position.set(start(u, v), index * 3);
-        uv.set([u, 1 - v], index * 2);
         this.puff[index] = 1 + (options.puff?.(u, v) ?? 0);
         this.pinned[index] = isPinned(column, row) ? 1 : 0;
       }
@@ -112,17 +119,31 @@ export class Cloth {
     this.stiffness = Float32Array.from(stiffness);
 
     const triangles: number[] = [];
-    for (let row = 0; row < rows - 1; row += 1) {
-      for (let column = 0; column < columns - 1; column += 1) {
-        const a = row * columns + column;
-        triangles.push(a, a + columns, a + 1, a + 1, a + columns, a + columns + 1);
+    const { fineColumns, fineRows } = this;
+    for (let row = 0; row < fineRows; row += 1) {
+      for (let column = 0; column < fineColumns; column += 1) {
+        const a = row * fineColumns + column;
+        uv.set([column / (fineColumns - 1), 1 - row / (fineRows - 1)], a * 2);
+        if (row === fineRows - 1 || column === fineColumns - 1) continue;
+        triangles.push(a, a + fineColumns, a + 1, a + 1, a + fineColumns, a + fineColumns + 1);
       }
     }
     this.geometry.setIndex(triangles);
-    this.geometry.setAttribute('position', new BufferAttribute(this.position, 3).setUsage(DynamicDrawUsage));
+    this.geometry.setAttribute('position', new BufferAttribute(this.fine, 3).setUsage(DynamicDrawUsage));
     this.geometry.setAttribute('normal', new BufferAttribute(this.normal, 3).setUsage(DynamicDrawUsage));
     this.geometry.setAttribute('uv', new BufferAttribute(uv, 2));
     this.updateGeometry();
+  }
+
+  /** Ставить тканину поруч із тілом до першого кроку. */
+  place({ angle, lift }: Pose) {
+    const { position, home } = this;
+    for (let i = 0; i < position.length; i += 3) {
+      position[i] = home[i]! * Math.cos(angle) + home[i + 2]! * Math.sin(angle);
+      position[i + 1] = home[i + 1]! + lift;
+      position[i + 2] = home[i + 2]! * Math.cos(angle) - home[i]! * Math.sin(angle);
+    }
+    this.previous.set(position);
   }
 
   /** force повертає прискорення для точки, наприклад вітер. */
@@ -212,9 +233,41 @@ export class Cloth {
     }
   }
 
-  updateGeometry() {
+  /** Проміжні точки ставимо на плавну криву через чотири сусідні. */
+  private refine() {
+    const { position, fine, fineColumns, fineRows } = this;
     const { columns, rows } = this.options;
-    const { position: p, normal } = this;
+    const middle = (at: number, step: number, hasBefore: boolean, hasAfter: boolean) => {
+      for (let i = at; i < at + 3; i += 1) {
+        const a = fine[i - step]!;
+        const b = fine[i + step]!;
+        const before = hasBefore ? fine[i - step * 3]! : 2 * a - b;
+        const after = hasAfter ? fine[i + step * 3]! : 2 * b - a;
+        fine[i] = (9 * (a + b) - before - after) / 16;
+      }
+    };
+    for (let row = 0; row < rows; row += 1) {
+      const line = row * 2 * fineColumns * 3;
+      for (let column = 0; column < columns; column += 1) {
+        const from = (row * columns + column) * 3;
+        const to = line + column * 6;
+        fine[to] = position[from]!;
+        fine[to + 1] = position[from + 1]!;
+        fine[to + 2] = position[from + 2]!;
+      }
+      for (let column = 1; column < fineColumns; column += 2) {
+        middle(line + column * 3, 3, column > 1, column < fineColumns - 2);
+      }
+    }
+    const line = fineColumns * 3;
+    for (let row = 1; row < fineRows; row += 2) {
+      for (let i = 0; i < line; i += 3) middle(row * line + i, line, row > 1, row < fineRows - 2);
+    }
+  }
+
+  updateGeometry() {
+    this.refine();
+    const { fine: p, normal, fineColumns: columns, fineRows: rows } = this;
     for (let row = 0; row < rows; row += 1) {
       const up = Math.max(0, row - 1) * columns;
       const down = Math.min(rows - 1, row + 1) * columns;

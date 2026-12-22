@@ -8,12 +8,12 @@ import {
   SRGBColorSpace,
   Vector2,
 } from 'three';
-import { CLOAKS, MASKS, type CloakColor, type MaskColor } from './looks';
+import type { MaskLook, VelvetLook } from './looks';
 
-const GOLD = '#d8942c';
+export const GOLD = '#d8942c';
 type Context = CanvasRenderingContext2D;
 
-function canvas(width: number, height: number): Context {
+export function canvas(width: number, height: number): Context {
   const element = document.createElement('canvas');
   element.width = width;
   element.height = height;
@@ -21,7 +21,7 @@ function canvas(width: number, height: number): Context {
 }
 
 /** Завиток вишивки: спіраль із листочками. */
-function drawScroll(context: Context, x: number, y: number, size: number, turn: number, flip: number) {
+export function drawScroll(context: Context, x: number, y: number, size: number, turn: number, flip: number) {
   context.save();
   context.translate(x, y);
   context.rotate(turn);
@@ -144,8 +144,7 @@ export function createVelvet(withBorder: boolean) {
     envMapIntensity: 0.12,
   });
 
-  const paint = (name: CloakColor) => {
-    const look = CLOAKS[name];
+  const paint = (look: VelvetLook) => {
     // У surfaceMap зелений канал це шорсткість, а синій металевість.
     for (const [context, base, gold] of [
       [color, look.velvet, GOLD],
@@ -251,8 +250,7 @@ export function createMaskMaterial() {
     side: DoubleSide,
     envMapIntensity: 1.5,
   });
-  const paint = (name: MaskColor) => {
-    const look = MASKS[name];
+  const paint = (look: MaskLook) => {
     color.fillStyle = look.base;
     color.fillRect(0, 0, 1024, 640);
     color.fillStyle = look.line;

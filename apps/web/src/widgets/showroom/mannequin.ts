@@ -1,0 +1,92 @@
+import { CatmullRomCurve3, Group, MeshPhysicalMaterial, Vector3 } from 'three';
+import type { Vec } from './cloth';
+import { profile, solid, surface } from './shapes';
+
+/** Обхвати тіла: висота, півширина, півглибина, зсув уперед. Метри. */
+const trunk = profile([
+  [0.86, 0.165, 0.12, 0],
+  [0.95, 0.158, 0.113, 0],
+  [1.02, 0.13, 0.094, 0],
+  [1.09, 0.108, 0.083, 0.003],
+  [1.17, 0.118, 0.09, 0.004],
+  [1.26, 0.138, 0.1, 0.002],
+  [1.34, 0.15, 0.094, -0.004],
+  [1.395, 0.152, 0.074, -0.01],
+  [1.43, 0.118, 0.06, -0.014],
+  [1.455, 0.068, 0.054, -0.014],
+  [1.49, 0.051, 0.052, -0.008],
+  [1.56, 0.048, 0.05, 0.003],
+  [1.62, 0.045, 0.047, 0.006],
+]);
+
+/** Точка на тілі. Кут 0 дивиться на глядача. grow відсуває точку від тіла, у метрах. */
+export function torso(angle: number, y: number, grow = 0, bustSize = 1): Vec {
+  const [width = 0, depth = 0, shift = 0] = trunk(y);
+  const sin = Math.sin(angle);
+  const cos = Math.cos(angle);
+  const bust = 0.036 * bustSize * Math.exp(-(((Math.abs(sin) - 0.46) / 0.3) ** 2)) * Math.exp(-(((y - 1.275) / 0.062) ** 2)) * (cos > 0 ? cos : 0);
+  return [sin * (width + grow), y, cos * (depth + grow) + shift + bust];
+}
+
+const HEAD_TOP = 1.79;
+const CHIN = 1.545;
+
+/** Точка на голові: ширша в скронях, вужча до підборіддя, з ледь позначеним обличчям. */
+export function skull(angle: number, y: number, grow = 0): Vec {
+  const t = Math.min(1, Math.max(0, (y - CHIN) / (HEAD_TOP - CHIN)));
+  const reach = Math.sqrt(Math.max(0, 1 - Math.abs(2 * t - 1) ** 2.3));
+  const jaw = 0.72 + 0.28 * Math.min(1, t * 1.9);
+  const front = Math.max(0, Math.cos(angle));
+  const nose = 0.012 * front ** 40 * Math.exp(-(((t - 0.42) / 0.09) ** 2));
+  const brow = -0.004 * front ** 6 * Math.exp(-(((t - 0.52) / 0.05) ** 2));
+  // Потилиця піднята, підборіддя висунуте вперед.
+  const chin = (1 - t) ** 2 * 0.022;
+  return [
+    Math.sin(angle) * (0.076 * reach * jaw + grow),
+    y,
+    Math.cos(angle) * (0.096 * reach * (0.8 + 0.2 * jaw) + grow) + 0.008 + chin * reach + nose + brow,
+  ];
+}
+
+/** Рука від плеча до зап'ястка. side 1 це правий бік кадру. */
+export const armPath = (side: number, wrist: Vec = [0.31, 0.97, 0.11]) =>
+  new CatmullRomCurve3([
+    new Vector3(side * 0.13, 1.375, -0.012),
+    new Vector3(side * 0.185, 1.32, -0.012),
+    new Vector3(side * 0.225, 1.2, -0.012),
+    new Vector3(side * 0.262, 1.1, 0.012),
+    new Vector3(side * wrist[0], wrist[1], wrist[2]),
+  ]);
+
+/** Трубка вздовж руки. radius залежить від кута й відстані від плеча. */
+export function sleeve(side: number, from: number, to: number, radius: (angle: number, v: number) => number, wrist?: Vec, detail = 64) {
+  const path = armPath(side, wrist);
+  return surface(detail, detail, (u, v) => {
+    const at = Math.min(1, Math.max(0, from + (to - from) * v));
+    const center = path.getPointAt(at);
+    const along = path.getTangentAt(at);
+    const right = new Vector3(0, 0, 1).cross(along).normalize();
+    const front = along.clone().cross(right).normalize();
+    const angle = u * Math.PI * 2;
+    const reach = radius(angle, v);
+    center.addScaledVector(right, Math.cos(angle) * reach).addScaledVector(front, Math.sin(angle) * reach);
+    return [center.x, center.y, center.z];
+  });
+}
+
+/** Чорний лакований манекен: тулуб, шия й голова без обличчя. */
+export function createMannequin(bustSize = 1) {
+  const lacquer = new MeshPhysicalMaterial({ color: '#0c0a0a', roughness: 0.42, clearcoat: 0.5, clearcoatRoughness: 0.35, envMapIntensity: 0.9 });
+  const mannequin = new Group();
+  mannequin.add(solid(surface(72, 90, (u, v) => torso(u * Math.PI * 2, 1.62 - v * 0.76, 0, bustSize)), lacquer));
+  mannequin.add(
+    solid(
+      surface(72, 60, (u, v) => {
+        const y = HEAD_TOP - (1 - Math.cos(v * Math.PI)) * 0.5 * (HEAD_TOP - CHIN);
+        return skull(u * Math.PI * 2, y);
+      }),
+      lacquer,
+    ),
+  );
+  return mannequin;
+}
