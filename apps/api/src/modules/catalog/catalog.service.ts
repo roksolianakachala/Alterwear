@@ -3,7 +3,7 @@ import { SIZES, type CatalogPage, type CatalogQuery, type CostumeCard, type Cost
 import { sql, type SQL } from 'drizzle-orm';
 import type { Database } from '../../db/client.js';
 import { DB } from '../../db/database.module.js';
-import { kitIsAvailable, occupiedPeriod } from '../inventory/availability.sql.js';
+import { kitIsAvailable, occupiedPeriod } from '../inventory/infrastructure/availability.sql.js';
 
 /** Нижча межа знаходить більше, але й більше зайвого. 0,45 пропускає 1-2 помилки в слові. */
 const SIMILARITY_THRESHOLD = '0.45';
@@ -67,8 +67,13 @@ export class CatalogService {
         ) as "images",
         (
           select coalesce(json_agg(json_build_object(
+            'id', ct.id,
             'name', ct.name,
             'required', r.is_required,
+            'dailyPrice', (
+              select coalesce(min(i.daily_price), 0) from inventory_items i
+              where i.component_type_id = ct.id and i.condition = 'available'
+            ),
             'sizes', (
               select coalesce(json_agg(distinct i.size), '[]') from inventory_items i
               where i.component_type_id = ct.id and i.condition = 'available'
@@ -112,7 +117,7 @@ export class CatalogService {
     if (query.minPrice !== undefined) filters.push(sql`c.daily_price >= ${query.minPrice}`);
     if (query.maxPrice !== undefined) filters.push(sql`c.daily_price <= ${query.maxPrice}`);
     if (query.size) {
-      filters.push(kitIsAvailable(sql`c.id`, sql`${query.size}::text`, period));
+      filters.push(kitIsAvailable(sql`c.id`, query.size, period));
     } else if (period) {
       filters.push(sql`exists (select 1 from ${allSizes} where ${kitIsAvailable(sql`c.id`, sql`s.size`, period)})`);
     }

@@ -1,0 +1,156 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { HOLD_MINUTES, type Booking } from '@alterwear/shared';
+import { sql } from 'drizzle-orm';
+import type { Database, DatabaseExecutor } from '../../../db/client.js';
+import { DB } from '../../../db/database.module.js';
+import { PostgresInventory } from '../../inventory/infrastructure/postgres-inventory.js';
+import type { BookingState, BookingStore, BookingTransaction } from '../application/booking.ports.js';
+
+/** 23P01: спрацювало prevent_double_booking. 40P01: база розірвала взаємне блокування. */
+const RETRYABLE = new Set(['23P01', '40P01']);
+const MAX_ATTEMPTS = 3;
+
+const codeOf = (error: unknown): string | undefined => {
+  const source = error instanceof Error && error.cause ? error.cause : error;
+  return (source as { code?: string } | undefined)?.code;
+};
+
+/** Статус з урахуванням часу: прострочений резерв є expired, навіть якщо фонова задача ще не дійшла до нього. */
+const currentStatus = sql`case when b.status = 'hold' and b.hold_expires_at <= clock_timestamp() then 'expired' else b.status::text end`;
+
+@Injectable()
+export class PostgresBookingStore implements BookingStore {
+  readonly inventory: PostgresInventory;
+
+  constructor(@Inject(DB) private readonly db: Database) {
+    this.inventory = new PostgresInventory(db);
+  }
+
+  async transaction<T>(work: (tx: BookingTransaction) => Promise<T>): Promise<T> {
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        return await this.db.transaction((tx) => work(new PostgresBookingTransaction(tx)));
+      } catch (error) {
+        if (attempt >= MAX_ATTEMPTS || !RETRYABLE.has(codeOf(error) ?? '')) throw error;
+      }
+    }
+  }
+
+  async findTariff(costumeId: number) {
+    const { rows } = await this.db.execute<{ dailyPrice: number; deposit: number; optionalTypes: number[] }>(sql`
+      select c.daily_price as "dailyPrice", c.deposit as "deposit",
+        (
+          select coalesce(json_agg(r.component_type_id), '[]') from kit_requirements r
+          where r.costume_id = c.id and not r.is_required
+        ) as "optionalTypes"
+      from costumes c
+      where c.id = ${costumeId} and c.is_published`);
+    return rows[0] ?? null;
+  }
+
+  async find({ id, customerId }: { id?: number; customerId?: string }): Promise<Booking[]> {
+    const { rows } = await this.db.execute<Booking>(sql`
+      select b.id::int as "id",
+        ${currentStatus} as "status",
+        json_build_object('id', c.id, 'title', c.title, 'imageUrl', (
+          select m.url from media_assets m
+          where m.costume_id = c.id and m.kind = 'photo'
+          order by m.position, m.id limit 1
+        )) as "costume",
+        b.size as "size",
+        to_char(b.start_date, 'YYYY-MM-DD') as "startDate",
+        to_char(b.end_date, 'YYYY-MM-DD') as "endDate",
+        b.total_price as "totalPrice",
+        b.deposit as "deposit",
+        case when b.status = 'hold' and b.hold_expires_at > now()
+          then ceil(extract(epoch from b.hold_expires_at - now()))::int
+        end as "holdSecondsLeft",
+        (
+          select coalesce(json_agg(json_build_object(
+            'code', i.code, 'name', i.name, 'color', i.color, 'size', i.size
+          ) order by i.id), '[]')
+          from inventory_allocations a join inventory_items i on i.id = a.inventory_item_id
+          where a.booking_id = b.id
+        ) as "items"
+      from bookings b join costumes c on c.id = b.costume_id
+      where ${id === undefined ? sql`true` : sql`b.id = ${id}`}
+        and ${customerId === undefined ? sql`true` : sql`b.customer_id = ${customerId}`}
+      order by b.created_at desc, b.id desc
+      limit 100`);
+    return rows;
+  }
+
+  async findExpiredHolds(): Promise<number[]> {
+    const { rows } = await this.db.execute<{ id: number }>(sql`
+      select id::int as id from bookings
+      where status = 'hold' and hold_expires_at <= now()
+      order by id limit 100`);
+    return rows.map((row) => row.id);
+  }
+}
+
+class PostgresBookingTransaction implements BookingTransaction {
+  readonly inventory: PostgresInventory;
+
+  constructor(private readonly tx: DatabaseExecutor) {
+    this.inventory = new PostgresInventory(tx);
+  }
+
+  async lockCustomer(customerId: string) {
+    await this.tx.execute(sql`select 1 from profiles where id = ${customerId} for no key update`);
+  }
+
+  async findByKey(customerId: string, key: string) {
+    const { rows } = await this.tx.execute<{ bookingId: number; requestHash: string }>(sql`
+      select booking_id::int as "bookingId", request_hash as "requestHash"
+      from idempotency_keys where customer_id = ${customerId} and key = ${key}`);
+    return rows[0] ?? null;
+  }
+
+  async countActiveHolds(customerId: string) {
+    const { rows } = await this.tx.execute<{ count: number }>(sql`
+      select count(*)::int as count from bookings
+      where customer_id = ${customerId} and status = 'hold' and hold_expires_at > now()`);
+    return rows[0]!.count;
+  }
+
+  async createHold({ customerId, request, price, key, requestHash }: Parameters<BookingTransaction['createHold']>[0]) {
+    // clock_timestamp, а не now(): запит міг чекати в черзі, а клієнт має отримати повні 15 хвилин.
+    const { rows } = await this.tx.execute<{ id: number }>(sql`
+      insert into bookings (customer_id, costume_id, size, start_date, end_date, total_price, deposit, hold_expires_at)
+      values (
+        ${customerId}, ${request.costumeId}, ${request.size}, ${request.from}, ${request.to},
+        ${price.total}, ${price.deposit}, clock_timestamp() + make_interval(mins => ${HOLD_MINUTES})
+      )
+      returning id::int as id`);
+    const id = rows[0]!.id;
+    await this.tx.execute(sql`
+      insert into idempotency_keys (customer_id, key, request_hash, booking_id)
+      values (${customerId}, ${key}, ${requestHash}, ${id})`);
+    await this.record(id, 'hold', customerId);
+    return id;
+  }
+
+  async lockBooking(id: number) {
+    // Два запити навмисно: статус читаємо вже після очікування на блокування.
+    await this.tx.execute(sql`select 1 from bookings where id = ${id} for update`);
+    const { rows } = await this.tx.execute<BookingState>(sql`
+      select b.id::int as "id", b.customer_id as "customerId", ${currentStatus} as "status"
+      from bookings b where b.id = ${id}`);
+    return rows[0] ?? null;
+  }
+
+  async changeStatus(id: number, status: BookingState['status'], changedBy: string | null) {
+    await this.tx.execute(sql`update bookings set status = ${status}, hold_expires_at = null where id = ${id}`);
+    await this.record(id, status, changedBy);
+  }
+
+  /** Історія та подія для сповіщень зберігаються в тій самій транзакції, тому не загубляться. */
+  private async record(bookingId: number, status: BookingState['status'], changedBy: string | null) {
+    await this.tx.execute(sql`
+      insert into booking_status_history (booking_id, status, changed_by) values (${bookingId}, ${status}, ${changedBy})`);
+    await this.tx.execute(sql`
+      insert into outbox_events (type, payload)
+      values ('booking.status_changed', ${JSON.stringify({ bookingId, status })}::jsonb)`);
+  }
+}
