@@ -176,7 +176,10 @@ function Occupancy({ occupancy }: { occupancy: Analytics['occupancy'] }) {
               </BarChart>
             </ResponsiveContainer>
           </div>
-          <DataTable head={['Вид речі', 'Завантаженість', 'Речей']} rows={used.map((row) => [row.name, percent(row.percent), row.items])} />
+          <DataTable
+            head={['Вид речі', 'Завантаженість', 'Речей']}
+            rows={used.map((row) => [row.name, percent(row.percent), row.items])}
+          />
         </>
       )}
     </Card>
@@ -211,28 +214,30 @@ function DataTable({ head, rows }: { head: string[]; rows: (string | number)[][]
   return (
     <details className="mt-3">
       <summary className="cursor-pointer text-sm text-muted">Показати таблицею</summary>
-      <table className="mt-2 w-full text-left text-sm max-sm:text-sm max-sm:hyphens-auto max-sm:break-words">
-        <thead>
-          <tr>
-            {head.map((title) => (
-              <th key={title} scope="col" className="py-1.5 pr-3">
-                {title}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => (
-            <tr key={row[0]} className="border-t border-line">
-              {row.map((cell, index) => (
-                <td key={head[index]} className="py-1.5 pr-3">
-                  {cell}
-                </td>
+      <div className="mt-2 overflow-x-auto">
+        <table className="w-full text-left text-sm">
+          <thead>
+            <tr>
+              {head.map((title) => (
+                <th key={title} scope="col" className="py-1.5 pr-3">
+                  {title}
+                </th>
               ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row[0]} className="border-t border-line">
+                {row.map((cell, index) => (
+                  <td key={head[index]} className="py-1.5 pr-3">
+                    {cell}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </details>
   );
 }

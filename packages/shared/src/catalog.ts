@@ -4,7 +4,7 @@ export const SIZES = ['XS', 'S', 'M', 'L', 'XL'] as const;
 /** Речі без розміру (корона, маска, плащ) підходять до будь-якого комплекту. */
 export const ONE_SIZE = 'ONE';
 
-export const CATALOG_SORTS = ['relevance', 'price-asc', 'price-desc', 'newest'] as const;
+export const CATALOG_SORTS = ['relevance', 'popular', 'rating', 'price-asc', 'price-desc', 'newest'] as const;
 export const MAX_RENTAL_DAYS = 14;
 
 const isoDate = z.iso.date('Дата має бути у форматі РРРР-ММ-ДД');
@@ -59,6 +59,9 @@ export const costumeCardSchema = z.object({
   imageUrl: z.string().nullable(),
   themes: z.array(z.object({ slug: z.string(), name: z.string() })),
   sizes: z.array(z.enum(SIZES)),
+  /** Середня оцінка з перевірених відгуків. null, якщо їх ще немає. */
+  rating: z.number().nullable(),
+  reviewCount: z.number().int(),
 });
 
 export const catalogPageSchema = z.object({

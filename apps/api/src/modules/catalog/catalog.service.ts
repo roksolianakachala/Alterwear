@@ -13,6 +13,18 @@ const allSizes = sql`(values ${sql.join(
   sql`, `,
 )}) as s(size, position)`;
 
+/** Відгуки, які пройшли перевірку, для костюма з псевдонімом c. */
+const publishedReviews = sql`
+  from reviews v join bookings vb on vb.id = v.booking_id
+  where vb.costume_id = c.id and v.status = 'published'`;
+const averageRating = sql`(select round(avg(v.rating), 1)::float ${publishedReviews})`;
+/** Скільки разів костюм брали за останній рік. */
+const popularity = sql`(
+  select count(*) from bookings pb
+  where pb.costume_id = c.id and pb.status in ('pending', 'confirmed', 'issued', 'returned')
+    and pb.start_date > now() - interval '1 year'
+)`;
+
 const cardColumns = (period?: SQL): SQL => sql`
   c.id::int as "id",
   c.title as "title",
@@ -28,6 +40,8 @@ const cardColumns = (period?: SQL): SQL => sql`
     from costume_themes ct join themes t on t.id = ct.theme_id
     where ct.costume_id = c.id
   ) as "themes",
+  ${averageRating} as "rating",
+  (select count(*)::int ${publishedReviews}) as "reviewCount",
   (
     select coalesce(json_agg(s.size order by s.position), '[]')
     from ${allSizes}
@@ -92,6 +106,27 @@ export class CatalogService {
     return rows[0];
   }
 
+  async favorites(profileId: string): Promise<CostumeCard[]> {
+    const { rows } = await this.db.execute<CostumeCard>(sql`
+      select ${cardColumns()}
+      from favorites f join costumes c on c.id = f.costume_id
+      where f.profile_id = ${profileId} and c.is_published
+      order by f.created_at desc, c.id`);
+    return rows;
+  }
+
+  async addFavorite(profileId: string, costumeId: number): Promise<void> {
+    const { rowCount } = await this.db.execute(sql`
+      insert into favorites (profile_id, costume_id)
+      select ${profileId}, c.id from costumes c where c.id = ${costumeId} and c.is_published
+      on conflict (profile_id, costume_id) do update set created_at = favorites.created_at`);
+    if (!rowCount) throw new NotFoundException('Такого костюма немає');
+  }
+
+  async removeFavorite(profileId: string, costumeId: number): Promise<void> {
+    await this.db.execute(sql`delete from favorites where profile_id = ${profileId} and costume_id = ${costumeId}`);
+  }
+
   async themes(): Promise<Theme[]> {
     const { rows } = await this.db.execute<Theme>(sql`
       select t.slug, t.name, t.description, count(c.id)::int as "costumeCount"
@@ -131,6 +166,10 @@ export class CatalogService {
         return sql`c.daily_price, c.id`;
       case 'price-desc':
         return sql`c.daily_price desc, c.id`;
+      case 'popular':
+        return sql`${popularity} desc, c.id`;
+      case 'rating':
+        return sql`${averageRating} desc nulls last, c.id`;
       case 'newest':
         return sql`c.created_at desc, c.id desc`;
       case 'relevance':

@@ -10,6 +10,7 @@ import { StatusBadge } from '@/entities/booking/status-badge';
 import { useSession } from '@/entities/session/session';
 import { HoldCountdown } from '@/features/booking/hold-countdown';
 import { ReplacementDecision } from '@/features/rental/replacement-decision';
+import { ReviewForm } from '@/features/reviews/review-form';
 import { api, ApiError } from '@/shared/api/http';
 import { formatPeriod, formatPrice } from '@/shared/lib/format';
 import { usePageTitle } from '@/shared/lib/use-page-title';
@@ -105,6 +106,7 @@ export function BookingPage() {
           <ReplacementDecision key={replacement.id} replacement={replacement} onDecided={showUpdated} onError={reload} />
         ))}
       {booking.settlement && <SettlementSummary settlement={booking.settlement} items={booking.items} />}
+      {booking.status === 'returned' && <ReviewForm booking={booking} onSaved={showUpdated} />}
       {action.isError && (
         <p role="alert" className="mt-4 text-accent">
           {action.error.message}

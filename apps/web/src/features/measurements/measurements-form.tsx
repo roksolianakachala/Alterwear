@@ -16,7 +16,7 @@ const fields = [
 
 export function MeasurementsForm({ initial, queryKey }: { initial: Measurements | null; queryKey: readonly unknown[] }) {
   const queryClient = useQueryClient();
-  const { register, handleSubmit, formState } = useForm<Measurements>({
+  const { register, handleSubmit, formState, reset } = useForm<Measurements>({
     resolver: zodResolver(measurementsSchema),
     defaultValues: initial ?? undefined,
   });
@@ -24,6 +24,16 @@ export function MeasurementsForm({ initial, queryKey }: { initial: Measurements 
     mutationFn: (body: Measurements) => api<MeasurementsResponse>('/me/measurements', { method: 'PUT', body }),
     onSuccess: (saved) => queryClient.setQueryData(queryKey, saved),
   });
+
+  const remove = useMutation({
+    mutationFn: () => api<void>('/me/measurements', { method: 'DELETE' }),
+    onSuccess: () => {
+      reset({ height: NaN, chest: NaN, waist: NaN, hips: NaN });
+      save.reset();
+      queryClient.setQueryData(queryKey, { measurements: null });
+    },
+  });
+  const error = save.error ?? remove.error;
 
   return (
     <form onSubmit={handleSubmit((values) => save.mutate(values))} noValidate>
@@ -44,8 +54,13 @@ export function MeasurementsForm({ initial, queryKey }: { initial: Measurements 
         <Button type="submit" disabled={save.isPending}>
           Зберегти мірки
         </Button>
-        <p role="status" className={save.isError ? 'text-accent' : 'text-muted'}>
-          {save.isError ? save.error.message : save.isSuccess ? 'Мірки збережено' : ''}
+        {initial && (
+          <Button variant="secondary" disabled={remove.isPending} onClick={() => remove.mutate()}>
+            Видалити мірки
+          </Button>
+        )}
+        <p role="status" className={error ? 'text-accent' : 'text-muted'}>
+          {error ? error.message : save.isSuccess ? 'Мірки збережено' : ''}
         </p>
       </div>
     </form>

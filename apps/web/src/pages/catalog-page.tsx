@@ -36,6 +36,8 @@ export function CatalogPage() {
               onChange={(event) => update({ sort: event.target.value })}
             >
               <option value="">Найдоречніші</option>
+              <option value="popular">Найпопулярніші</option>
+              <option value="rating">З найвищою оцінкою</option>
               <option value="price-asc">Спершу дешевші</option>
               <option value="price-desc">Спершу дорожчі</option>
               <option value="newest">Спершу нові</option>
@@ -47,7 +49,10 @@ export function CatalogPage() {
               {error}
             </Message>
           ) : catalog.isError ? (
-            <Message title="Каталог не завантажився" action={<Button onClick={() => catalog.refetch()}>Спробувати ще раз</Button>}>
+            <Message
+              title="Каталог не завантажився"
+              action={<Button onClick={() => catalog.refetch()}>Спробувати ще раз</Button>}
+            >
               {catalog.error.message}
             </Message>
           ) : !data ? (

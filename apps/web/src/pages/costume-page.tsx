@@ -1,9 +1,13 @@
 import { lazy, Suspense } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Link, useParams } from 'react-router';
+import { Link, useParams, useSearchParams } from 'react-router';
+import { FavoriteButton } from '@/entities/costume/favorite-button';
 import { modelOf, pictureOf } from '@/entities/costume/models';
 import { costumeOptions } from '@/entities/costume/queries';
+import { RatingLine } from '@/entities/costume/rating';
 import { BookingForm } from '@/features/booking/booking-form';
+import { CostumeReviews } from '@/features/reviews/costume-reviews';
+import { SmartFit } from '@/features/smart-fit/smart-fit';
 import { ApiError } from '@/shared/api/http';
 import { formatPrice } from '@/shared/lib/format';
 import { usePageTitle } from '@/shared/lib/use-page-title';
@@ -12,8 +16,19 @@ import { Message } from '@/shared/ui/message';
 
 const CostumeModel = lazy(() => import('@/widgets/showroom/costume-model'));
 
+/** Вибрані розмір і дати переходять у конструктор. */
+function lookParams(costumeId: number, params: URLSearchParams) {
+  const next = new URLSearchParams({ costume: String(costumeId) });
+  for (const key of ['size', 'from', 'to']) {
+    const value = params.get(key);
+    if (value) next.set(key, value);
+  }
+  return next;
+}
+
 export function CostumePage() {
   const { id = '' } = useParams();
+  const [params, setParams] = useSearchParams();
   const { data: costume, error, refetch } = useQuery(costumeOptions(id));
   usePageTitle(costume?.title);
 
@@ -69,7 +84,11 @@ export function CostumePage() {
             </li>
           ))}
         </ul>
-        <h1 className="mt-3 text-5xl sm:text-6xl">{costume.title}</h1>
+        <div className="mt-3 flex items-start justify-between gap-4">
+          <h1 className="text-5xl sm:text-6xl">{costume.title}</h1>
+          <FavoriteButton costume={costume} className="shrink-0 border border-line" />
+        </div>
+        <RatingLine rating={costume.rating} count={costume.reviewCount} />
         <p className="mt-4 max-w-prose text-lg text-muted">{costume.description}</p>
 
         <dl className="mt-7 flex flex-wrap gap-x-12 gap-y-4 border-y border-line py-5">
@@ -89,6 +108,15 @@ export function CostumePage() {
 
         <BookingForm key={costume.id} costume={costume} />
 
+        <SmartFit
+          costumeId={costume.id}
+          onPick={(size) => {
+            const next = new URLSearchParams(params);
+            next.set('size', size);
+            setParams(next, { replace: true, preventScrollReset: true });
+          }}
+        />
+
         <h2 className="mt-10 text-3xl">Що входить</h2>
         <ul className="mt-3 divide-y divide-line">
           {costume.components.map((component) => (
@@ -101,9 +129,14 @@ export function CostumePage() {
             </li>
           ))}
         </ul>
+        <Link to={`/constructor?${lookParams(costume.id, params)}`} className={buttonClass('secondary')}>
+          Змінити кольори й деталі
+        </Link>
 
-        <h2 className="mt-8 text-3xl">Умови прокату</h2>
+        <h2 className="mt-10 text-3xl">Умови прокату</h2>
         <p className="mt-3 max-w-prose text-muted">{costume.rentalTerms}</p>
+
+        <CostumeReviews costumeId={costume.id} />
       </div>
     </article>
   );

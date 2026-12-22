@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Inject, Put } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Inject, Put } from '@nestjs/common';
 import { ApiBearerAuth, ApiBody, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { measurementsSchema, profileSchema, type Measurements, type Profile } from '@alterwear/shared';
 import { z } from 'zod';
@@ -31,5 +31,11 @@ export class CustomersController {
     @Body(new ZodPipe(measurementsSchema)) body: Measurements,
   ): Promise<{ measurements: Measurements }> {
     return { measurements: await this.customers.saveMeasurements(user.id, body) };
+  }
+
+  @Delete('measurements')
+  @HttpCode(204)
+  remove(@CurrentUser() user: Profile): Promise<void> {
+    return this.customers.deleteMeasurements(user.id);
   }
 }

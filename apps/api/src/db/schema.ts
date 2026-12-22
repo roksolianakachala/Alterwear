@@ -50,6 +50,7 @@ export const bookingStatus = pgEnum('booking_status', [
 
 export const replacementStatus = pgEnum('replacement_status', ['pending', 'accepted', 'declined', 'cancelled']);
 export const returnState = pgEnum('return_state', ['ok', 'damaged', 'lost']);
+export const reviewStatus = pgEnum('review_status', ['pending', 'published', 'rejected']);
 
 // Користувачі
 
@@ -361,6 +362,62 @@ export const conditionReports = pgTable(
     primaryKey({ columns: [t.bookingId, t.inventoryItemId] }),
     check('condition_reports_charge', sql`${t.charge} >= 0 and (${t.state} <> 'ok' or ${t.charge} = 0)`),
   ],
+).enableRLS();
+
+// Обране, образи, відгуки
+
+export const favorites = pgTable(
+  'favorites',
+  {
+    profileId: uuid()
+      .notNull()
+      .references(() => profiles.id, { onDelete: 'cascade' }),
+    costumeId: bigint({ mode: 'number' })
+      .notNull()
+      .references(() => costumes.id, { onDelete: 'cascade' }),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.profileId, t.costumeId] }), index('favorites_costume').on(t.costumeId)],
+).enableRLS();
+
+/** Образ пам'ятає вид і колір речей, а не самі речі: на інші дати вільними будуть інші екземпляри. */
+export const savedLooks = pgTable(
+  'saved_looks',
+  {
+    id: id(),
+    profileId: uuid()
+      .notNull()
+      .references(() => profiles.id, { onDelete: 'cascade' }),
+    costumeId: bigint({ mode: 'number' })
+      .notNull()
+      .references(() => costumes.id, { onDelete: 'cascade' }),
+    name: text().notNull(),
+    size: text().notNull(),
+    choices: jsonb().$type<{ componentId: number; color: string }[]>().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check('saved_looks_size', sql`${t.size} in ('XS', 'S', 'M', 'L', 'XL')`),
+    index('saved_looks_profile').on(t.profileId, t.createdAt),
+  ],
+).enableRLS();
+
+/** Один відгук на одну завершену оренду. На сайті з'являється після перевірки. */
+export const reviews = pgTable(
+  'reviews',
+  {
+    id: id(),
+    bookingId: bigint({ mode: 'number' })
+      .notNull()
+      .unique()
+      .references(() => bookings.id),
+    rating: integer().notNull(),
+    text: text().notNull().default(''),
+    status: reviewStatus().notNull().default('pending'),
+    createdAt: createdAt(),
+    moderatedBy: uuid().references(() => profiles.id),
+  },
+  (t) => [check('reviews_rating', sql`${t.rating} between 1 and 5`), index('reviews_status').on(t.status, t.createdAt)],
 ).enableRLS();
 
 // Системні

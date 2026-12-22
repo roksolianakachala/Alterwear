@@ -45,6 +45,10 @@ export class CustomersService {
     return row!;
   }
 
+  async deleteMeasurements(profileId: string): Promise<void> {
+    await this.db.delete(measurements).where(eq(measurements.profileId, profileId));
+  }
+
   private async find(id: string): Promise<Profile | undefined> {
     const [row] = await this.db.select(profileColumns).from(profiles).where(eq(profiles.id, id));
     return row;

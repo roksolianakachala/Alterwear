@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ownReviewSchema } from './reviews.js';
 import { rentalDays, MAX_RENTAL_DAYS, SIZES } from './catalog.js';
 
 export const BOOKING_STATUSES = [
@@ -130,6 +131,7 @@ export const bookingSchema = z.object({
   items: z.array(kitItemSchema),
   replacements: z.array(replacementSchema),
   settlement: settlementSchema.nullable(),
+  review: ownReviewSchema.nullable(),
 });
 
 /** Видача й повернення мають окремі запити, бо потребують додаткових перевірок. */

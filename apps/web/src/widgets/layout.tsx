@@ -22,14 +22,11 @@ function AccountLinks() {
     <>
       {profile.data?.role === 'manager' && (
         <NavLink to="/manager" className={linkClass}>
-          Кабінет
+          Менеджер
         </NavLink>
       )}
-      <NavLink to="/bookings" className={linkClass}>
-        Бронювання
-      </NavLink>
-      <NavLink to="/measurements" className={linkClass} title={profile.data?.email}>
-        Мірки
+      <NavLink to="/bookings" className={linkClass} title={profile.data?.email}>
+        Мій кабінет
       </NavLink>
       <button type="button" className={linkClass} onClick={() => supabase?.auth.signOut()}>
         Вийти
@@ -75,6 +72,9 @@ export function Layout() {
           </NavLink>
           <NavLink to="/matching" className={linkClass}>
             Підбір
+          </NavLink>
+          <NavLink to="/constructor" className={linkClass}>
+            Конструктор
           </NavLink>
           <AccountLinks />
         </nav>

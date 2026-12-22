@@ -1,7 +1,9 @@
 import type { CostumeCard as Costume } from '@alterwear/shared';
 import { Link } from 'react-router';
 import { formatPrice } from '@/shared/lib/format';
+import { FavoriteButton } from './favorite-button';
 import { pictureOf } from './models';
+import { RatingLine } from './rating';
 
 export function CostumeCard({ costume }: { costume: Costume }) {
   return (
@@ -25,9 +27,11 @@ export function CostumeCard({ costume }: { costume: Costume }) {
         <span className="font-semibold">{formatPrice(costume.dailyPrice)}</span>
         <span className="text-muted"> за добу</span>
       </p>
+      <RatingLine rating={costume.rating} count={costume.reviewCount} />
       <p className="mt-0.5 text-sm text-muted">
         {costume.sizes.length > 0 ? `Розміри: ${costume.sizes.join(', ')}` : 'Зараз немає повного комплекту'}
       </p>
+      <FavoriteButton costume={costume} className="absolute top-2 right-2 z-1 sm:top-3 sm:right-3" />
     </article>
   );
 }

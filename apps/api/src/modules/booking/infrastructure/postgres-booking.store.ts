@@ -66,7 +66,11 @@ export const bookingColumns = sql`
     from booking_returns ret left join condition_reports cr on cr.booking_id = ret.booking_id
     where ret.booking_id = b.id
     group by ret.booking_id
-  ) as "settlement"`;
+  ) as "settlement",
+  (
+    select json_build_object('rating', v.rating, 'text', v.text, 'status', v.status)
+    from reviews v where v.booking_id = b.id
+  ) as "review"`;
 
 @Injectable()
 export class PostgresBookingStore implements BookingStore {

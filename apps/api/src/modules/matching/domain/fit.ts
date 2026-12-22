@@ -1,4 +1,4 @@
-import type { Measurements, Size } from '@alterwear/shared';
+import type { Measurements, Size, SizeFit } from '@alterwear/shared';
 
 export type MeasurementName = keyof Measurements;
 export type SizeChart = { size: Size } & Record<`${MeasurementName}Min` | `${MeasurementName}Max`, number>;
@@ -28,6 +28,30 @@ export function fitPenalty(body: Measurements, chart: SizeChart): number | null 
     penalty += RULES[name].weight * distance;
   }
   return penalty;
+}
+
+const FIT_TEXTS: Record<MeasurementName, { label: string; over: string; under: string }> = {
+  chest: { label: 'Груди', over: 'може тиснути', under: 'може бути вільно' },
+  waist: { label: 'Талія', over: 'може тиснути', under: 'може бути вільно' },
+  hips: { label: 'Стегна', over: 'може тягнути', under: 'може бути вільно' },
+  height: { label: 'Зріст', over: 'буде коротким', under: 'буде довгим' },
+};
+/** Скільки відсотків відповідності забирає одиниця штрафу. */
+const PERCENT_PER_POINT = 8;
+
+/** Наскільки розмір личить тілу і на що зважати. */
+export function assessFit(body: Measurements, chart: SizeChart): SizeFit {
+  const found = deviations(body, chart);
+  const penalty = found.reduce((sum, { name, value }) => sum + RULES[name].weight * Math.abs(value), 0);
+  return {
+    size: chart.size,
+    percent: Math.max(0, Math.round(100 - penalty * PERCENT_PER_POINT)),
+    isWearable: fitPenalty(body, chart) !== null,
+    notes: found.map(({ name, value }) => {
+      const { label, over, under } = FIT_TEXTS[name];
+      return `${label} на ${Math.abs(value)} см ${value > 0 ? `більше за розмір: ${over}` : `менше за розмір: ${under}`}`;
+    }),
+  };
 }
 
 export const deviations = (body: Measurements, chart: SizeChart) =>

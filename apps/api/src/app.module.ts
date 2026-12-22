@@ -11,7 +11,9 @@ import { CatalogModule } from './modules/catalog/catalog.module.js';
 import { CustomersModule } from './modules/customers/customers.module.js';
 import { InventoryModule } from './modules/inventory/inventory.module.js';
 import { MatchingModule } from './modules/matching/matching.module.js';
+import { LooksModule } from './modules/looks/looks.module.js';
 import { RentalModule } from './modules/rental/rental.module.js';
+import { ReviewsModule } from './modules/reviews/reviews.module.js';
 
 const isProduction = process.env.NODE_ENV === 'production';
 
@@ -33,7 +35,9 @@ const isProduction = process.env.NODE_ENV === 'production';
     InventoryModule,
     BookingModule,
     MatchingModule,
+    LooksModule,
     RentalModule,
+    ReviewsModule,
     HealthModule,
   ],
 })

@@ -50,6 +50,13 @@
       "when": 1797945151010,
       "tag": "0006_rental",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797953508423,
+      "tag": "0007_community",
+      "breakpoints": true
     }
   ]
 }

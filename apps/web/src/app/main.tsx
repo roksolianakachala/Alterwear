@@ -8,17 +8,22 @@ import { SessionProvider } from '@/entities/session/session';
 import { BookingPage } from '@/pages/booking-page';
 import { BookingsPage } from '@/pages/bookings-page';
 import { CatalogPage } from '@/pages/catalog-page';
+import { ConstructorPage } from '@/pages/constructor-page';
 import { CostumePage } from '@/pages/costume-page';
 import { ErrorPage } from '@/pages/error-page';
+import { FavoritesPage } from '@/pages/favorites-page';
 import { HomePage } from '@/pages/home-page';
 import { LoginPage } from '@/pages/login-page';
+import { LooksPage } from '@/pages/looks-page';
 import { ManagerBookingPage } from '@/pages/manager-booking-page';
 import { ManagerBookingsPage } from '@/pages/manager-bookings-page';
 import { ManagerItemsPage } from '@/pages/manager-items-page';
+import { ManagerReviewsPage } from '@/pages/manager-reviews-page';
 import { MatchingPage } from '@/pages/matching-page';
 import { MeasurementsPage } from '@/pages/measurements-page';
 import { NotFoundPage } from '@/pages/not-found-page';
 import { ApiError } from '@/shared/api/http';
+import { AccountLayout } from '@/widgets/account-layout';
 import { Layout } from '@/widgets/layout';
 import { ManagerLayout } from '@/widgets/manager-layout';
 import './styles.css';
@@ -42,13 +47,21 @@ const router = createBrowserRouter([
       { path: 'catalog', element: <CatalogPage /> },
       { path: 'costumes/:id', element: <CostumePage /> },
       { path: 'matching', element: <MatchingPage /> },
+      { path: 'constructor', element: <ConstructorPage /> },
       { path: 'login', element: <LoginPage /> },
       {
         element: <RequireSession />,
         children: [
-          { path: 'bookings', element: <BookingsPage /> },
+          {
+            element: <AccountLayout />,
+            children: [
+              { path: 'bookings', element: <BookingsPage /> },
+              { path: 'favorites', element: <FavoritesPage /> },
+              { path: 'looks', element: <LooksPage /> },
+              { path: 'measurements', element: <MeasurementsPage /> },
+            ],
+          },
           { path: 'bookings/:id', element: <BookingPage /> },
-          { path: 'measurements', element: <MeasurementsPage /> },
           {
             path: 'manager',
             element: <RequireManager />,
@@ -60,6 +73,7 @@ const router = createBrowserRouter([
                   { path: 'bookings', element: <ManagerBookingsPage /> },
                   { path: 'bookings/:id', element: <ManagerBookingPage /> },
                   { path: 'items', element: <ManagerItemsPage /> },
+                  { path: 'reviews', element: <ManagerReviewsPage /> },
                   {
                     path: 'analytics',
                     // Бібліотека графіків велика, тому вантажиться лише разом із цією сторінкою.

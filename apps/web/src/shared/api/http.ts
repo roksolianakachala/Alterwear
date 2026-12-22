@@ -42,5 +42,6 @@ export async function api<T>(path: string, init: RequestOptions = {}): Promise<T
     const message = response.status < 500 && typeof body?.message === 'string' ? body.message : null;
     throw new ApiError(response.status, message ?? 'Сервер не зміг відповісти. Спробуйте ще раз за хвилину.', body ?? {});
   }
-  return (await response.json()) as T;
+  // 204: сервер виконав дію, і відповідати йому нічим.
+  return (response.status === 204 ? undefined : await response.json()) as T;
 }

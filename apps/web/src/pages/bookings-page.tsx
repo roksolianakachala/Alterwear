@@ -15,7 +15,7 @@ export function BookingsPage() {
   const { data: bookings, error, refetch } = useQuery(bookingsOptions(userId));
 
   return (
-    <div className="mx-auto mt-6 max-w-3xl">
+    <div className="max-w-3xl">
       <h1 className="mb-8 text-5xl sm:text-6xl">Мої бронювання</h1>
       {error ? (
         <Message title="Список не завантажився" action={<Button onClick={() => refetch()}>Спробувати ще раз</Button>}>
