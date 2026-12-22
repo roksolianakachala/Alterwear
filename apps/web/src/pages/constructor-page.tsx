@@ -124,7 +124,7 @@ export function ConstructorPage() {
         <div className="lg:sticky lg:top-6">
           {model ? (
             <Suspense fallback={picture}>
-              <CostumeModel key={model} name={model} colors={colors}>
+              <CostumeModel key={model} source={model} colors={colors}>
                 {picture}
               </CostumeModel>
             </Suspense>

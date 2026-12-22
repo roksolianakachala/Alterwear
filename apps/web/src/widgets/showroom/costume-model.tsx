@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import type { ModelName } from '@/entities/costume/models';
-import { modelLoaders, withColors, type Look, type Model } from './models';
+import { loadModel, withColors, type Look, type Model } from './models';
 import { createStage, type Stage } from './stage';
 import { Swatches } from './swatches';
 
@@ -9,14 +8,15 @@ const buttonClass =
 const ZOOM_STEP = 0.5;
 
 type Props = {
-  name: ModelName;
+  /** Назва готової моделі або адреса завантаженого файлу. */
+  source: string;
   /** Кольори речей ззовні, наприклад із конструктора. Тоді власних кнопок кольору немає. */
   colors?: ReadonlyMap<string, string>;
   children: ReactNode;
 };
 
 /** Жива модель костюма: її можна крутити, наближати й перефарбовувати. children це знімок, поки модель готується. */
-export default function CostumeModel({ name, colors, children }: Props) {
+export default function CostumeModel({ source, colors, children }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const stage = useRef<Stage<Look>>(null);
   const [model, setModel] = useState<Model>();
@@ -29,14 +29,14 @@ export default function CostumeModel({ name, colors, children }: Props) {
   useEffect(() => {
     let isGone = false;
     // Без зв'язку модель не завантажиться, тоді лишається знімок.
-    modelLoaders[name]().then(
+    loadModel(source).then(
       (loaded) => !isGone && setModel(loaded),
       () => {},
     );
     return () => {
       isGone = true;
     };
-  }, [name]);
+  }, [source]);
 
   useEffect(() => {
     const element = canvas.current;

@@ -76,6 +76,7 @@ export const costumeDetailsSchema = costumeCardSchema.extend({
   description: z.string(),
   rentalTerms: z.string(),
   images: z.array(z.object({ url: z.string(), alt: z.string() })),
+  modelUrl: z.string().nullable(),
   components: z.array(
     z.object({
       id: z.number().int(),

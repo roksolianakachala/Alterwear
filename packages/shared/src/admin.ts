@@ -31,6 +31,12 @@ export const costumeInputSchema = z.object({
     .refine((list) => list.some((item) => item.isRequired), 'Додайте хоча б одну обов’язкову річ')
     .refine((list) => new Set(list.map((item) => item.componentTypeId)).size === list.length, 'Річ додано двічі'),
   images: z.array(imageUrl).max(10),
+  /** Завантажена 3D-модель у форматі GLB. */
+  modelUrl: z
+    .string()
+    .regex(/^\/api\/v1\/files\/[0-9a-f-]{36}$/, 'Невідома модель')
+    .nullable()
+    .default(null),
 });
 export const adminCostumeSchema = costumeInputSchema.extend({ id });
 export const adminCostumeRowSchema = z.object({
@@ -46,6 +52,7 @@ export const adminCostumeRowSchema = z.object({
 
 /** Після стискання в браузері фото важить значно менше. */
 export const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
+export const MAX_MODEL_BYTES = 10 * 1024 * 1024;
 
 // Довідники
 

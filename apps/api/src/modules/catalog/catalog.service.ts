@@ -79,6 +79,7 @@ export class CatalogService {
           select coalesce(json_agg(json_build_object('url', m.url, 'alt', m.alt) order by m.position, m.id), '[]')
           from media_assets m where m.costume_id = c.id and m.kind = 'photo'
         ) as "images",
+        (select m.url from media_assets m where m.costume_id = c.id and m.kind = 'model' limit 1) as "modelUrl",
         (
           select coalesce(json_agg(json_build_object(
             'id', ct.id,

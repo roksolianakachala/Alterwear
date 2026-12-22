@@ -1,14 +1,17 @@
 import { costumeInputSchema, type AdminCostume, type CostumeInput, type References } from '@alterwear/shared';
 import { useMutation } from '@tanstack/react-query';
-import { useId, useState, type FormEvent, type ReactNode } from 'react';
+import { lazy, Suspense, useId, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useAdminChange } from '@/entities/admin/admin-queries';
-import { pictureOf } from '@/entities/costume/models';
+import { modelOf, pictureOf } from '@/entities/costume/models';
 import { fieldErrors } from '@/shared/lib/zod-errors';
 import { Button } from '@/shared/ui/button';
 import { Field, inputClass } from '@/shared/ui/field';
 import { MoneyField } from '@/shared/ui/money-field';
 import { uploadImage } from './upload-image';
+import { uploadModel } from './upload-model';
+
+const CostumeModel = lazy(() => import('@/widgets/showroom/costume-model'));
 
 const empty: CostumeInput = {
   title: '',
@@ -21,6 +24,7 @@ const empty: CostumeInput = {
   themeIds: [],
   components: [],
   images: [],
+  modelUrl: null,
 };
 
 type Props = { references: References; costume?: AdminCostume };
@@ -35,6 +39,10 @@ export function CostumeForm({ references, costume }: Props) {
   const upload = useMutation({
     mutationFn: (files: File[]) => Promise.all(files.map(uploadImage)),
     onSuccess: (urls) => setValues((current) => ({ ...current, images: [...current.images, ...urls] })),
+  });
+  const model = useMutation({
+    mutationFn: uploadModel,
+    onSuccess: (modelUrl) => setValues((current) => ({ ...current, modelUrl })),
   });
   const set = (changes: Partial<CostumeInput>) => {
     setValues({ ...values, ...changes });
@@ -113,6 +121,40 @@ export function CostumeForm({ references, costume }: Props) {
               const files = [...(event.target.files ?? [])];
               event.target.value = '';
               if (files.length > 0) upload.mutate(files);
+            }}
+          />
+        </label>
+      </Section>
+
+      <Section title="3D-модель" error={errors.modelUrl ?? model.error?.message}>
+        <p className="mb-3 text-muted">
+          {values.modelUrl
+            ? 'Модель додано. На сторінці костюма її можна крутити й наближати.'
+            : values.images.some(modelOf)
+              ? 'Костюм уже має готову модель. Завантажений файл її замінить.'
+              : 'Файл GLB до 10 МБ. Зріст і положення на подіумі підберемо самі.'}
+        </p>
+        {values.modelUrl && (
+          <div className="mb-4 max-w-sm">
+            <Suspense fallback={<div className="aspect-5/6 rounded-3xl bg-ground" />}>
+              <CostumeModel key={values.modelUrl} source={values.modelUrl}>
+                <div className="aspect-5/6 rounded-3xl bg-ground" />
+              </CostumeModel>
+            </Suspense>
+            <SmallButton onClick={() => set({ modelUrl: null })}>Прибрати модель</SmallButton>
+          </div>
+        )}
+        <label className="inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-line bg-surface px-6 font-semibold hover:border-ink has-focus-visible:outline-2">
+          {model.isPending ? 'Завантажуємо…' : values.modelUrl ? 'Замінити модель' : 'Додати модель'}
+          <input
+            type="file"
+            accept=".glb,model/gltf-binary"
+            className="sr-only"
+            disabled={model.isPending}
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = '';
+              if (file) model.mutate(file);
             }}
           />
         </label>
@@ -210,7 +252,7 @@ export function CostumeForm({ references, costume }: Props) {
         Показувати в каталозі
       </label>
       <div className="flex flex-wrap items-center gap-4">
-        <Button type="submit" disabled={save.isPending || upload.isPending}>
+        <Button type="submit" disabled={save.isPending || upload.isPending || model.isPending}>
           {costume ? 'Зберегти зміни' : 'Створити костюм'}
         </Button>
         <p role="status" className={save.isError || Object.keys(errors).length > 0 ? 'text-accent' : 'text-muted'}>

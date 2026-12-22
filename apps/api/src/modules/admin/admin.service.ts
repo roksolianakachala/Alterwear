@@ -80,7 +80,8 @@ export class AdminService {
         (
           select coalesce(json_agg(m.url order by m.position, m.id), '[]')
           from media_assets m where m.costume_id = c.id and m.kind = 'photo'
-        ) as "images"
+        ) as "images",
+        (select m.url from media_assets m where m.costume_id = c.id and m.kind = 'model' limit 1) as "modelUrl"
       from costumes c where c.id = ${id}`);
     if (!rows[0]) throw new NotFoundException('Такого костюма немає');
     return rows[0];
@@ -128,11 +129,11 @@ export class AdminService {
     });
   }
 
-  private async saveParts(tx: DatabaseExecutor, id: number, { title, themeIds, components, images }: CostumeInput) {
+  private async saveParts(tx: DatabaseExecutor, id: number, { title, themeIds, components, images, modelUrl }: CostumeInput) {
     for (const table of [sql`costume_themes`, sql`kit_requirements`]) {
       await tx.execute(sql`delete from ${table} where costume_id = ${id}`);
     }
-    await tx.execute(sql`delete from media_assets where costume_id = ${id} and kind = 'photo'`);
+    await tx.execute(sql`delete from media_assets where costume_id = ${id} and kind in ('photo', 'model')`);
     for (const themeId of new Set(themeIds)) {
       await tx.execute(sql`insert into costume_themes (costume_id, theme_id) values (${id}, ${themeId})`);
     }
@@ -144,7 +145,11 @@ export class AdminService {
       await tx.execute(sql`
         insert into media_assets (costume_id, kind, url, alt, position) values (${id}, 'photo', ${url}, ${title}, ${position})`);
     }
-    // Фото, які вже ніде не використовуються. Свіжі не чіпаємо: форму з ними ще можуть зберегти.
+    if (modelUrl) {
+      await tx.execute(sql`
+        insert into media_assets (costume_id, kind, url, alt, position) values (${id}, 'model', ${modelUrl}, ${title}, 0)`);
+    }
+    // Фото й моделі, які вже ніде не використовуються. Свіжі не чіпаємо: форму з ними ще можуть зберегти.
     await tx.execute(sql`
       delete from uploaded_images u
       where u.created_at < now() - interval '1 day'

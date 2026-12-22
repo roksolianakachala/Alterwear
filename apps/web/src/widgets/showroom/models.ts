@@ -1,4 +1,4 @@
-import type { ModelName } from '@/entities/costume/models';
+import { fileUrl, type ModelName } from '@/entities/costume/models';
 import { CLOAKS, CLOTHS, CROWNS, FELTS, GOWNS, MASKS } from './looks';
 import type { Outfit } from './outfit';
 
@@ -31,7 +31,7 @@ const pointedHat = { label: 'Капелюх', item: 'Гостроверхий к
 const tricorn = { label: 'Капелюх', item: 'Трикутний капелюх', options: pick(FELTS, 'чорний', 'коричневий') };
 
 /** Кожна модель завантажується окремо, коли її відкрили. */
-export const modelLoaders: Record<ModelName, () => Promise<Model>> = {
+const modelLoaders: Record<ModelName, () => Promise<Model>> = {
   'royal-gown': async () =>
     model(
       (await import('./outfits/royal-gown')).createRoyalGown,
@@ -98,6 +98,13 @@ export const modelLoaders: Record<ModelName, () => Promise<Model>> = {
   'space-explorer': async () => model((await import('./outfits/space-explorer')).createSpaceExplorer, {}, {}),
   cossack: async () => model((await import('./outfits/cossack')).createCossack, { sabre: 'срібний' }, { sabre }),
 };
+
+/** Готова модель із сайту або файл, який завантажив адміністратор. */
+export async function loadModel(source: string): Promise<Model> {
+  if (source in modelLoaders) return modelLoaders[source as ModelName]();
+  const { loadUploadedModel } = await import('./uploaded-model');
+  return { create: await loadUploadedModel(fileUrl(source)), look: {}, parts: {} };
+}
 
 /** Вигляд для кольорів, вибраних у конструкторі. Речі, якої там немає, немає й на моделі. */
 export function withColors({ look, parts }: Model, colors: ReadonlyMap<string, string>): Look {

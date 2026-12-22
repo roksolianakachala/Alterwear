@@ -23,6 +23,10 @@ export function modelOf(imageUrl: string | null | undefined): ModelName | undefi
 /** Для костюма з моделлю показуємо її знімок замість малюнка. Завантажені фото віддає сервер. */
 export function pictureOf(imageUrl: string): string {
   const model = modelOf(imageUrl);
-  if (model) return `/costumes/${model}.webp`;
+  return model ? `/costumes/${model}.webp` : fileUrl(imageUrl);
+}
+
+/** Повна адреса завантаженого файлу. */
+export function fileUrl(imageUrl: string): string {
   return imageUrl.startsWith('/api/') ? `${import.meta.env.VITE_API_URL ?? ''}${imageUrl}` : imageUrl;
 }

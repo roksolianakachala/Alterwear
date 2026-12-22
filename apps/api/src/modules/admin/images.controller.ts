@@ -27,6 +27,13 @@ function mimeTypeOf(file: Buffer): string | null {
   return null;
 }
 
+/** Двійковий glTF другої версії: у заголовку записано і формат, і повну довжину файлу. */
+const isModel = (file: Buffer) =>
+  file.length > 20 &&
+  file.toString('latin1', 0, 4) === 'glTF' &&
+  file.readUInt32LE(4) === 2 &&
+  file.readUInt32LE(8) === file.length;
+
 @ApiTags('Фото')
 @Controller()
 export class ImagesController {
@@ -51,10 +58,21 @@ export class ImagesController {
     const content: unknown = request.body;
     const mimeType = Buffer.isBuffer(content) ? mimeTypeOf(content) : null;
     if (!mimeType) throw new BadRequestException('Підходять лише фото JPEG, PNG або WebP');
-    const [image] = await this.db
-      .insert(uploadedImages)
-      .values({ content: content as Buffer, mimeType })
-      .returning({ id: uploadedImages.id });
+    return this.save(content as Buffer, mimeType);
+  }
+
+  @ApiBearerAuth()
+  @RequireRole('admin')
+  @Post('admin/models')
+  @ApiConsumes('model/gltf-binary')
+  async uploadModel(@Req() request: Request): Promise<{ url: string }> {
+    const content: unknown = request.body;
+    if (!Buffer.isBuffer(content) || !isModel(content)) throw new BadRequestException('Підходить лише 3D-модель у форматі GLB');
+    return this.save(content, 'model/gltf-binary');
+  }
+
+  private async save(content: Buffer, mimeType: string): Promise<{ url: string }> {
+    const [image] = await this.db.insert(uploadedImages).values({ content, mimeType }).returning({ id: uploadedImages.id });
     return { url: `/api/v1/files/${image!.id}` };
   }
 }

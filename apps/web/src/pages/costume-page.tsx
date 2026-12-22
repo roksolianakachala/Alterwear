@@ -57,7 +57,7 @@ export function CostumePage() {
       <CostumeNav costumeId={costume.id} />
       <article className="mt-2 grid items-start gap-8 lg:grid-cols-2 lg:gap-14">
         <div className="lg:sticky lg:top-6">
-          <CostumeGallery key={costume.id} images={costume.images} />
+          <CostumeGallery key={costume.id} images={costume.images} modelUrl={costume.modelUrl} />
         </div>
         <div>
           <ul className="flex flex-wrap gap-x-4 gap-y-1">

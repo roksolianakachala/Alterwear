@@ -83,6 +83,16 @@ describe('костюм', () => {
     expect(file.headers['cross-origin-resource-policy']).toBe('cross-origin');
     expect(Buffer.compare(file.body as Buffer, png)).toBe(0);
 
+    const glb = Buffer.alloc(24);
+    glb.write('glTF', 'latin1');
+    glb.writeUInt32LE(2, 4);
+    glb.writeUInt32LE(glb.length, 8);
+    const uploadModel = () => guest().post('/api/v1/admin/models').set('Content-Type', 'model/gltf-binary');
+    await uploadModel().send(glb).expect(401);
+    await uploadModel().set('Authorization', auth).send(glb.subarray(0, 22)).expect(400);
+    const { url: modelUrl } = (await uploadModel().set('Authorization', auth).send(glb).expect(201)).body as { url: string };
+    await guest().get(modelUrl).expect(200).expect('Content-Type', 'model/gltf-binary');
+
     const costume = {
       title: 'Шериф',
       description: 'Капелюх і зірка',
@@ -93,11 +103,12 @@ describe('костюм', () => {
       themeIds: [theme.id],
       components: [{ componentTypeId: hat.id, isRequired: true }],
       images: [url],
+      modelUrl,
     };
     await admin.send('post', '/admin/costumes', { ...costume, components: [] }).expect(400);
     const { id } = (await admin.send('post', '/admin/costumes', costume).expect(201)).body as { id: number };
     const shown = (await guest().get(`/api/v1/costumes/${id}`).expect(200)).body;
-    expect(shown).toMatchObject({ title: 'Шериф', imageUrl: url, sizes: ['XS', 'S', 'M', 'L', 'XL'] });
+    expect(shown).toMatchObject({ title: 'Шериф', imageUrl: url, modelUrl, sizes: ['XS', 'S', 'M', 'L', 'XL'] });
     const theme2 = (await guest().get('/api/v1/catalog?theme=dykyi-zakhid')).body;
     expect([undefined, 1]).toContain(theme2.total);
 
@@ -105,7 +116,9 @@ describe('костюм', () => {
     expect(await lastLog()).toMatchObject({ actor: 'admin@example.com', link: `/manager/costumes/${id}` });
     expect((await lastLog()).text).toMatch(/200 грн → 250 грн, сховано/);
     await guest().get(`/api/v1/costumes/${id}`).expect(404);
-    expect(((await admin.send('get', `/admin/costumes/${id}`)).body as AdminCostume).images).toEqual([url]);
+    expect(((await admin.send('get', `/admin/costumes/${id}`)).body as AdminCostume)).toMatchObject({ images: [url], modelUrl });
+    await admin.send('put', `/admin/costumes/${id}`, { ...costume, modelUrl: null }).expect(204);
+    expect((await guest().get(`/api/v1/costumes/${id}`).expect(200)).body).toMatchObject({ images: [{ url }], modelUrl: null });
     await admin.send('delete', `/admin/themes/${theme.id}`).expect(409);
   });
 });

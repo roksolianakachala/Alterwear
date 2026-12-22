@@ -5,32 +5,36 @@ import { modelOf, pictureOf } from '@/entities/costume/models';
 const CostumeModel = lazy(() => import('./costume-model'));
 
 /** Костюм у 3D і на фото. Перемикач з'являється, коли є з чого вибирати. */
-export function CostumeGallery({ images }: { images: CostumeDetails['images'] }) {
+export function CostumeGallery({ images, modelUrl }: Pick<CostumeDetails, 'images' | 'modelUrl'>) {
   const modelImage = images.find(({ url }) => modelOf(url));
-  const [selected, setSelected] = useState(modelImage ? '3d' : images[0]?.url);
-  const model = selected === '3d' ? modelOf(modelImage?.url) : undefined;
-  const image = model ? modelImage : images.find(({ url }) => url === selected);
-  if (!image) return null;
+  /** Завантажена адміністратором модель важливіша за готову. */
+  const source = modelUrl ?? modelOf(modelImage?.url);
+  const [selected, setSelected] = useState(source ? '3d' : images[0]?.url);
+  const is3d = Boolean(source) && selected === '3d';
+  const image = is3d ? (modelUrl ? undefined : modelImage) : images.find(({ url }) => url === selected);
+  if (!image && !is3d) return null;
 
   const picture = (
     <div
-      className={`relative aspect-5/6 max-h-[78svh] w-full overflow-hidden rounded-3xl ${modelOf(image.url) ? 'bg-ground' : 'stage'}`}
+      className={`relative aspect-5/6 max-h-[78svh] w-full overflow-hidden rounded-3xl ${image && !modelOf(image.url) ? 'stage' : 'bg-ground'}`}
     >
-      <img src={pictureOf(image.url)} alt={image.alt} className="absolute left-1/2 h-full max-w-none -translate-x-1/2" />
+      {image && (
+        <img src={pictureOf(image.url)} alt={image.alt} className="absolute left-1/2 h-full max-w-none -translate-x-1/2" />
+      )}
     </div>
   );
   return (
     <>
-      {model ? (
+      {is3d && source ? (
         <Suspense fallback={picture}>
-          <CostumeModel name={model}>{picture}</CostumeModel>
+          <CostumeModel source={source}>{picture}</CostumeModel>
         </Suspense>
       ) : (
         picture
       )}
-      {(modelImage || images.length > 1) && (
+      {(source ? images.length > 0 : images.length > 1) && (
         <ul className="mt-4 flex flex-wrap gap-2" aria-label="Вигляд костюма">
-          {modelImage && (
+          {source && (
             <li>
               <ViewButton isSelected={selected === '3d'} label="3D-модель" onClick={() => setSelected('3d')}>
                 <span className="font-bold">3D</span>
