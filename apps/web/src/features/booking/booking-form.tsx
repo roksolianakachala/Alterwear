@@ -5,22 +5,21 @@ import {
   kyivDate,
   rentalDays,
   SIZES,
-  type Booking,
-  type BookingRequest,
   type CostumeDetails,
   type Quote,
   type Size,
 } from '@alterwear/shared';
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { AvailabilityCalendar, lastDayOf, monthOf } from '@/entities/booking/availability-calendar';
 import { availabilityOptions } from '@/entities/booking/queries';
 import { useSession } from '@/entities/session/session';
-import { api, ApiError } from '@/shared/api/http';
+import { api } from '@/shared/api/http';
 import { formatDate, formatPeriod, formatPrice } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/button';
 import { PriceSummary } from './price-summary';
+import { useHold } from './use-hold';
 
 /** Вибір живе в адресі, тому не губиться, коли гість іде на сторінку входу. */
 export function BookingForm({ costume }: { costume: CostumeDetails }) {
@@ -28,7 +27,6 @@ export function BookingForm({ costume }: { costume: CostumeDetails }) {
   const { status } = useSession();
   const location = useLocation();
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
 
   const size = SIZES.find((item) => item === params.get('size'));
   const from = params.get('from') ?? '';
@@ -52,7 +50,6 @@ export function BookingForm({ costume }: { costume: CostumeDetails }) {
   const parsed = bookingRequestSchema.safeParse({ costumeId: costume.id, size, from, to, extras });
   const request = parsed.success ? parsed.data : null;
   const requestJson = JSON.stringify(request);
-  const attempt = useRef({ requestJson: '', key: '' });
 
   const availability = useQuery({
     ...availabilityOptions(costume.id, size ?? 'M', month, lastDayOf(month)),
@@ -66,21 +63,7 @@ export function BookingForm({ costume }: { costume: CostumeDetails }) {
     // Стара ціна видна, поки рахується нова, і форма не стрибає.
     placeholderData: keepPreviousData,
   });
-  const hold = useMutation({
-    mutationFn: (body: BookingRequest) => {
-      // Новий ключ лише для нового вибору. Повторне натискання надсилає той самий.
-      const json = JSON.stringify(body);
-      if (attempt.current.requestJson !== json) attempt.current = { requestJson: json, key: crypto.randomUUID() };
-      return api<Booking>('/bookings', { method: 'POST', body, headers: { 'Idempotency-Key': attempt.current.key } });
-    },
-    onSuccess: (booking) => navigate(`/bookings/${booking.id}`),
-    onError: (error) => {
-      if (error instanceof ApiError && error.status === 409) {
-        void queryClient.invalidateQueries({ queryKey: ['availability'] });
-        void queryClient.invalidateQueries({ queryKey: ['quote'] });
-      }
-    },
-  });
+  const hold = useHold();
 
   const change = (changes: Record<string, string>) => {
     hold.reset();
@@ -210,7 +193,11 @@ export function BookingForm({ costume }: { costume: CostumeDetails }) {
       {request && quote.data?.price && (
         <>
           <Button className="mt-5 w-full" disabled={hold.isPending || quote.isPlaceholderData} onClick={submit}>
-            {status === 'signed-in' ? `Зарезервувати на ${HOLD_MINUTES} хвилин` : 'Увійти й забронювати'}
+            {hold.isPending
+              ? 'Резервуємо…'
+              : status === 'signed-in'
+                ? `Зарезервувати на ${HOLD_MINUTES} хвилин`
+                : 'Увійти й забронювати'}
           </Button>
           <p className="mt-3 text-center text-sm text-muted">Оплата під час видачі костюма.</p>
         </>
