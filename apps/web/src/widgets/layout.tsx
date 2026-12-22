@@ -18,6 +18,11 @@ function AccountLinks() {
   }
   return (
     <>
+      {profile.data?.role === 'manager' && (
+        <NavLink to="/manager" className={linkClass}>
+          Кабінет
+        </NavLink>
+      )}
       <NavLink to="/bookings" className={linkClass}>
         Бронювання
       </NavLink>

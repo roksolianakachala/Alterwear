@@ -1,0 +1,240 @@
+import { kyivDate, type BookingStatus, type KitItem, type ManagerBookingDetails } from '@alterwear/shared';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState, type ReactNode } from 'react';
+import { Link, useParams } from 'react-router';
+import { describeItem, problemLabels } from '@/entities/booking/item-text';
+import { managerBookingOptions, managerKey } from '@/entities/booking/manager-queries';
+import { SettlementSummary } from '@/entities/booking/settlement-summary';
+import { StatusBadge } from '@/entities/booking/status-badge';
+import { ReplacementForm } from '@/features/rental/replacement-form';
+import { ReturnForm } from '@/features/rental/return-form';
+import { api } from '@/shared/api/http';
+import { formatDate, formatDateTime, formatPeriod, formatPrice, plural } from '@/shared/lib/format';
+import { usePageTitle } from '@/shared/lib/use-page-title';
+import { Button } from '@/shared/ui/button';
+import { Message } from '@/shared/ui/message';
+
+const historyLabels: Record<BookingStatus, string> = {
+  hold: 'Зарезервовано',
+  pending: 'Клієнт підтвердив',
+  confirmed: 'Менеджер схвалив',
+  issued: 'Видано',
+  returned: 'Повернено',
+  cancelled: 'Скасовано',
+  rejected: 'Відхилено',
+  expired: 'Резерв минув',
+};
+const replacementLabels = {
+  pending: 'чекає на клієнта',
+  accepted: 'клієнт погодився',
+  declined: 'клієнт відмовився',
+  cancelled: 'відкликано',
+};
+
+export function ManagerBookingPage() {
+  const { id = '' } = useParams();
+  const queryClient = useQueryClient();
+  const options = managerBookingOptions(id);
+  const { data: booking, error, refetch } = useQuery(options);
+  const [replacing, setReplacing] = useState<number | null>(null);
+  usePageTitle(`Кабінет: бронь №${id}`);
+
+  const show = (updated: ManagerBookingDetails) => {
+    queryClient.setQueryData(options.queryKey, updated);
+    setReplacing(null);
+    void queryClient.invalidateQueries({ queryKey: managerKey });
+  };
+  const action = useMutation({
+    mutationFn: async (run: () => Promise<unknown>) => {
+      await run();
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: managerKey }),
+  });
+  const setStatus = (status: 'confirmed' | 'rejected' | 'cancelled') =>
+    action.mutate(() => api(`/bookings/${id}/status`, { method: 'PATCH', body: { status } }));
+  const ask = (question: string, run: () => void) => {
+    if (window.confirm(question)) run();
+  };
+
+  if (error && !booking) {
+    return (
+      <Message
+        title="Бронь не завантажилась"
+        action={<Button onClick={() => refetch()}>Спробувати ще раз</Button>}
+      >
+        {error.message}
+      </Message>
+    );
+  }
+  if (!booking) return <p role="status" className="text-muted">Завантажуємо бронь…</p>;
+
+  const { status, customer, costume, items, problems, replacements, daysOverdue, startDate, endDate } = booking;
+  const isReplaceable = status === 'pending' || status === 'confirmed';
+  const today = kyivDate();
+  const problemOf = (item: KitItem) => problems.find((entry) => entry.itemId === item.id)?.problem;
+
+  return (
+    <div className="max-w-4xl">
+      <Link to="/manager/bookings" className="text-muted hover:underline">
+        ← Усі бронювання
+      </Link>
+      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+        <h1 className="text-3xl">Бронь №{booking.id}</h1>
+        <StatusBadge status={status} />
+      </div>
+      {daysOverdue > 0 && (
+        <p className="mt-4 font-semibold text-curtain">Клієнт запізнюється на {plural(daysOverdue, 'день', 'дні', 'днів')}</p>
+      )}
+
+      <dl className="mt-6 grid gap-x-10 gap-y-5 rounded-3xl bg-surface p-5 sm:grid-cols-2 sm:p-7">
+        <Fact label="Клієнт">
+          {customer.fullName && <span className="block">{customer.fullName}</span>}
+          <a href={`mailto:${customer.email}`} className="break-all underline">
+            {customer.email}
+          </a>
+        </Fact>
+        <Fact label="Костюм">
+          <Link to={`/costumes/${costume.id}`} className="underline">
+            {costume.title}
+          </Link>
+        </Fact>
+        <Fact label="Строк">
+          {formatPeriod(startDate, endDate)}
+          {booking.size && `, розмір ${booking.size}`}
+        </Fact>
+        <Fact label="Оплата та застава">
+          {formatPrice(booking.totalPrice)} + {formatPrice(booking.deposit)}
+        </Fact>
+      </dl>
+
+      {action.isError && (
+        <p role="alert" className="mt-5 rounded-2xl bg-curtain/10 p-4 text-curtain">
+          {action.error.message}
+        </p>
+      )}
+      {status === 'pending' && (
+        <div className="mt-5 flex flex-wrap gap-3">
+          <Button disabled={action.isPending} onClick={() => setStatus('confirmed')}>
+            Схвалити бронь
+          </Button>
+          <Button
+            variant="secondary"
+            disabled={action.isPending}
+            onClick={() => ask('Відхилити бронь? Речі одразу стануть вільними.', () => setStatus('rejected'))}
+          >
+            Відхилити
+          </Button>
+        </div>
+      )}
+      {status === 'confirmed' && (
+        <div className="mt-5 flex flex-wrap items-center gap-3">
+          <Button
+            disabled={action.isPending || today < startDate || today > endDate}
+            onClick={() => action.mutate(() => api(`/bookings/${id}/issue`, { method: 'POST' }))}
+          >
+            Видати костюм
+          </Button>
+          <Button
+            variant="secondary"
+            disabled={action.isPending}
+            onClick={() => ask('Скасувати бронь? Речі одразу стануть вільними.', () => setStatus('cancelled'))}
+          >
+            Скасувати бронь
+          </Button>
+          {today < startDate && <p className="text-muted">Видати можна з {formatDate(startDate)}.</p>}
+          {today > endDate && <p className="text-muted">Строк оренди минув, а костюм не забрали.</p>}
+        </div>
+      )}
+      {booking.settlement && <SettlementSummary settlement={booking.settlement} items={items} />}
+      {status === 'issued' && <ReturnForm key={daysOverdue} booking={booking} onDone={show} />}
+
+      {status !== 'issued' && (
+        <section className="mt-8">
+          <h2 className="text-xl">Речі комплекту</h2>
+          <ul className="mt-3 divide-y divide-line border-y border-line">
+            {items.map((item) => {
+              const problem = problemOf(item);
+              const isWaiting = replacements.some((entry) => entry.status === 'pending' && entry.oldItem.id === item.id);
+              return (
+                <li key={item.id} className="py-4">
+                  <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                    <span>
+                      <span className="font-semibold">{item.name}</span>
+                      {problem && <span className="font-semibold text-curtain"> · {problemLabels[problem]}</span>}
+                      <span className="block text-sm text-muted">{describeItem(item)}</span>
+                    </span>
+                    {isReplaceable && replacing !== item.id && (
+                      <button
+                        type="button"
+                        className="min-h-11 font-semibold text-curtain hover:underline"
+                        onClick={() => setReplacing(item.id)}
+                      >
+                        {isWaiting ? 'Запропонувати іншу' : 'Запропонувати заміну'}
+                      </button>
+                    )}
+                  </div>
+                  {isReplaceable && replacing === item.id && (
+                    <ReplacementForm bookingId={booking.id} item={item} onDone={show} onCancel={() => setReplacing(null)} />
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+
+      {replacements.length > 0 && (
+        <section className="mt-8">
+          <h2 className="text-xl">Заміни</h2>
+          <ul className="mt-3 space-y-3">
+            {replacements.map((entry) => (
+              <li key={entry.id} className="rounded-2xl bg-surface p-4">
+                <p>
+                  <span className="font-semibold">{entry.oldItem.name}</span>: {describeItem(entry.oldItem)} →{' '}
+                  {describeItem(entry.newItem)}
+                </p>
+                <p className="text-muted">
+                  {entry.reason} · {replacementLabels[entry.status]}
+                </p>
+                {entry.status === 'pending' && (
+                  <button
+                    type="button"
+                    className="mt-1 min-h-11 font-semibold text-curtain hover:underline"
+                    disabled={action.isPending}
+                    onClick={() =>
+                      action.mutate(() => api(`/replacements/${entry.id}`, { method: 'PATCH', body: { status: 'cancelled' } }))
+                    }
+                  >
+                    Відкликати
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section className="mt-8">
+        <h2 className="text-xl">Історія</h2>
+        <ol className="mt-3 space-y-2">
+          {booking.history.map((entry) => (
+            <li key={entry.changedAt} className="flex flex-wrap gap-x-3">
+              <span className="text-muted">{formatDateTime(entry.changedAt)}</span>
+              <span className="font-semibold">{historyLabels[entry.status]}</span>
+              <span className="text-muted">{entry.changedBy ?? 'автоматично'}</span>
+            </li>
+          ))}
+        </ol>
+      </section>
+    </div>
+  );
+}
+
+function Fact({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div>
+      <dt className="text-sm text-muted">{label}</dt>
+      <dd className="mt-0.5 text-lg">{children}</dd>
+    </div>
+  );
+}

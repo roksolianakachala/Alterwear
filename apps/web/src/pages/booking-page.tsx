@@ -2,10 +2,13 @@ import type { Booking } from '@alterwear/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 import { Link, useParams } from 'react-router';
+import { describeItem } from '@/entities/booking/item-text';
 import { bookingOptions, bookingsOptions } from '@/entities/booking/queries';
+import { SettlementSummary } from '@/entities/booking/settlement-summary';
 import { StatusBadge } from '@/entities/booking/status-badge';
 import { useSession } from '@/entities/session/session';
 import { HoldCountdown } from '@/features/booking/hold-countdown';
+import { ReplacementDecision } from '@/features/rental/replacement-decision';
 import { api, ApiError } from '@/shared/api/http';
 import { formatPeriod, formatPrice } from '@/shared/lib/format';
 import { usePageTitle } from '@/shared/lib/use-page-title';
@@ -20,15 +23,16 @@ export function BookingPage() {
   const { data: booking, error, refetch } = useQuery(options);
   usePageTitle(`Бронь №${id}`);
 
+  const showUpdated = (updated: Booking) => {
+    queryClient.setQueryData(options.queryKey, updated);
+    void queryClient.invalidateQueries({ queryKey: bookingsOptions(userId).queryKey, exact: true });
+  };
   const action = useMutation({
     mutationFn: (kind: 'confirm' | 'cancel') =>
       kind === 'confirm'
         ? api<Booking>(`/bookings/${id}/confirm`, { method: 'POST' })
         : api<Booking>(`/bookings/${id}/status`, { method: 'PATCH', body: { status: 'cancelled' } }),
-    onSuccess: (updated) => {
-      queryClient.setQueryData(options.queryKey, updated);
-      void queryClient.invalidateQueries({ queryKey: bookingsOptions(userId).queryKey, exact: true });
-    },
+    onSuccess: (updated) => showUpdated(updated),
     onError: () => void refetch(),
   });
   const reload = useCallback(() => void refetch(), [refetch]);
@@ -82,6 +86,12 @@ export function BookingPage() {
           </Link>
         </p>
       )}
+      {booking.replacements
+        .filter((replacement) => replacement.status === 'pending')
+        .map((replacement) => (
+          <ReplacementDecision key={replacement.id} replacement={replacement} onDecided={showUpdated} onError={reload} />
+        ))}
+      {booking.settlement && <SettlementSummary settlement={booking.settlement} items={booking.items} />}
       {action.isError && (
         <p role="alert" className="mt-4 text-curtain">
           {action.error.message}
@@ -105,10 +115,7 @@ export function BookingPage() {
             {booking.items.map((item) => (
               <li key={item.code} className="flex justify-between gap-4 py-3">
                 <span className="font-semibold">{item.name}</span>
-                <span className="text-muted">
-                  {item.color}, {item.size !== 'ONE' && `${item.size}, `}
-                  {item.code}
-                </span>
+                <span className="text-right text-muted">{describeItem(item)}</span>
               </li>
             ))}
           </ul>

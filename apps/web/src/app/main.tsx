@@ -1,7 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { createBrowserRouter, RouterProvider } from 'react-router';
+import { createBrowserRouter, Navigate, RouterProvider } from 'react-router';
+import { RequireManager } from '@/entities/session/require-manager';
 import { RequireSession } from '@/entities/session/require-session';
 import { SessionProvider } from '@/entities/session/session';
 import { BookingPage } from '@/pages/booking-page';
@@ -11,11 +12,15 @@ import { CostumePage } from '@/pages/costume-page';
 import { ErrorPage } from '@/pages/error-page';
 import { HomePage } from '@/pages/home-page';
 import { LoginPage } from '@/pages/login-page';
+import { ManagerBookingPage } from '@/pages/manager-booking-page';
+import { ManagerBookingsPage } from '@/pages/manager-bookings-page';
+import { ManagerItemsPage } from '@/pages/manager-items-page';
 import { MatchingPage } from '@/pages/matching-page';
 import { MeasurementsPage } from '@/pages/measurements-page';
 import { NotFoundPage } from '@/pages/not-found-page';
 import { ApiError } from '@/shared/api/http';
 import { Layout } from '@/widgets/layout';
+import { ManagerLayout } from '@/widgets/manager-layout';
 import './styles.css';
 
 const queryClient = new QueryClient({
@@ -44,6 +49,26 @@ const router = createBrowserRouter([
           { path: 'bookings', element: <BookingsPage /> },
           { path: 'bookings/:id', element: <BookingPage /> },
           { path: 'measurements', element: <MeasurementsPage /> },
+          {
+            path: 'manager',
+            element: <RequireManager />,
+            children: [
+              {
+                element: <ManagerLayout />,
+                children: [
+                  { index: true, element: <Navigate to="bookings" replace /> },
+                  { path: 'bookings', element: <ManagerBookingsPage /> },
+                  { path: 'bookings/:id', element: <ManagerBookingPage /> },
+                  { path: 'items', element: <ManagerItemsPage /> },
+                  {
+                    path: 'analytics',
+                    // Бібліотека графіків велика, тому вантажиться лише разом із цією сторінкою.
+                    lazy: async () => ({ Component: (await import('@/pages/manager-analytics-page')).ManagerAnalyticsPage }),
+                  },
+                ],
+              },
+            ],
+          },
         ],
       },
       { path: '*', element: <NotFoundPage /> },

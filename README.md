@@ -65,6 +65,8 @@ pnpm db:manager name@example.com
 | `pnpm start` | Запускає зібраний сервер |
 | `pnpm test` | Запускає тести на окремій тимчасовій базі |
 | `pnpm lint`, `pnpm typecheck` | Перевіряють код |
+| `pnpm db:manager <пошта>` | Робить користувача менеджером |
+| `pnpm db:demo` | Додає вигадані оренди для графіків, `pnpm db:demo --remove` прибирає їх |
 | `pnpm db:generate` | Створює міграцію після зміни `schema.ts` |
 
 ## Структура

@@ -43,6 +43,9 @@ export function BookingsPage() {
                   {formatPeriod(booking.startDate, booking.endDate)}{booking.size && `, розмір ${booking.size}`}
                 </p>
                 <StatusBadge status={booking.status} />
+                {booking.replacements.some((replacement) => replacement.status === 'pending') && (
+                  <p className="mt-2 font-semibold text-curtain">Менеджер пропонує заміну</p>
+                )}
               </div>
               <p className="self-start pt-0.5 font-semibold">{formatPrice(booking.totalPrice)}</p>
             </li>
