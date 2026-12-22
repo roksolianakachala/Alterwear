@@ -14,6 +14,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 
@@ -46,6 +47,9 @@ export const bookingStatus = pgEnum('booking_status', [
   'rejected',
   'expired',
 ]);
+
+export const replacementStatus = pgEnum('replacement_status', ['pending', 'accepted', 'declined', 'cancelled']);
+export const returnState = pgEnum('return_state', ['ok', 'damaged', 'lost']);
 
 // Користувачі
 
@@ -284,6 +288,79 @@ export const bookingStatusHistory = pgTable(
     changedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('booking_status_history_booking').on(t.bookingId, t.changedAt)],
+).enableRLS();
+
+// Прокат
+
+/**
+ * Менеджер пропонує іншу річ того самого виду, рішення приймає клієнт.
+ * Після згоди змінюється запис в inventory_allocations, а тут лишається історія.
+ */
+export const replacementRequests = pgTable(
+  'replacement_requests',
+  {
+    id: id(),
+    bookingId: bigint({ mode: 'number' })
+      .notNull()
+      .references(() => bookings.id),
+    oldItemId: bigint({ mode: 'number' })
+      .notNull()
+      .references(() => inventoryItems.id),
+    newItemId: bigint({ mode: 'number' })
+      .notNull()
+      .references(() => inventoryItems.id),
+    reason: text().notNull(),
+    status: replacementStatus().notNull().default('pending'),
+    createdBy: uuid()
+      .notNull()
+      .references(() => profiles.id),
+    createdAt: createdAt(),
+    decidedAt: timestamp({ withTimezone: true }),
+  },
+  (t) => [
+    check('replacement_requests_items', sql`${t.oldItemId} <> ${t.newItemId}`),
+    index('replacement_requests_booking').on(t.bookingId),
+    uniqueIndex('replacement_requests_one_pending')
+      .on(t.bookingId, t.oldItemId)
+      .where(sql`${t.status} = 'pending'`),
+  ],
+).enableRLS();
+
+/** Повернення костюма. Запізнення рахується від останнього дня оренди. */
+export const bookingReturns = pgTable(
+  'booking_returns',
+  {
+    bookingId: bigint({ mode: 'number' })
+      .primaryKey()
+      .references(() => bookings.id),
+    lateDays: integer().notNull(),
+    lateFee: integer().notNull(),
+    acceptedBy: uuid()
+      .notNull()
+      .references(() => profiles.id),
+    returnedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [check('booking_returns_values', sql`${t.lateDays} >= 0 and ${t.lateFee} >= 0`)],
+).enableRLS();
+
+/** Стан кожної речі після повернення та скільки за неї утримано із застави. */
+export const conditionReports = pgTable(
+  'condition_reports',
+  {
+    bookingId: bigint({ mode: 'number' })
+      .notNull()
+      .references(() => bookingReturns.bookingId),
+    inventoryItemId: bigint({ mode: 'number' })
+      .notNull()
+      .references(() => inventoryItems.id),
+    state: returnState().notNull(),
+    note: text().notNull().default(''),
+    charge: integer().notNull().default(0),
+  },
+  (t) => [
+    primaryKey({ columns: [t.bookingId, t.inventoryItemId] }),
+    check('condition_reports_charge', sql`${t.charge} >= 0 and (${t.state} <> 'ok' or ${t.charge} = 0)`),
+  ],
 ).enableRLS();
 
 // Системні

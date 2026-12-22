@@ -43,6 +43,13 @@
       "when": 1797943426860,
       "tag": "0005_size_charts",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797945151010,
+      "tag": "0006_rental",
+      "breakpoints": true
     }
   ]
 }

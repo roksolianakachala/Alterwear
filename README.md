@@ -50,10 +50,10 @@ pnpm dev
 4. У Supabase відкрийте Authentication, URL Configuration і вкажіть Site URL `http://localhost:5173`.
 5. Перезапустіть `pnpm dev`.
 
-Щоб зробити користувача менеджером, змініть його роль у таблиці `profiles`:
+Щоб користувач став менеджером, він має зареєструватися й увійти на сайті, а потім:
 
-```sql
-update profiles set role = 'manager' where email = 'name@example.com';
+```powershell
+pnpm db:manager name@example.com
 ```
 
 ## Команди
