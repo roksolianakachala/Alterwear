@@ -19,15 +19,18 @@ export const itemIsOverdue: SQL = sql`exists (
     and lb.end_date < (now() at time zone 'Europe/Kyiv')::date
 )`;
 
-/** Річ із псевдонімом i вільна. Резерв, строк якого минув, уже не заважає. */
+/**
+ * Річ із псевдонімом i вільна. Резерв, строк якого минув, уже не заважає.
+ * Псевдоніми busy і holder особливі, щоб не перекрити таблицю, з якої беруть period.
+ */
 export const itemIsFree = (period: SQL): SQL => sql`not exists (
   select 1
-  from inventory_allocations a
-  join bookings b on b.id = a.booking_id
-  where a.inventory_item_id = i.id
-    and a.released_at is null
-    and a.occupied_period && ${period}
-    and not (b.status = 'hold' and b.hold_expires_at <= now())
+  from inventory_allocations busy
+  join bookings holder on holder.id = busy.booking_id
+  where busy.inventory_item_id = i.id
+    and busy.released_at is null
+    and busy.occupied_period && ${period}
+    and not (holder.status = 'hold' and holder.hold_expires_at <= now())
 ) and not ${itemIsOverdue}`;
 
 export const itemFits = (size: SQL | string): SQL => sql`i.condition = 'available' and i.size in ((${size})::text, 'ONE')`;

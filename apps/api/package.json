@@ -12,6 +12,7 @@
     "db:start": "tsx scripts/local-db.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/db/migrate.ts",
+    "db:demo": "tsx src/db/demo.ts",
     "db:manager": "tsx src/db/make-manager.ts",
     "db:seed": "tsx src/db/seed.ts"
   },

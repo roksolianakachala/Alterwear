@@ -189,6 +189,18 @@ describe('заміна деталі', () => {
   const options = async (id: number, itemId: number) =>
     (await manager.get(`/bookings/${id}/items/${itemId}/replacements`).expect(200)).body as ReplacementOption[];
 
+  it('пропонує й речі, які вже здавали раніше', async () => {
+    const { id, items } = await booked();
+    const dress = items.find((item) => item.name === 'Королівська сукня')!;
+    const before = await options(id, dress.id);
+    const past = await booked(addDays(today, 10), addDays(today, 10));
+    await test.db.execute(sql`
+      update inventory_allocations
+      set inventory_item_id = ${before[0]!.id}, occupied_period = tstzrange(now() - interval '20 days', now() - interval '18 days')
+      where booking_id = ${past.id} and inventory_item_id = ${dress.id}`);
+    expect((await options(id, dress.id)).map((option) => option.id)).toEqual(before.map((option) => option.id));
+  });
+
   it('відбувається лише після згоди клієнта', async () => {
     const { client, id, items } = await booked();
     const dress = items.find((item) => item.name === 'Королівська сукня')!;
