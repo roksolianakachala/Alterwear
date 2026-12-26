@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { referencesOptions, useAdminChange } from '@/entities/admin/admin-queries';
 import { plural } from '@/shared/lib/format';
+import { translate } from '@/shared/i18n/translate';
 import { usePageTitle } from '@/shared/lib/use-page-title';
 import { fieldErrors } from '@/shared/lib/zod-errors';
 import { Button } from '@/shared/ui/button';
@@ -271,7 +272,9 @@ function Row({ title, note, onEdit, deletePath }: { title: string; note: string;
           type="button"
           className={actionClass}
           disabled={remove.isPending}
-          onClick={() => window.confirm(`Видалити «${title}»?`) && remove.mutate({ path: deletePath, method: 'DELETE' })}
+          onClick={() =>
+            window.confirm(translate(`Видалити «${title}»?`)) && remove.mutate({ path: deletePath, method: 'DELETE' })
+          }
         >
           Видалити
         </button>

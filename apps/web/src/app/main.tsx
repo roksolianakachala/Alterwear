@@ -44,6 +44,7 @@ import { OrdersPage } from '@/pages/orders-page';
 import { PrivacyPage } from '@/pages/privacy-page';
 import { TailoringPage } from '@/pages/tailoring-page';
 import { ApiError } from '@/shared/api/http';
+import { loadDictionary } from '@/shared/i18n/translate';
 import { AccountLayout } from '@/widgets/account-layout';
 import { Layout } from '@/widgets/layout';
 import { ManagerLayout } from '@/widgets/manager-layout';
@@ -140,6 +141,9 @@ const router = createBrowserRouter([
     ],
   },
 ]);
+
+// Без словника сайт лишається українським.
+await loadDictionary().catch(() => undefined);
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

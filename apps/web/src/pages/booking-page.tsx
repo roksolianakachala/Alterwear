@@ -16,6 +16,7 @@ import { ReplacementDecision } from '@/features/rental/replacement-decision';
 import { ReviewForm } from '@/features/reviews/review-form';
 import { api, ApiError } from '@/shared/api/http';
 import { formatDate, formatPeriod, formatPrice, plural } from '@/shared/lib/format';
+import { translate } from '@/shared/i18n/translate';
 import { usePageTitle } from '@/shared/lib/use-page-title';
 import { Button, buttonClass } from '@/shared/ui/button';
 import { Message } from '@/shared/ui/message';
@@ -94,7 +95,7 @@ export function BookingPage() {
   const isListed = !booking.tailoring || booking.tailoring.isPublished;
   const canCancel = ['hold', 'pending', 'confirmed'].includes(booking.status);
   const cancel = () => {
-    if (window.confirm(cancelQuestion(booking))) action.mutate('cancel');
+    if (window.confirm(translate(cancelQuestion(booking)))) action.mutate('cancel');
   };
 
   return (

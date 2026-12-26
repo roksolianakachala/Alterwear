@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { calendarOptions } from '@/entities/booking/manager-queries';
 import { formatPeriod } from '@/shared/lib/format';
+import { translate } from '@/shared/i18n/translate';
 import { usePageTitle } from '@/shared/lib/use-page-title';
 import { Loaded } from '@/shared/ui/loaded';
 import { Message } from '@/shared/ui/message';
@@ -94,7 +95,7 @@ function Month({ month, rows }: { month: string; rows: Calendar }) {
                       <Link
                         key={booking.id}
                         to={`/manager/bookings/${booking.id}`}
-                        title={details}
+                        title={translate(details)}
                         aria-label={details}
                         style={{ gridColumn: `${dayOf(booking.startDate)} / ${dayOf(booking.endDate) + 1}` }}
                         className={`mx-px flex min-h-9 items-center justify-center overflow-hidden rounded px-1 text-sm font-semibold whitespace-nowrap hover:opacity-80 ${className}`}

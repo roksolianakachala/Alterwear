@@ -5,11 +5,12 @@ import { Bell } from '@/entities/notification/bell';
 import { useProfile, useSession } from '@/entities/session/session';
 import { supabase } from '@/shared/api/supabase';
 import { buttonClass } from '@/shared/ui/button';
+import { LanguageSwitch } from './language-switch';
 import { ThemeSwitch } from './theme-switch';
 
 // На телефоні й планшеті це рядки меню, на ноутбуці кнопки в шапці.
 const linkClass =
-  'rounded-lg px-4 py-3 text-left text-lg font-semibold transition hover:bg-ink/10 aria-[current=page]:bg-ink/10 lg:rounded-full lg:py-2.5 lg:text-base';
+  'rounded-lg px-4 py-3 text-left text-lg font-semibold transition hover:bg-ink/10 aria-[current=page]:bg-ink/10 lg:rounded-full lg:px-2 lg:py-2.5 lg:text-base lg:whitespace-nowrap xl:px-4';
 
 function AccountLinks() {
   const { status } = useSession();
@@ -92,7 +93,8 @@ export function Layout() {
             Свій костюм
           </NavLink>
           <AccountLinks />
-          <ThemeSwitch className={`${linkClass} flex items-center gap-3 lg:px-2.5`} />
+          <LanguageSwitch className={`${linkClass} xl:px-2.5`} />
+          <ThemeSwitch className={`${linkClass} flex items-center gap-3 xl:px-2.5`} />
         </nav>
       </header>
       <main id="main" className="mx-auto w-full max-w-7xl flex-1 px-4 pb-20 sm:px-6">

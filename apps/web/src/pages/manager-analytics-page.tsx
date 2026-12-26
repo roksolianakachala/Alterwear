@@ -4,6 +4,8 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Bar, BarChart, CartesianGrid, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { analyticsOptions } from '@/entities/booking/manager-queries';
+import { locale } from '@/shared/i18n/language';
+import { translate } from '@/shared/i18n/translate';
 import { formatMonth, formatPrice, plural } from '@/shared/lib/format';
 import { usePageTitle } from '@/shared/lib/use-page-title';
 import { useUrlState } from '@/shared/lib/use-url-state';
@@ -12,7 +14,7 @@ import { Message } from '@/shared/ui/message';
 
 const BAR = 'var(--color-accent)';
 const axis = { stroke: 'var(--color-line)', tick: { fill: 'var(--color-muted)', fontSize: 14 }, tickLine: false } as const;
-const percent = (value: number) => `${value.toLocaleString('uk-UA')}%`;
+const percent = (value: number) => `${value.toLocaleString(locale)}%`;
 
 export function ManagerAnalyticsPage() {
   usePageTitle('Кабінет: аналітика');
@@ -163,7 +165,7 @@ function Bars({ rows, format }: { rows: BarRow[]; format: (value: number) => str
       <ResponsiveContainer width="100%" height={rows.length * 36 + 8}>
         <BarChart data={rows} layout="vertical" margin={{ right: 56 }} accessibilityLayer={false}>
           <XAxis type="number" hide domain={[0, 'dataMax']} />
-          <YAxis type="category" dataKey="name" width={150} axisLine={false} {...axis} />
+          <YAxis type="category" dataKey="name" tickFormatter={translate} width={150} axisLine={false} {...axis} />
           <Tooltip
             cursor={{ fill: 'var(--color-ground)' }}
             content={({ payload }) => {

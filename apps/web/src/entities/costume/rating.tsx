@@ -1,10 +1,11 @@
+import { locale } from '@/shared/i18n/language';
 import { plural } from '@/shared/lib/format';
 
 const STAR = 'M12 2.600l2.900 6 6.600.900-4.800 4.600 1.200 6.500L12 17.500l-5.900 3.100 1.200-6.500L2.500 9.500l6.600-.900Z';
 
 export function Stars({ value }: { value: number }) {
   return (
-    <span role="img" aria-label={`Оцінка ${value.toLocaleString('uk-UA')} з 5`} className="inline-flex text-accent">
+    <span role="img" aria-label={`Оцінка ${value.toLocaleString(locale)} з 5`} className="inline-flex text-accent">
       {[1, 2, 3, 4, 5].map((star) => (
         <svg
           key={star}
@@ -31,7 +32,7 @@ export function RatingLine({ rating, count }: { rating: number | null; count: nu
       </svg>
       <span>
         <span className="sr-only">Оцінка </span>
-        {rating.toLocaleString('uk-UA')} <span className="text-muted">({plural(count, 'відгук', 'відгуки', 'відгуків')})</span>
+        {rating.toLocaleString(locale)} <span className="text-muted">({plural(count, 'відгук', 'відгуки', 'відгуків')})</span>
       </span>
     </span>
   );

@@ -1,8 +1,9 @@
 import { addDays, kyivDate, type Availability, type DayStatus } from '@alterwear/shared';
+import { locale } from '@/shared/i18n/language';
 import { formatDate } from '@/shared/lib/format';
 
 const WEEKDAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд'];
-const monthName = new Intl.DateTimeFormat('uk-UA', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+const monthName = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' });
 
 /** Місяць записано першим днем: '2027-03-01'. */
 export const monthOf = (date: string) => `${date.slice(0, 7)}-01`;

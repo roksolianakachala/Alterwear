@@ -1,11 +1,13 @@
 import { Fragment, useEffect, useState } from 'react';
+import { translate } from '@/shared/i18n/translate';
 
 const SECONDS_PER_LETTER = 0.075;
 const PAUSE = 0.08;
 
 /** Текст, який пишеться на очах. Чекає на шрифт, а з налаштуванням зменшеного руху з'являється одразу. */
-export function Handwriting({ text, onWritten }: { text: string; onWritten: () => void }) {
+export function Handwriting({ text: source, onWritten }: { text: string; onWritten: () => void }) {
   const [isFontReady, setIsFontReady] = useState(false);
+  const text = translate(source);
   const words = text.split(' ');
 
   useEffect(() => {

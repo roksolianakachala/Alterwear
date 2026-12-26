@@ -2,6 +2,7 @@ import type { AccountExport, Profile } from '@alterwear/shared';
 import { useMutation } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
 import { api } from '@/shared/api/http';
+import { translate } from '@/shared/i18n/translate';
 import { supabase } from '@/shared/api/supabase';
 import { Button } from '@/shared/ui/button';
 
@@ -44,7 +45,7 @@ export function Privacy({ profile }: { profile: Profile }) {
             disabled={remove.isPending}
             onClick={() => {
               const question = 'Видалити акаунт? Ім’я, пошта, телефон, мірки, обране й образи зникнуть назавжди.';
-              if (window.confirm(question)) remove.mutate();
+              if (window.confirm(translate(question))) remove.mutate();
             }}
           >
             Видалити акаунт

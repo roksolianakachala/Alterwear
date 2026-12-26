@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useAdminChange, usersOptions } from '@/entities/admin/admin-queries';
 import { useSession } from '@/entities/session/session';
 import { plural } from '@/shared/lib/format';
+import { translate } from '@/shared/i18n/translate';
 import { usePageTitle } from '@/shared/lib/use-page-title';
 import { useUrlState } from '@/shared/lib/use-url-state';
 import { inputClass } from '@/shared/ui/field';
@@ -70,7 +71,8 @@ function UserRow({ user }: { user: AdminUser }) {
           onChange={(event) => {
             const role = event.target.value as Role;
             const question = `${user.email}: зробити роль «${roleLabels[role].toLowerCase()}»?`;
-            if (window.confirm(question)) change.mutate({ path: `/users/${user.id}`, method: 'PATCH', body: { role } });
+            if (window.confirm(translate(question)))
+              change.mutate({ path: `/users/${user.id}`, method: 'PATCH', body: { role } });
           }}
         >
           {ROLES.map((role) => (

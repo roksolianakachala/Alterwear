@@ -6,9 +6,10 @@
     <meta name="description" content="Alterwear: прокат костюмів для маскарадів, фестивалів і вечірок." />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <script>
-      // До появи сторінки, інакше світла тема блимала б темним.
+      // До появи сторінки, інакше світла тема блимала б темним, а англійська українською.
       try {
         document.documentElement.dataset.theme = localStorage.getItem('theme') === 'light' ? 'light' : 'dark';
+        if (localStorage.getItem('language') === 'en') document.documentElement.lang = 'en';
       } catch {}
     </script>
     <title>Alterwear</title>

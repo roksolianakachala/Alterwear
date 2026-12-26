@@ -8,6 +8,7 @@ import { OrderBadge } from '@/entities/tailoring/order-list';
 import { orderOptions } from '@/entities/tailoring/tailoring';
 import { api } from '@/shared/api/http';
 import { formatDate, formatPrice } from '@/shared/lib/format';
+import { translate } from '@/shared/i18n/translate';
 import { usePageTitle } from '@/shared/lib/use-page-title';
 import { Button } from '@/shared/ui/button';
 import { Loaded } from '@/shared/ui/loaded';
@@ -50,7 +51,7 @@ export function OrderPage() {
     onError: () => void query.refetch(),
   });
   const cancel = () => {
-    if (window.confirm('Скасувати заявку?')) answer.mutate('cancel');
+    if (window.confirm(translate('Скасувати заявку?'))) answer.mutate('cancel');
   };
 
   return (
