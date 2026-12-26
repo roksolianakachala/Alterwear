@@ -166,7 +166,7 @@ export class AdminService {
           from themes t
         ) as "themes",
         (
-          select coalesce(json_agg(json_build_object('id', ct.id, 'name', ct.name,
+          select coalesce(json_agg(json_build_object('id', ct.id, 'name', ct.name, 'slot', ct.slot,
             'itemCount', (select count(*) from inventory_items i where i.component_type_id = ct.id),
             'costumeCount', (select count(*) from kit_requirements r where r.component_type_id = ct.id),
             'colors', (select coalesce(json_agg(distinct i.color), '[]') from inventory_items i where i.component_type_id = ct.id)
@@ -206,12 +206,12 @@ export class AdminService {
     await explain(work, { [FOREIGN_KEY_VIOLATION]: 'Спершу приберіть цю тематику з костюмів' });
   }
 
-  async saveComponent(admin: Profile, id: number | null, { name }: ComponentInput): Promise<void> {
+  async saveComponent(admin: Profile, id: number | null, { name, slot }: ComponentInput): Promise<void> {
     const work = this.db.transaction(async (tx) => {
       const { rowCount } = await tx.execute(
         id === null
-          ? sql`insert into component_types (slug, name) values (${slugOf(name)}, ${name})`
-          : sql`update component_types set name = ${name} where id = ${id}`,
+          ? sql`insert into component_types (slug, name, slot) values (${slugOf(name)}, ${name}, ${slot})`
+          : sql`update component_types set name = ${name}, slot = ${slot} where id = ${id}`,
       );
       if (!rowCount) throw new NotFoundException('Такого виду речей немає');
       await audit(tx, admin, `${id === null ? 'Додано' : 'Змінено'} вид речей «${name}»`, '/manager/references');
@@ -271,23 +271,25 @@ export class AdminService {
   async addItem(admin: Profile, item: NewItem): Promise<void> {
     const work = this.db.transaction(async (tx) => {
       await tx.execute(sql`
-        insert into inventory_items (code, component_type_id, name, size, color, daily_price)
-        values (${item.code}, ${item.componentTypeId}, ${item.name}, ${item.size}, ${item.color}, ${item.dailyPrice})`);
+        insert into inventory_items (code, component_type_id, name, size, color, daily_price, deposit)
+        values (${item.code}, ${item.componentTypeId}, ${item.name}, ${item.size}, ${item.color}, ${item.dailyPrice}, ${item.deposit})`);
       await audit(tx, admin, `Додано річ ${item.code}: ${item.name}, ${item.color}`, `/manager/items?q=${item.code}`);
     });
     await explain(work, { [UNIQUE_VIOLATION]: 'Річ із таким кодом уже є', [FOREIGN_KEY_VIOLATION]: 'Такого виду речей немає' });
   }
 
-  async updateItem(admin: Profile, id: number, { name, color, size, dailyPrice }: ItemInput): Promise<void> {
+  async updateItem(admin: Profile, id: number, { name, color, size, dailyPrice, deposit }: ItemInput): Promise<void> {
     await this.db.transaction(async (tx) => {
-      const { rows } = await tx.execute<{ code: string; dailyPrice: number }>(sql`
-        select code, daily_price as "dailyPrice" from inventory_items where id = ${id} for update`);
+      const { rows } = await tx.execute<{ code: string; dailyPrice: number; deposit: number }>(sql`
+        select code, daily_price as "dailyPrice", deposit from inventory_items where id = ${id} for update`);
       const old = rows[0];
       if (!old) throw new NotFoundException('Такої речі немає');
       await tx.execute(sql`
-        update inventory_items set name = ${name}, color = ${color}, size = ${size}, daily_price = ${dailyPrice} where id = ${id}`);
+        update inventory_items set name = ${name}, color = ${color}, size = ${size}, daily_price = ${dailyPrice}, deposit = ${deposit}
+        where id = ${id}`);
       const price = old.dailyPrice === dailyPrice ? '' : `, ціна ${hryvnias(old.dailyPrice)} → ${hryvnias(dailyPrice)}`;
-      await audit(tx, admin, `Змінено річ ${old.code}${price}`, `/manager/items?q=${old.code}`);
+      const pledge = old.deposit === deposit ? '' : `, застава ${hryvnias(old.deposit)} → ${hryvnias(deposit)}`;
+      await audit(tx, admin, `Змінено річ ${old.code}${price}${pledge}`, `/manager/items?q=${old.code}`);
     });
   }
 

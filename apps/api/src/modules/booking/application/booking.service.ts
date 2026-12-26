@@ -1,20 +1,20 @@
 import { createHash } from 'node:crypto';
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { hasRole, kyivDate, rentalDays, SIZES, type Booking, type BookingRequest, type BookingStatus, type Profile, type Quote, type RentalRules } from '@alterwear/shared';
+import { AUDIENCES, hasRole, kyivDate, rentalDays, SIZES, slotClashes, type Booking, type BookingRequest, type BookingStatus, type Price, type Profile, type Quote, type RentalRules } from '@alterwear/shared';
 import type { KitItem, KitRequest } from '../../inventory/application/inventory-reservation.port.js';
 import { PROBLEM_TEXTS } from '../../compatibility/replacements.js';
 import { confirmationPolicy } from '../../rules/domain/policies.js';
 import { evaluate } from '../../rules/domain/rule-engine.js';
 import { checkPeriod } from '../../rules/rules.store.js';
 import { canChangeStatus, releasesItems } from '../domain/booking-status.js';
-import { calculatePrice } from '../domain/pricing.js';
+import { calculateMixPrice, calculatePrice } from '../domain/pricing.js';
 import { BOOKING_STORE, type BookingState, type BookingStore, type BookingTransaction, type StatusChange, type Tariff } from './booking.ports.js';
 
 const sorted = (ids: number[] = []) => [...ids].sort((a, b) => a - b);
 
-const hashOf = ({ costumeId, size, from, to, extras, items }: BookingRequest) =>
+const hashOf = ({ costumeId, lookName, size, from, to, extras, items }: BookingRequest) =>
   createHash('sha256')
-    .update(JSON.stringify([costumeId, size, from, to, sorted(extras), sorted(items)]))
+    .update(JSON.stringify([costumeId ?? lookName, size, from, to, sorted(extras), sorted(items)]))
     .digest('hex');
 
 /** Розмір комплекту, якщо він один. Речі без розміру не враховуються. */
@@ -23,20 +23,22 @@ function commonSize(kit: KitItem[]) {
   return sizes.length === 1 ? sizes[0]! : null;
 }
 
+type Prepared = { kitRequest: KitRequest; rules: RentalRules; priceOf: (kit: KitItem[]) => Price };
+
 @Injectable()
 export class BookingService {
   constructor(@Inject(BOOKING_STORE) private readonly store: BookingStore) {}
 
   async quote(request: BookingRequest): Promise<Quote> {
-    const { tariff, kitRequest } = await this.prepare(request);
+    const { priceOf, kitRequest } = await this.prepare(request);
     const kit = await this.store.inventory.findKit(kitRequest);
     if (!kit) return { price: null, nearestFrom: await this.store.inventory.findNearestStart(kitRequest) };
-    return { price: this.priceOf(request, kit, tariff), nearestFrom: null };
+    return { price: priceOf(kit), nearestFrom: null };
   }
 
   /** Резервує весь комплект на час, який задають правила прокату. Повтор із тим самим ключем повертає ту саму бронь. */
   async hold(customer: Profile, request: BookingRequest, key: string): Promise<Booking> {
-    const { tariff, kitRequest, rules } = await this.prepare(request);
+    const { priceOf, kitRequest, rules } = await this.prepare(request);
     const requestHash = hashOf(request);
 
     const bookingId = await this.store.transaction(async (tx) => {
@@ -59,9 +61,11 @@ export class BookingService {
       const kit = await tx.inventory.lockKit(kitRequest);
       if (!kit) return null;
 
-      const price = this.priceOf(request, kit, tariff);
+      const price = priceOf(kit);
       const id = await tx.createHold({ customerId: customer.id, request, size: commonSize(kit), price, rules, key, requestHash });
-      await tx.inventory.allocate(id, kit, request.from, request.to);
+      // Готовий костюм має спільну ціну, а у власному образі кожна річ має свою.
+      const items = request.costumeId === undefined ? kit : kit.map((item) => ({ id: item.id }));
+      await tx.inventory.allocate(id, items, request.from, request.to);
       return id;
     });
 
@@ -212,16 +216,22 @@ export class BookingService {
   }
 
   /** Перевіряє склад замовлення й переводить його в запит до інвентаря. */
-  private async prepare(request: BookingRequest): Promise<{ tariff: Tariff; kitRequest: KitRequest; rules: RentalRules }> {
+  private async prepare(request: BookingRequest): Promise<Prepared> {
     const rules = await this.store.rules();
     checkPeriod(rules, request.from, request.to);
+    if (request.costumeId === undefined) {
+      await this.checkMix(request.items ?? []);
+      const discounts = await this.store.findDiscounts();
+      const days = rentalDays(request.from, request.to);
+      return { kitRequest: request, rules, priceOf: (items) => calculateMixPrice({ days, items, discounts }) };
+    }
     const tariff = await this.store.findTariff(request.costumeId);
     if (!tariff) throw new NotFoundException('Такого костюма немає');
     if (!request.items) {
       if (request.extras.some((type) => !tariff.optionalTypes.includes(type))) {
         throw new BadRequestException('Такої додаткової деталі в комплекті немає');
       }
-      return { tariff, kitRequest: request, rules };
+      return { kitRequest: request, rules, priceOf: (kit) => this.priceOf(request, kit, tariff) };
     }
 
     const types = await this.store.findItemTypes(request.items);
@@ -232,10 +242,25 @@ export class BookingService {
       types.every((type) => tariff.requiredTypes.includes(type) || tariff.optionalTypes.includes(type));
     if (!isWholeKit) throw new BadRequestException('Ці речі не складають комплект костюма');
     return {
-      tariff,
       rules,
+      priceOf: (kit) => this.priceOf(request, kit, tariff),
       kitRequest: { ...request, extras: types.filter((type) => tariff.optionalTypes.includes(type)) },
     };
+  }
+
+  /** Речі власного образу можуть бути з різних костюмів, але мають підходити одній людині й не займати одне місце. */
+  private async checkMix(ids: number[]): Promise<void> {
+    const items = await this.store.findMixItems(ids);
+    if (items.length !== ids.length) throw new BadRequestException('Цих речей немає в прокаті');
+    const worn = items.map(({ name, slot }) => {
+      if (!slot) throw new BadRequestException(`«${name}» здаємо лише з готовим костюмом`);
+      return { name, slot };
+    });
+    const [clash] = slotClashes(worn);
+    if (clash) throw new BadRequestException(clash);
+    if (!AUDIENCES.some((audience) => items.every(({ audiences }) => audiences.includes(audience)))) {
+      throw new BadRequestException('В одному образі не поєднуємо дорослі й дитячі речі');
+    }
   }
 
   private priceOf(request: BookingRequest, kit: KitItem[], tariff: Tariff) {

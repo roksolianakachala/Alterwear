@@ -39,7 +39,7 @@ export async function findReplacements(db: DatabaseExecutor, bookingId: number, 
              = (i.component_type_id, i.color, o.component_type_id, o.color)
         or (r.second_type_id, r.second_color, r.first_type_id, r.first_color)
              = (i.component_type_id, i.color, o.component_type_id, o.color)
-      where other.booking_id = b.id and o.id <> old.id
+      where other.booking_id = b.id and b.costume_id is not null and o.id <> old.id
       limit 1
     ) rule on true
     where b.id = ${bookingId} and old.id = ${itemId}
@@ -63,7 +63,13 @@ export async function swapItem(
   await tx.execute(sql`select 1 from inventory_items where id = ${newItemId} for update`);
   await new PostgresInventory(tx).releaseExpiredHolds(sql`a.inventory_item_id = ${newItemId}`);
   const { rowCount } = await tx.execute(sql`
-    update inventory_allocations a set inventory_item_id = ${newItemId}
+    update inventory_allocations a set inventory_item_id = ${newItemId},
+      -- Ціна речі у власному образі: коли замінює прокат, вона не зростає.
+      daily_price = case
+        when a.daily_price is null then null
+        when ${priceDiff}::int > 0 then i.daily_price
+        else least(a.daily_price, i.daily_price)
+      end
     from inventory_items i
     where a.booking_id = ${bookingId} and a.inventory_item_id = ${oldItemId}
       and i.id = ${newItemId} and i.condition = 'available' and ${itemIsFree(sql`(

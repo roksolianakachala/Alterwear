@@ -1,4 +1,4 @@
-import type { Booking, BookingRequest, BookingStatus, Check, Discount, Price, RentalRules, Size } from '@alterwear/shared';
+import type { Audience, Booking, BookingRequest, BookingStatus, Check, Discount, Price, RentalRules, Size, Slot } from '@alterwear/shared';
 import type { ReplacementOutcome } from '../../compatibility/replacements.js';
 import type { InventoryReservationPort } from '../../inventory/application/inventory-reservation.port.js';
 
@@ -27,6 +27,9 @@ export type StatusChange = {
   reason?: string;
   cancelFee?: number;
 };
+
+/** Річ, яку клієнт бере у власний образ. */
+export type MixItem = { id: number; name: string; slot: Slot | null; audiences: Audience[] };
 
 export type Tariff = {
   dailyPrice: number;
@@ -75,6 +78,8 @@ export interface BookingStore {
   findTariff(costumeId: number): Promise<Tariff | null>;
   /** Види речей із цими id. Неіснуючих речей у відповіді не буде. */
   findItemTypes(itemIds: number[]): Promise<number[]>;
+  findMixItems(itemIds: number[]): Promise<MixItem[]>;
+  findDiscounts(): Promise<Discount[]>;
   /** customerId обмежує пошук власними бронями клієнта. */
   find(filter: { id?: number; customerId?: string }): Promise<Booking[]>;
   findExpiredHolds(): Promise<number[]>;

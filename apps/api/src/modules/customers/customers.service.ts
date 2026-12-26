@@ -6,6 +6,7 @@ import type { Identity } from '../../auth/token-verifier.js';
 import type { Database } from '../../db/client.js';
 import { DB } from '../../db/database.module.js';
 import { measurements, profiles } from '../../db/schema.js';
+import { bookingTitle } from '../booking/infrastructure/postgres-booking.store.js';
 
 const profileColumns = {
   id: profiles.id,
@@ -77,11 +78,11 @@ export class CustomersService {
         (select to_jsonb(m) - 'profile_id' from measurements m where m.profile_id = ${profile.id} and m.audience = 'child') as "childMeasurements",
         (
           select coalesce(jsonb_agg(to_jsonb(b) - 'customer_id' || jsonb_build_object(
-            'costume', c.title,
+            'costume', ${bookingTitle},
             'review', (select to_jsonb(r) - 'moderated_by' from reviews r where r.booking_id = b.id),
             'requests', (select coalesce(jsonb_agg(to_jsonb(q) - 'decided_by'), '[]') from client_requests q where q.booking_id = b.id)
           ) order by b.id), '[]')
-          from bookings b join costumes c on c.id = b.costume_id where b.customer_id = ${profile.id}
+          from bookings b left join costumes c on c.id = b.costume_id where b.customer_id = ${profile.id}
         ) as "bookings",
         (
           select coalesce(jsonb_agg(c.title order by f.created_at), '[]')

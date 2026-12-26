@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { Booking, Check, ExceptionKind, RentalRules } from '@alterwear/shared';
+import type { Booking, Check, Discount, ExceptionKind, RentalRules } from '@alterwear/shared';
 import { sql, type SQL } from 'drizzle-orm';
 import type { Database, DatabaseExecutor } from '../../../db/client.js';
 import { DB } from '../../../db/database.module.js';
@@ -13,7 +13,7 @@ import { rentDue } from '../../rental/payments.js';
 import { closeCancelledTailoring } from '../../tailoring/cancelled-booking.js';
 import { discountsJson } from './discounts.sql.js';
 import { loadRules } from '../../rules/rules.store.js';
-import type { BookingState, BookingStore, BookingTransaction, KitState, StatusChange, Tariff } from '../application/booking.ports.js';
+import type { BookingState, BookingStore, BookingTransaction, KitState, MixItem, StatusChange, Tariff } from '../application/booking.ports.js';
 
 /** 23P01: спрацювало prevent_double_booking. 40P01: база розірвала взаємне блокування. */
 const RETRYABLE = new Set(['23P01', '40P01']);
@@ -60,15 +60,18 @@ const SETTLED_BY: Partial<Record<BookingState['status'], ExceptionKind[]>> = {
   issued: ['confirmation', 'replacement', 'no_show', 'failure', 'sewing'],
 };
 
-const itemJson = (alias: SQL) => sql`json_build_object(
-  'id', ${alias}.id, 'code', ${alias}.code, 'name', ${alias}.name, 'color', ${alias}.color, 'size', ${alias}.size
-)`;
+const itemFields = (alias: SQL) => sql`
+  'id', ${alias}.id, 'code', ${alias}.code, 'name', ${alias}.name, 'color', ${alias}.color, 'size', ${alias}.size`;
+const itemJson = (alias: SQL) => sql`json_build_object(${itemFields(alias)})`;
+
+/** Назва костюма c або власного образу з броні b. */
+export const bookingTitle = sql`coalesce(c.title, b.look_name)`;
 
 /** Поля броні для клієнта й менеджера. Псевдоніми: b для bookings, c для costumes. */
 export const bookingColumns = sql`
   b.id::int as "id",
   ${currentStatus} as "status",
-  json_build_object('id', c.id, 'title', c.title, 'imageUrl', (
+  json_build_object('id', c.id, 'title', ${bookingTitle}, 'imageUrl', (
     select m.url from media_assets m
     where m.costume_id = c.id and m.kind = 'photo'
     order by m.position, m.id limit 1
@@ -88,7 +91,9 @@ export const bookingColumns = sql`
     then ceil(extract(epoch from b.hold_expires_at - now()))::int
   end as "holdSecondsLeft",
   (
-    select coalesce(json_agg(${itemJson(sql`i`)} order by i.component_type_id), '[]')
+    select coalesce(json_agg(json_build_object(
+      ${itemFields(sql`i`)}, 'dailyPrice', a.daily_price, 'deposit', a.deposit
+    ) order by i.component_type_id), '[]')
     from inventory_allocations a join inventory_items i on i.id = a.inventory_item_id
     where a.booking_id = b.id
   ) as "items",
@@ -171,10 +176,29 @@ export class PostgresBookingStore implements BookingStore {
     return rows.map((row) => row.type);
   }
 
+  async findMixItems(itemIds: number[]) {
+    if (itemIds.length === 0) return [];
+    const { rows } = await this.db.execute<MixItem>(sql`
+      select i.id::int as "id", i.name as "name", ct.slot as "slot",
+        (
+          select coalesce(json_agg(distinct c.audience), '[]')
+          from kit_requirements r join costumes c on c.id = r.costume_id
+          where r.component_type_id = ct.id and c.is_published
+        ) as "audiences"
+      from inventory_items i join component_types ct on ct.id = i.component_type_id
+      where i.condition = 'available' and i.id in (${sql.join(itemIds.map((id) => sql`${id}`), sql`, `)})`);
+    return rows;
+  }
+
+  async findDiscounts() {
+    const { rows } = await this.db.execute<{ discounts: Discount[] }>(sql`select ${discountsJson} as "discounts"`);
+    return rows[0]!.discounts;
+  }
+
   async find({ id, customerId }: { id?: number; customerId?: string }): Promise<Booking[]> {
     const { rows } = await this.db.execute<Booking>(sql`
       select ${bookingColumns}
-      from bookings b join costumes c on c.id = b.costume_id
+      from bookings b left join costumes c on c.id = b.costume_id
       where ${id === undefined ? sql`true` : sql`b.id = ${id}`}
         and ${customerId === undefined ? sql`true` : sql`b.customer_id = ${customerId}`}
       order by b.created_at desc, b.id desc
@@ -230,10 +254,10 @@ export class PostgresBookingTransaction implements BookingTransaction {
     // clock_timestamp, а не now(): запит міг чекати в черзі, а клієнт має отримати увесь строк резерву.
     const { rows } = await this.tx.execute<{ id: number }>(sql`
       insert into bookings (
-        customer_id, costume_id, size, start_date, end_date, total_price, deposit, free_cancel_days, late_cancel_percent, hold_expires_at
+        customer_id, costume_id, look_name, size, start_date, end_date, total_price, deposit, free_cancel_days, late_cancel_percent, hold_expires_at
       )
       values (
-        ${customerId}, ${request.costumeId}, ${size}, ${request.from}, ${request.to},
+        ${customerId}, ${request.costumeId ?? null}, ${request.costumeId ? null : request.lookName || 'Власний образ'}, ${size}, ${request.from}, ${request.to},
         ${price.total}, ${price.deposit}, ${rules.freeCancelDays}, ${rules.lateCancelPercent},
         clock_timestamp() + make_interval(mins => ${rules.holdMinutes})
       )
@@ -288,10 +312,11 @@ export class PostgresBookingTransaction implements BookingTransaction {
     // Новий запит бачить усе, що встигли змінити інші, поки ми чекали на блокування.
     const { rows } = await this.tx.execute<{
       totalPrice: number;
+      isMix: boolean;
       missingParts: string[];
       items: (KitState['items'][number] & { componentTypeId: number; color: string })[];
     }>(sql`
-      select b.total_price as "totalPrice",
+      select b.total_price as "totalPrice", b.costume_id is null as "isMix",
         (
           select coalesce(json_agg(ct.name order by ct.id), '[]')
           from kit_requirements r join component_types ct on ct.id = r.component_type_id
@@ -318,9 +343,10 @@ export class PostgresBookingTransaction implements BookingTransaction {
           where a.booking_id = b.id and a.released_at is null
         ) as "items"
       from bookings b where b.id = ${id}`);
-    const { items, ...state } = rows[0]!;
+    const { items, isMix, ...state } = rows[0]!;
     const conflictOf = await loadConflictReasons(this.tx);
-    const conflicts = items.flatMap((item, index) => items.slice(index + 1).flatMap((other) => conflictOf(item, other) ?? []));
+    // У власному образі незвичне поєднання кольорів вибрав сам клієнт.
+    const conflicts = isMix ? [] : items.flatMap((item, index) => items.slice(index + 1).flatMap((other) => conflictOf(item, other) ?? []));
     return {
       ...state,
       conflicts: [...new Set(conflicts)],

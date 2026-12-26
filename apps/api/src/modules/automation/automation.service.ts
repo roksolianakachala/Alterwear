@@ -4,6 +4,7 @@ import { sql } from 'drizzle-orm';
 import type { Database } from '../../db/client.js';
 import { DB } from '../../db/database.module.js';
 import { audit, journal, journalColumns } from '../admin/audit.js';
+import { bookingTitle } from '../booking/infrastructure/postgres-booking.store.js';
 import { itemIsOverdue, itemState } from '../inventory/infrastructure/availability.sql.js';
 
 const PAGE_SIZE = 20;
@@ -56,11 +57,11 @@ export class AutomationService {
     const [items, total] = await Promise.all([
       this.db.execute<RentalException>(sql`
         select x.id::int as "id", x.kind as "kind", x.text as "text", x.details as "details", b.id::int as "bookingId",
-          coalesce(p.full_name, nullif(p.email, ''), 'Клієнт') as "customer", c.title as "costume",
+          coalesce(p.full_name, nullif(p.email, ''), 'Клієнт') as "customer", ${bookingTitle} as "costume",
           to_char(b.start_date, 'YYYY-MM-DD') as "startDate", x.created_at as "createdAt", x.resolved_at as "resolvedAt",
           coalesce(by.full_name, by.email) as "resolvedBy", x.resolution as "resolution"
         from exceptions x join bookings b on b.id = x.booking_id
-        join costumes c on c.id = b.costume_id join profiles p on p.id = b.customer_id
+        left join costumes c on c.id = b.costume_id join profiles p on p.id = b.customer_id
         left join profiles by on by.id = x.resolved_by
         where ${where}
         order by ${isOpen ? sql`b.start_date, x.id` : sql`x.resolved_at desc, x.id desc`}

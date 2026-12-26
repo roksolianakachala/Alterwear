@@ -3,6 +3,7 @@ import type { Notification, Notifications, SystemStatus } from '@alterwear/share
 import { sql, type SQL } from 'drizzle-orm';
 import type { Database, DatabaseExecutor } from '../../db/client.js';
 import { DB } from '../../db/database.module.js';
+import { bookingTitle } from '../booking/infrastructure/postgres-booking.store.js';
 import { Mailer, type Mail } from './mailer.js';
 import {
   messageFor,
@@ -25,13 +26,13 @@ const emailIsDue = sql`n.emailed_at is null and n.created_at > now() - interval 
 const today = sql`(now() at time zone 'Europe/Kyiv')::date`;
 
 const bookingFacts = sql`
-  b.id::int as "id", b.customer_id as "customerId", coalesce(p.full_name, p.email) as "customer", c.title as "costume",
+  b.id::int as "id", b.customer_id as "customerId", coalesce(p.full_name, p.email) as "customer", ${bookingTitle} as "costume",
   to_char(b.start_date, 'YYYY-MM-DD') as "startDate", to_char(b.end_date, 'YYYY-MM-DD') as "endDate",
   (
     select b.deposit - ret.late_fee - coalesce((select sum(cr.charge) from condition_reports cr where cr.booking_id = b.id), 0)
     from booking_returns ret where ret.booking_id = b.id
   )::int as "refund"
-  from bookings b join profiles p on p.id = b.customer_id join costumes c on c.id = b.costume_id`;
+  from bookings b join profiles p on p.id = b.customer_id left join costumes c on c.id = b.costume_id`;
 
 const reminders: { kind: ReminderKind; when: SQL }[] = [
   { kind: 'issue', when: sql`b.status = 'confirmed' and b.start_date = ${today} + 1` },

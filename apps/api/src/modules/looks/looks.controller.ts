@@ -1,25 +1,70 @@
-import { Body, Controller, Delete, Get, HttpCode, Inject, Param, ParseIntPipe, Post } from '@nestjs/common';
-import { ApiBearerAuth, ApiBody, ApiOkResponse, ApiTags } from '@nestjs/swagger';
+import { Body, Controller, Delete, Get, HttpCode, Inject, Param, ParseIntPipe, Post, Query } from '@nestjs/common';
+import { ApiBearerAuth, ApiBody, ApiOkResponse, ApiQuery, ApiTags } from '@nestjs/swagger';
 import {
+  availabilitySchema,
   lookRequestSchema,
   lookResultSchema,
+  mixCalendarRequestSchema,
+  mixCheckRequestSchema,
+  mixCheckSchema,
   savedLookRequestSchema,
   savedLookSchema,
+  wardrobeQuerySchema,
+  wardrobeSchema,
+  type Audience,
+  type Availability,
   type LookRequest,
   type LookResult,
+  type MixCalendarRequest,
+  type MixCheck,
+  type MixCheckRequest,
   type Profile,
   type SavedLook,
   type SavedLookRequest,
+  type Wardrobe,
 } from '@alterwear/shared';
 import { CurrentUser, Public } from '../../auth/decorators.js';
 import { openApi, ZodPipe } from '../../common/zod.js';
 import { LooksService } from './looks.service.js';
+import { MixService } from './mix.service.js';
 
 @ApiTags('Конструктор образів')
 @ApiBearerAuth()
 @Controller()
 export class LooksController {
-  constructor(@Inject(LooksService) private readonly looks: LooksService) {}
+  constructor(
+    @Inject(LooksService) private readonly looks: LooksService,
+    @Inject(MixService) private readonly mixes: MixService,
+  ) {}
+
+  /** Усі речі, з яких можна скласти власний образ. */
+  @Public()
+  @Get('wardrobe')
+  @ApiQuery({ name: 'filters', style: 'form', explode: true, schema: openApi(wardrobeQuerySchema, 'input') })
+  @ApiOkResponse({ schema: openApi(wardrobeSchema) })
+  wardrobe(@Query(new ZodPipe(wardrobeQuerySchema)) { audience }: { audience: Audience }): Promise<Wardrobe> {
+    return this.mixes.wardrobe(audience);
+  }
+
+  /** Дні, коли вільні всі вибрані речі разом. */
+  @Public()
+  @Post('mixes/availability')
+  @HttpCode(200)
+  @ApiBody({ schema: openApi(mixCalendarRequestSchema, 'input') })
+  @ApiOkResponse({ schema: openApi(availabilitySchema) })
+  mixCalendar(@Body(new ZodPipe(mixCalendarRequestSchema)) request: MixCalendarRequest): Promise<Availability> {
+    return this.mixes.calendar(request);
+  }
+
+  /** Ціна й стан кожної речі власного образу. Нічого не резервує. */
+  @Public()
+  @Post('mixes/check')
+  @HttpCode(200)
+  @ApiBody({ schema: openApi(mixCheckRequestSchema, 'input') })
+  @ApiOkResponse({ schema: openApi(mixCheckSchema) })
+  mixCheck(@Body(new ZodPipe(mixCheckRequestSchema)) request: MixCheckRequest): Promise<MixCheck> {
+    return this.mixes.check(request);
+  }
 
   /** Сумісність, доступність і ціна вибраного образу. Нічого не резервує. */
   @Public()

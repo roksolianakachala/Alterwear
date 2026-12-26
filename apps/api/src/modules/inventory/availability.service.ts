@@ -1,6 +1,5 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import {
-  addDays,
   kyivDate,
   rentalDays,
   audienceOf,
@@ -24,6 +23,7 @@ import { CatalogService } from '../catalog/catalog.service.js';
 import { composeLook } from '../looks/domain/compose-look.js';
 import { checkPeriod, loadRules } from '../rules/rules.store.js';
 import type { KitItem } from './application/inventory-reservation.port.js';
+import { isClosed } from './domain/closed-days.js';
 import { kitStatus, selectParts, type PartPosition } from './domain/day-status.js';
 import { itemFits, itemIsFree, kitIsAvailable, occupiedPeriod } from './infrastructure/availability.sql.js';
 import { loadConflictReasons, loadKitPositions } from './infrastructure/kit-candidates.js';
@@ -229,15 +229,6 @@ const freeItems = (costumeId: number, size: Size, period: SQL): SQL => sql`coale
   select json_agg(i.id) from inventory_items i join kit_requirements r on r.component_type_id = i.component_type_id
   where r.costume_id = ${costumeId} and ${itemFits(size)} and ${itemIsFree(period)}
 ), '[]')`;
-
-/** Дні, які не можна вибрати за правилами прокату, навіть якщо речі вільні. */
-function isClosed(day: string, rules: RentalRules, start?: string): boolean {
-  const today = kyivDate();
-  if (day < today) return true;
-  if (!start || day < start) return day > addDays(today, rules.horizonDays);
-  const days = rentalDays(start, day);
-  return days < rules.minRentalDays || days > rules.maxRentalDays;
-}
 
 const colorsOf = (items: KitItem[]) => [...new Set(items.map(({ color }) => color))].join(', ');
 

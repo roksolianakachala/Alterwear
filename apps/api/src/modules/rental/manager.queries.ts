@@ -21,7 +21,7 @@ import type { Database } from '../../db/client.js';
 import { DB } from '../../db/database.module.js';
 import { audit, journal, journalColumns } from '../admin/audit.js';
 import { bookingColumns, currentStatus } from '../booking/infrastructure/postgres-booking.store.js';
-import { itemIsOverdue, itemState } from '../inventory/infrastructure/availability.sql.js';
+import { audienceOfType, itemIsOverdue, itemState } from '../inventory/infrastructure/availability.sql.js';
 import { loadRules } from '../rules/rules.store.js';
 import { rentDue } from './payments.js';
 
@@ -40,7 +40,7 @@ const managerColumns = sql`${bookingColumns},
     where a.booking_id = b.id and (i.condition <> 'available' or ${itemIsOverdue})
   ) else '[]' end as "problems"`;
 
-const from = sql`from bookings b join costumes c on c.id = b.costume_id join profiles p on p.id = b.customer_id`;
+const from = sql`from bookings b left join costumes c on c.id = b.costume_id join profiles p on p.id = b.customer_id`;
 const listOf = (values: readonly string[]) =>
   sql.join(
     values.map((value) => sql`${value}`),
@@ -51,7 +51,7 @@ const contains = (text: string) => `%${text.replace(/[\\%_]/g, '\\$&')}%`;
 
 const itemColumns = sql`
   i.id::int as "id", i.code as "code", i.name as "name", i.color as "color", i.size as "size",
-  i.daily_price as "dailyPrice", i.condition as "condition", ${itemState} as "state",
+  i.daily_price as "dailyPrice", i.deposit as "deposit", i.condition as "condition", ${itemState} as "state",
   case when i.condition <> 'available' then (
     select nullif(cr.note, '') from condition_reports cr
     where cr.inventory_item_id = i.id and cr.state <> 'ok'
@@ -110,7 +110,10 @@ export class ManagerQueries {
         ) as "decisions",
         (
           select json_build_object('height', m.height, 'chest', m.chest, 'waist', m.waist, 'hips', m.hips)
-          from measurements m where m.profile_id = b.customer_id and m.audience = (select ac.audience from costumes ac where ac.id = b.costume_id)
+          from measurements m where m.profile_id = b.customer_id and m.audience = coalesce(c.audience, (
+            select (${audienceOfType(sql`i.component_type_id`)}) from inventory_allocations a join inventory_items i on i.id = a.inventory_item_id
+            where a.booking_id = b.id limit 1
+          ))
         ) as "measurements",
         (
           select coalesce(json_agg(json_build_object(
@@ -157,13 +160,13 @@ export class ManagerQueries {
   async calendar(month: string): Promise<Calendar> {
     const first = sql`(${month} || '-01')::date`;
     const { rows } = await this.db.execute<Calendar[number]>(sql`
-      select c.id::int as "costumeId", c.title as "title",
+      select c.id::int as "costumeId", coalesce(c.title, 'Власні образи') as "title",
         json_agg(json_build_object('id', b.id, 'startDate', b.start_date, 'endDate', b.end_date, 'status', b.status, 'size', b.size)
           order by b.start_date, b.id) as "bookings"
-      from bookings b join costumes c on c.id = b.costume_id
+      from bookings b left join costumes c on c.id = b.costume_id
       where b.status in ('pending', 'confirmed', 'issued', 'returned')
         and b.start_date < ${first} + interval '1 month' and b.end_date >= ${first}
-      group by c.id order by c.title`);
+      group by c.id order by c.id is null, c.title`);
     return rows;
   }
 

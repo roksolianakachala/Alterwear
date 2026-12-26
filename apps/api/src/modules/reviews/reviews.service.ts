@@ -25,10 +25,11 @@ export class ReviewsService {
 
   /** Змінений відгук знову чекає на перевірку. */
   async save(user: Profile, bookingId: number, { rating, text }: ReviewRequest): Promise<void> {
-    const { rows } = await this.db.execute<{ status: string }>(sql`
-      select status from bookings where id = ${bookingId} and customer_id = ${user.id}`);
+    const { rows } = await this.db.execute<{ status: string; costumeId: number | null }>(sql`
+      select status, costume_id as "costumeId" from bookings where id = ${bookingId} and customer_id = ${user.id}`);
     if (!rows[0]) throw new NotFoundException('Такої броні немає');
     if (rows[0].status !== 'returned') throw new ConflictException('Відгук можна залишити після повернення костюма');
+    if (rows[0].costumeId === null) throw new ConflictException('Відгуки збираємо лише про готові костюми');
     await this.db.execute(sql`
       insert into reviews (booking_id, rating, text) values (${bookingId}, ${rating}, ${text})
       on conflict (booking_id) do update

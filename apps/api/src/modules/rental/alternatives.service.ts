@@ -11,7 +11,7 @@ const LIMIT = 6;
 
 type BookingRow = {
   status: BookingStatus;
-  costumeId: number;
+  costumeId: number | null;
   size: Size | null;
   from: string;
   to: string;
@@ -26,12 +26,13 @@ export class AlternativesService {
   ) {}
 
   async list(bookingId: number): Promise<CostumeCard[]> {
-    return (await this.catalog.alternatives(await this.booking(bookingId))).slice(0, LIMIT);
+    const booking = await this.booking(bookingId);
+    return (await this.costumesLike(booking)).slice(0, LIMIT);
   }
 
   async offer(manager: Profile, bookingId: number, costumeId: number): Promise<void> {
     const booking = await this.booking(bookingId);
-    const costume = (await this.catalog.alternatives(booking)).find(({ id }) => id === costumeId);
+    const costume = (await this.costumesLike(booking)).find(({ id }) => id === costumeId);
     if (!costume) throw new ConflictException('Цей костюм уже зайняли на дати броні');
     const link = new URLSearchParams({ from: booking.from, to: booking.to });
     if (booking.size) link.set('size', booking.size);
@@ -39,6 +40,11 @@ export class AlternativesService {
       await recordEvent(tx, 'alternative.offered', { bookingId, costume: costume.title, link: `/costumes/${costumeId}?${link}` });
       await audit(tx, manager, `Бронь №${bookingId}: запропоновано «${costume.title}»`, `/manager/bookings/${bookingId}`, { bookingId });
     });
+  }
+
+  /** Власний образ не схожий на жоден готовий костюм, тому для нього замін не пропонуємо. */
+  private async costumesLike({ costumeId, ...wish }: BookingRow): Promise<CostumeCard[]> {
+    return costumeId === null ? [] : this.catalog.alternatives({ costumeId, ...wish });
   }
 
   private async booking(id: number): Promise<BookingRow> {

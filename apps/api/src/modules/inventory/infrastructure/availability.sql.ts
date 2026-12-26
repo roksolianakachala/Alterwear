@@ -50,6 +50,11 @@ export const itemIsFree = (period: SQL): SQL => sql`not exists (
     and not (holder.status = 'hold' and holder.hold_expires_at <= now())
 ) and not ${itemIsOverdue}`;
 
+/** Для кого вид речей: за костюмом, до комплекту якого він входить. */
+export const audienceOfType = (typeId: SQL): SQL => sql`
+  select k.audience from kit_requirements q join costumes k on k.id = q.costume_id
+  where q.component_type_id = ${typeId} order by k.is_published desc, k.id limit 1`;
+
 export const itemFits = (size: SQL | string): SQL => sql`i.condition = 'available' and i.size in ((${size})::text, 'ONE')`;
 
 /** Конкретні речі, які клієнт уже бачив у підборі. */

@@ -70,6 +70,7 @@ describe('костюм', () => {
       color: 'Коричневий',
       size: 'ONE',
       dailyPrice: 5000,
+      deposit: 15000,
     };
     await admin.send('post', '/admin/items', item).expect(204);
     await admin.send('post', '/admin/items', item).expect(409);
