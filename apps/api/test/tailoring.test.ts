@@ -325,6 +325,20 @@ describe('пошиття й оренда', () => {
   });
 });
 
+describe('перука', () => {
+  it('коштує однаково з будь-якою тканиною й зберігається в заявці', async () => {
+    const wig = (fabric: 'cotton' | 'velvet') => ({ garment: 'wig', style: 'curls', fabric, color: 'блакитний' }) as const;
+    expect(tailoringPrice([wig('velvet')], DEFAULT_RULES)).toEqual(tailoringPrice([wig('cotton')], DEFAULT_RULES));
+    const { order } = await requested({ parts: [...parts, wig('cotton')] });
+    expect(order.parts).toContainEqual(wig('cotton'));
+    expect(order.sewingFee).toBe(tailoringPrice([...parts, wig('cotton')], DEFAULT_RULES).sewingFee);
+    const { bookingId } = await act(order.id, 'offer', { sewingFee: order.sewingFee, startDate: order.startDate });
+    const { rows } = await test.db.execute(sql`select i.name from inventory_items i where i.code = ${`T${order.id}-3`}`);
+    expect(bookingId).toBeTruthy();
+    expect(rows).toEqual([{ name: 'Перука' }]);
+  });
+});
+
 describe('манекен за фото', () => {
   const answer = (parts: unknown) =>
     vi
@@ -348,6 +362,7 @@ describe('манекен за фото', () => {
       { garment: 'dress', style: 'slim', fabric: 'satin', color: 'синій' },
       { garment: 'skirt', style: 'full', fabric: 'satin', color: 'білий' },
       { garment: 'headwear', style: 'sombrero', fabric: 'straw', color: 'золотий' },
+      { garment: 'wig', style: 'curls', fabric: 'velvet', color: 'блакитний' },
       { garment: 'spaceship', style: 'full', fabric: 'satin', color: 'синій' },
       { garment: 'mask', style: 'venetian', fabric: 'satin', color: 'ultraviolet' },
       { garment: 'accessory', style: 'belt', fabric: 'satin', color: 'золотий' },
@@ -359,6 +374,7 @@ describe('манекен за фото', () => {
     expect(body.parts).toEqual([
       { garment: 'dress', style: 'full', fabric: 'satin', color: 'синій' },
       { garment: 'headwear', style: 'crown', fabric: 'cotton', color: 'золотий' },
+      { garment: 'wig', style: 'curls', fabric: 'cotton', color: 'блакитний' },
       { garment: 'accessory', style: 'belt', fabric: 'satin', color: 'золотий' },
       { garment: 'accessory', style: 'necklace', fabric: 'satin', color: 'золотий' },
     ]);

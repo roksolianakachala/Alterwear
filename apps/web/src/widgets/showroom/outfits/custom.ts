@@ -33,6 +33,7 @@ import { createBrocade, createLace, pileTexture } from '../materials';
 import type { Fabric, Outfit } from '../outfit';
 import { cord, ring, solid, surface } from '../shapes';
 import { baggy, hand, jacket, jacketArm, shoes, trousers, type Shell } from '../tailoring';
+import { createWig } from '../wig';
 import { createDiadem, elfLine } from './forest-elf';
 import { createHood, createMask } from './hooded-cloak';
 import { createTricorn } from './pirate-captain';
@@ -158,6 +159,7 @@ export function createCustom(parts: TailoringPart[]): Outfit<CustomLook> {
   const headwear = find('headwear');
   const footwear = find('footwear');
   const mask = find('mask');
+  const wig = find('wig');
   const rod = accessory('staff');
   const gloves = accessory('gloves');
 
@@ -608,6 +610,17 @@ export function createCustom(parts: TailoringPart[]): Outfit<CustomLook> {
     }
   }
 
+  if (wig) {
+    const { wig: hair, paint } = createWig(wig.style, {
+      outer,
+      hasHat: headwear?.style === 'tricorn' || headwear?.style === 'pointed',
+      hasHood: isHooded,
+      hasCloak: Boolean(cloak),
+    });
+    wearer.add(hair);
+    // Світле волосся лишаємо світлим: темна тканина йому не заважає.
+    paints[wig.index] = (color) => paint(new Color(colorHex(color)).multiplyScalar(0.62), pale(color));
+  }
   if (headwear) {
     const { index, style } = headwear;
     if (style === 'crown' || style === 'diadem') {
@@ -618,11 +631,13 @@ export function createCustom(parts: TailoringPart[]): Outfit<CustomLook> {
       paints[index] = (color) => paint(metalColor(color));
       wearer.add(item);
       if (isHooded && style === 'crown') overHood(item);
+      else if (wig) overHair(item);
     } else {
       const { hat, paint } = style === 'pointed' ? createPointedHat() : createTricorn();
       paints[index] = (color) => paint({ felt: `#${deep(color).getHexString()}`, sheen: `#${pale(color).getHexString()}` });
       wearer.add(hat);
       if (isHooded) overHood(hat);
+      else if (wig) overHair(hat);
     }
   }
   if (mask) {
@@ -643,6 +658,14 @@ export function createCustom(parts: TailoringPart[]): Outfit<CustomLook> {
     wearer,
     paint: (colors) => colors.forEach((color, index) => paints[index]?.(color)),
   };
+}
+
+/** З перукою голова трохи більша, тож і убір сидить вільніше. */
+function overHair(item: Group) {
+  const { y } = item.position;
+  item.scale.set(1.13, 1.06, 1.13);
+  // Діадема намальована одразу на висоті голови, тому її місце зсуваємо назад.
+  item.position.y = y === 0 ? -0.06 * 1.7 + 0.004 : y + 0.008;
 }
 
 /** Убір надягають поверх каптура, як у венеційському доміно. */

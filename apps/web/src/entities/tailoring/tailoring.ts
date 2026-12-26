@@ -1,6 +1,7 @@
 import {
   FABRICS,
   GARMENTS,
+  hasFabric,
   styleOf,
   stylesOf,
   type TailoringOrder,
@@ -55,5 +56,5 @@ export const orderStatuses: Record<TailoringStatus, { label: string; className: 
 /** «Сукня: пишна до підлоги, оксамит, синій» */
 export const describePart = (part: TailoringPart) => {
   const style = stylesOf(part.garment).find(([name]) => name === styleOf(part));
-  return `${GARMENTS[part.garment].label}: ${style ? `${style[1]}, ` : ''}${FABRICS[part.fabric].label}, ${part.color}`;
+  return `${GARMENTS[part.garment].label}: ${style ? `${style[1]}, ` : ''}${hasFabric(part.garment) ? `${FABRICS[part.fabric].label}, ` : ''}${part.color}`;
 };

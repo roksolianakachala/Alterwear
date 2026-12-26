@@ -4,6 +4,7 @@ import {
   FABRICS,
   garmentSize,
   GARMENTS,
+  hasFabric,
   hasRole,
   kyivDate,
   rentalDays,
@@ -330,7 +331,7 @@ export class TailoringService {
     const { rows: items } = await tx.execute<{ id: number }>(sql`
       insert into inventory_items (code, component_type_id, name, size, color, daily_price, condition)
       values (
-        ${code}, ${typeId}, ${`${name}, ${FABRICS[part.fabric].label}`}, ${garmentSize(part.garment, order.size)}, ${part.color},
+        ${code}, ${typeId}, ${hasFabric(part.garment) ? `${name}, ${FABRICS[part.fabric].label}` : name}, ${garmentSize(part.garment, order.size)}, ${part.color},
         ${Math.round(order.dailyPrice / order.parts.length)}, 'sewing'
       )
       returning id::int as id`);

@@ -3,6 +3,7 @@ import {
   FABRICS,
   GARMENT_NAMES,
   GARMENTS,
+  hasFabric,
   MAX_TAILORING_PARTS,
   styleOf,
   stylesOf,
@@ -23,6 +24,7 @@ const REPLACES: Partial<Record<Garment, Garment[]>> = { dress: ['shirt', 'skirt'
 const START: Partial<Record<Garment, Omit<TailoringPart, 'garment'>>> = {
   headwear: { fabric: 'velvet', color: 'золотий' },
   mask: { fabric: 'satin', color: 'золотий' },
+  wig: { fabric: 'cotton', color: 'коричневий' },
   footwear: { fabric: 'cotton', color: 'коричневий' },
   accessory: { fabric: 'satin', color: 'золотий' },
   shirt: { fabric: 'linen', color: 'білий' },
@@ -115,17 +117,19 @@ export function PartsField({ parts, error, onChange }: Props) {
                       ))}
                     </SelectField>
                   )}
-                  <SelectField
-                    label="Тканина"
-                    value={part.fabric}
-                    onChange={(fabric) => change(index, { fabric: fabric as Fabric })}
-                  >
-                    {FABRIC_NAMES.map((name) => (
-                      <option key={name} value={name}>
-                        {FABRICS[name].label}
-                      </option>
-                    ))}
-                  </SelectField>
+                  {hasFabric(garment) && (
+                    <SelectField
+                      label="Тканина"
+                      value={part.fabric}
+                      onChange={(fabric) => change(index, { fabric: fabric as Fabric })}
+                    >
+                      {FABRIC_NAMES.map((name) => (
+                        <option key={name} value={name}>
+                          {FABRICS[name].label}
+                        </option>
+                      ))}
+                    </SelectField>
+                  )}
                 </div>
                 <fieldset className="mt-3">
                   <legend className="text-sm font-semibold">Колір: {part.color}</legend>

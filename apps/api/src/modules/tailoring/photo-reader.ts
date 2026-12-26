@@ -23,6 +23,9 @@ Colors: ${TAILORING_COLORS.join(', ')}
 Rules:
 - Use only the names listed above, exactly as written. Pick the closest one when there is no exact match.
 - A one-piece dress is "dress", without "shirt" or "skirt". One item per garment. "accessory" may repeat with different styles.
+- "trousers" with a dress or skirt only when separate trousers are clearly seen. Bare legs, tights and shadows are not trousers.
+- "wig" only when the hair is part of the costume: an obvious wig, an unnatural color, or a historical or fairy-tale hairstyle. Skip ordinary hair. The fabric of a wig is "cotton".
+- "headwear" is only a real hat, crown or diadem. Hair, ribbons and bows are not headwear.
 - List only what is visible. If there are no clothes in the photo, return an empty list.
 
 Answer with JSON only: {"parts":[{"garment":"...","style":"...","fabric":"...","color":"..."}]}`;

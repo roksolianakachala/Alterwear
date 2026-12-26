@@ -16,6 +16,7 @@ export const GARMENTS = {
   trousers: { label: 'Штани', cost: 150_000, isSized: true },
   cloak: { label: 'Плащ', cost: 220_000, isSized: false },
   headwear: { label: 'Головний убір', cost: 70_000, isSized: false },
+  wig: { label: 'Перука', cost: 90_000, isSized: false },
   footwear: { label: 'Взуття', cost: 90_000, isSized: false },
   mask: { label: 'Маска', cost: 50_000, isSized: false },
   accessory: { label: 'Аксесуар', cost: 40_000, isSized: false },
@@ -31,6 +32,7 @@ export const STYLES = {
   trousers: { straight: 'прямі', wide: 'шаровари' },
   cloak: { cape: 'на плечах', hooded: 'з каптуром' },
   headwear: { crown: 'корона', diadem: 'діадема', tricorn: 'трикутний капелюх', pointed: 'гостроверхий капелюх' },
+  wig: { long: 'довге волосся', bob: 'каре з чубчиком', curls: 'локони', braids: 'дві коси', updo: 'висока зачіска' },
   footwear: { boots: 'високі чоботи', curled: 'чоботи із загнутими носками', shoes: 'черевики' },
   mask: { venetian: 'венеційська' },
   accessory: { belt: 'пояс', necklace: 'намисто', gloves: 'рукавички', sabre: 'шабля', staff: 'посох' },
@@ -48,15 +50,19 @@ export const FABRICS = {
 export const TAILORING_COLORS = [
   'бордовий',
   'червоний',
+  'рожевий',
+  'мідний',
   'золотий',
   'коричневий',
   'зелений',
   'смарагдовий',
+  'блакитний',
   'синій',
   'фіолетовий',
   'чорний',
   'сірий',
   'срібний',
+  'кремовий',
   'білий',
 ] as const;
 
@@ -66,7 +72,7 @@ const keysOf = <T extends object>(object: T) => Object.keys(object) as [keyof T 
 export const GARMENT_NAMES = keysOf(GARMENTS);
 export const FABRIC_NAMES = keysOf(FABRICS);
 export const MAX_TAILORING_PHOTOS = 3;
-export const MAX_TAILORING_PARTS = 10;
+export const MAX_TAILORING_PARTS = 12;
 
 /**
  * review: заявку розглядає майстер. offered: він змінив ціну або дату й чекає на згоду клієнта.
@@ -97,6 +103,8 @@ export const tailoringPartSchema = z
     message: 'Виберіть фасон',
   });
 
+/** Перуку шиють не з тканини, тому її не вибирають і в ціні не враховують. */
+export const hasFabric = (garment: Garment) => garment !== 'wig';
 export const stylesOf = (garment: Garment): [name: string, label: string][] => Object.entries(STYLES[garment]);
 export const styleOf = ({ garment, style }: Pick<TailoringPart, 'garment' | 'style'>) => style ?? stylesOf(garment)[0]![0];
 const photoUrl = z.string().regex(/^\/api\/v1\/files\/[0-9a-f-]{36}$/, 'Невідоме фото');
@@ -162,7 +170,7 @@ export function toTailoringParts(answer: unknown): TailoringPart[] {
     const parsed = tailoringPartSchema.safeParse({
       garment,
       style: stylesOf(garment).some(([name]) => name === item.style) ? item.style : stylesOf(garment)[0]![0],
-      fabric: FABRIC_NAMES.find((name) => name === item.fabric) ?? 'cotton',
+      fabric: (hasFabric(garment) && FABRIC_NAMES.find((name) => name === item.fabric)) || 'cotton',
       color: item.color,
     });
     if (!parsed.success) continue;
@@ -214,7 +222,10 @@ export type TailoringRates = Pick<RentalRules, 'tailoringSharePercent' | 'tailor
 
 /** Клієнт оплачує частку пошиття, решту прокат повертає собі подальшими орендами. */
 export function tailoringPrice(parts: Pick<TailoringPart, 'garment' | 'fabric'>[], rates: TailoringRates) {
-  const cost = parts.reduce((sum, { garment, fabric }) => sum + GARMENTS[garment].cost * FABRICS[fabric].factor, 0);
+  const cost = parts.reduce(
+    (sum, { garment, fabric }) => sum + GARMENTS[garment].cost * (hasFabric(garment) ? FABRICS[fabric].factor : 1),
+    0,
+  );
   return {
     sewingFee: rounded((cost * rates.tailoringSharePercent) / 100),
     dailyPrice: Math.max(1000, rounded((cost * rates.tailoringDailyPercent) / 100)),
