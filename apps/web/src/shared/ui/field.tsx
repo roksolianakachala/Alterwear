@@ -1,4 +1,4 @@
-import { useId, type InputHTMLAttributes } from 'react';
+import { useId, type InputHTMLAttributes, type ReactNode } from 'react';
 
 export const inputClass =
   'min-h-11 w-full rounded-xl border border-line bg-surface px-3.5 text-base transition hover:border-muted aria-invalid:border-accent';
@@ -63,3 +63,14 @@ export function TextArea({ label, hint, error, onChange, ...props }: TextAreaPro
     </div>
   );
 }
+
+type SelectFieldProps = { label: string; value: string; onChange: (value: string) => void; children: ReactNode };
+
+export const SelectField = ({ label, value, onChange, children }: SelectFieldProps) => (
+  <label className="block">
+    <span className="mb-1.5 block text-sm font-semibold">{label}</span>
+    <select className={inputClass} value={value} onChange={(event) => onChange(event.target.value)}>
+      {children}
+    </select>
+  </label>
+);

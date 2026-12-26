@@ -15,6 +15,7 @@ import { formatDate, formatPrice } from '@/shared/lib/format';
 import { usePageTitle } from '@/shared/lib/use-page-title';
 import { Button } from '@/shared/ui/button';
 import { Loaded } from '@/shared/ui/loaded';
+import { OrderModel } from '@/widgets/showroom/order-model';
 
 export function ManagerOrderPage() {
   const { id = '' } = useParams();
@@ -77,7 +78,9 @@ export function ManagerOrderPage() {
                   {action.error.message}
                 </p>
               )}
-              <OrderDetails order={order} />
+              <OrderDetails order={order}>
+                <OrderModel parts={order.parts} />
+              </OrderDetails>
             </>
           )}
         </Loaded>

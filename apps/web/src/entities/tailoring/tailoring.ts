@@ -1,6 +1,8 @@
 import {
   FABRICS,
   GARMENTS,
+  styleOf,
+  stylesOf,
   type TailoringOrder,
   type TailoringPart,
   type TailoringStatus,
@@ -46,6 +48,8 @@ export const orderStatuses: Record<TailoringStatus, { label: string; className: 
   cancelled: { label: 'Скасовано', className: 'border border-line text-muted' },
 };
 
-/** «Сукня: оксамит, синій» */
-export const describePart = ({ garment, fabric, color }: TailoringPart) =>
-  `${GARMENTS[garment].label}: ${FABRICS[fabric].label}, ${color}`;
+/** «Сукня: пишна до підлоги, оксамит, синій» */
+export const describePart = (part: TailoringPart) => {
+  const style = stylesOf(part.garment).find(([name]) => name === styleOf(part));
+  return `${GARMENTS[part.garment].label}: ${style ? `${style[1]}, ` : ''}${FABRICS[part.fabric].label}, ${part.color}`;
+};

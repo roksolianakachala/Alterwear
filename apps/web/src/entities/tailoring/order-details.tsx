@@ -31,7 +31,8 @@ export function OrderStages({ status }: Pick<TailoringOrder, 'status'>) {
   );
 }
 
-export function OrderDetails({ order }: { order: TailoringOrder }) {
+/** children: манекен у вибраних речах. */
+export function OrderDetails({ order, children }: { order: TailoringOrder; children: ReactNode }) {
   const { measurements } = order;
   return (
     <div className="mt-8 space-y-8">
@@ -51,7 +52,8 @@ export function OrderDetails({ order }: { order: TailoringOrder }) {
       <section>
         <h2 className="text-3xl">Образ</h2>
         <p className="mt-3 max-w-prose whitespace-pre-line">{order.description}</p>
-        <ul className="mt-4 divide-y divide-line border-y border-line">
+        <div className="mt-5">{children}</div>
+        <ul className="mt-5 divide-y divide-line border-y border-line">
           {order.parts.map((part, index) => (
             <li key={index} className="flex items-center gap-3 py-3">
               <span

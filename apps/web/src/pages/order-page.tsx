@@ -12,6 +12,7 @@ import { translate } from '@/shared/i18n/translate';
 import { usePageTitle } from '@/shared/lib/use-page-title';
 import { Button } from '@/shared/ui/button';
 import { Loaded } from '@/shared/ui/loaded';
+import { OrderModel } from '@/widgets/showroom/order-model';
 
 /** Що відбувається із замовленням і що робити далі. */
 function statusText({ status, startDate, sewingFee, prepayUntil, isPublished }: TailoringOrder): string {
@@ -101,7 +102,9 @@ export function OrderPage() {
                   </p>
                 )}
               </div>
-              <OrderDetails order={order} />
+              <OrderDetails order={order}>
+                <OrderModel parts={order.parts} />
+              </OrderDetails>
               {['accepted', 'fitting'].includes(order.status) && <PickupPoint className="mt-10" />}
             </>
           )}

@@ -1,21 +1,13 @@
 import {
   addDays,
   discountPercentFor,
-  FABRIC_NAMES,
-  FABRICS,
-  GARMENT_NAMES,
-  GARMENTS,
   kyivDate,
   MAX_TAILORING_PHOTOS,
   rentalDays,
-  TAILORING_COLORS,
   tailoringPrice,
   tailoringRequestSchema,
-  type Fabric,
-  type Garment,
   type Measurements,
   type TailoringOrder,
-  type TailoringPart,
   type TailoringRequest,
   type TailoringTerms,
   type Theme,
@@ -26,11 +18,11 @@ import { useNavigate } from 'react-router';
 import { useRules } from '@/entities/rules/rules';
 import { useSession } from '@/entities/session/session';
 import { api } from '@/shared/api/http';
-import { colorHex } from '@/shared/lib/color-hex';
 import { formatDate, formatPrice, plural } from '@/shared/lib/format';
 import { fieldErrors } from '@/shared/lib/zod-errors';
 import { Button } from '@/shared/ui/button';
-import { Field, inputClass, TextArea } from '@/shared/ui/field';
+import { Field, SelectField, TextArea } from '@/shared/ui/field';
+import { PartsField } from './parts-field';
 import { PhotosField } from './photos-field';
 
 const DRAFT = 'tailoring-draft';
@@ -48,7 +40,7 @@ const empty: Draft = {
   description: '',
   wishes: '',
   themeSlug: null,
-  parts: [{ garment: 'dress', fabric: 'cotton', color: 'синій' }],
+  parts: [{ garment: 'dress', style: 'full', fabric: 'satin', color: 'синій' }],
   measurements: {},
   photos: [],
   from: '',
@@ -89,8 +81,6 @@ export function TailoringForm({ themes, terms, savedMeasurements }: Props) {
     setValues((current) => ({ ...current, ...changes }));
     send.reset();
   };
-  const setPart = (index: number, changes: Partial<TailoringPart>) =>
-    set({ parts: values.parts.map((part, position) => (position === index ? { ...part, ...changes } : part)) });
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -136,75 +126,18 @@ export function TailoringForm({ themes, terms, savedMeasurements }: Props) {
             value={values.description}
             onChange={(description) => set({ description })}
           />
-          <Select label="Тематика" value={values.themeSlug ?? ''} onChange={(slug) => set({ themeSlug: slug || null })}>
+          <SelectField label="Тематика" value={values.themeSlug ?? ''} onChange={(slug) => set({ themeSlug: slug || null })}>
             <option value="">Не вибрано</option>
             {themes.map(({ slug, name }) => (
               <option key={slug} value={slug}>
                 {name}
               </option>
             ))}
-          </Select>
+          </SelectField>
         </Section>
 
-        <Section title="З чого він складається">
-          <ul className="space-y-5">
-            {values.parts.map((part, index) => (
-              <li key={index} className="rounded-3xl bg-surface p-5">
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <Select label="Річ" value={part.garment} onChange={(value) => setPart(index, { garment: value as Garment })}>
-                    {GARMENT_NAMES.map((name) => (
-                      <option key={name} value={name}>
-                        {GARMENTS[name].label}
-                      </option>
-                    ))}
-                  </Select>
-                  <Select label="Тканина" value={part.fabric} onChange={(value) => setPart(index, { fabric: value as Fabric })}>
-                    {FABRIC_NAMES.map((name) => (
-                      <option key={name} value={name}>
-                        {FABRICS[name].label}
-                      </option>
-                    ))}
-                  </Select>
-                </div>
-                <fieldset className="mt-4">
-                  <legend className="mb-1.5 text-sm font-semibold">Колір: {part.color}</legend>
-                  <div className="flex flex-wrap gap-1">
-                    {TAILORING_COLORS.map((color) => (
-                      <button
-                        key={color}
-                        type="button"
-                        title={color}
-                        aria-label={color}
-                        aria-pressed={part.color === color}
-                        onClick={() => setPart(index, { color })}
-                        className="grid size-11 place-items-center rounded-full border-2 border-transparent hover:border-line aria-pressed:border-accent"
-                      >
-                        <span className="size-7 rounded-full border border-ink/40" style={{ background: colorHex(color) }} />
-                      </button>
-                    ))}
-                  </div>
-                </fieldset>
-                {values.parts.length > 1 && (
-                  <button
-                    type="button"
-                    className="mt-2 min-h-11 font-semibold text-accent hover:underline"
-                    onClick={() => set({ parts: values.parts.filter((_, position) => position !== index) })}
-                  >
-                    Прибрати річ
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
-          {errors.parts && <p className="text-sm text-accent">{errors.parts}</p>}
-          {values.parts.length < 8 && (
-            <Button
-              variant="secondary"
-              onClick={() => set({ parts: [...values.parts, { garment: 'accessory', fabric: 'cotton', color: 'золотий' }] })}
-            >
-              Додати річ
-            </Button>
-          )}
+        <Section title="Одягніть манекен">
+          <PartsField parts={values.parts} error={errors.parts} onChange={(parts) => set({ parts })} />
         </Section>
 
         <Section title="Ваші мірки">
@@ -343,15 +276,4 @@ const Row = ({ label, value }: { label: string; value: string }) => (
     <dt>{label}</dt>
     <dd className="whitespace-nowrap">{value}</dd>
   </div>
-);
-
-type SelectProps = { label: string; value: string; onChange: (value: string) => void; children: ReactNode };
-
-const Select = ({ label, value, onChange, children }: SelectProps) => (
-  <label className="block">
-    <span className="mb-1.5 block text-sm font-semibold">{label}</span>
-    <select className={inputClass} value={value} onChange={(event) => onChange(event.target.value)}>
-      {children}
-    </select>
-  </label>
 );
