@@ -16,9 +16,25 @@ export const GARMENTS = {
   trousers: { label: 'Штани', cost: 150_000, isSized: true },
   cloak: { label: 'Плащ', cost: 220_000, isSized: false },
   headwear: { label: 'Головний убір', cost: 70_000, isSized: false },
+  footwear: { label: 'Взуття', cost: 90_000, isSized: false },
   mask: { label: 'Маска', cost: 50_000, isSized: false },
   accessory: { label: 'Аксесуар', cost: 40_000, isSized: false },
 } as const;
+
+/** Фасони, які вміє показати манекен. Перший у списку звичайний: він стоїть, доки клієнт не вибере інший. */
+export const STYLES = {
+  dress: { full: 'пишна до підлоги', slim: 'вузька до підлоги', short: 'коротка пишна' },
+  jacket: { open: 'розстебнутий камзол', closed: 'застебнутий жупан', short: 'короткий жакет' },
+  corset: { laced: 'на шнурівці' },
+  shirt: { plain: 'з коміром-стійкою', lace: 'з мереживним жабо' },
+  skirt: { full: 'пишна до підлоги', slim: 'вузька до підлоги', short: 'коротка пишна' },
+  trousers: { straight: 'прямі', wide: 'шаровари' },
+  cloak: { cape: 'на плечах', hooded: 'з каптуром' },
+  headwear: { crown: 'корона', diadem: 'діадема', tricorn: 'трикутний капелюх', pointed: 'гостроверхий капелюх' },
+  footwear: { boots: 'високі чоботи', curled: 'чоботи із загнутими носками', shoes: 'черевики' },
+  mask: { venetian: 'венеційська' },
+  accessory: { belt: 'пояс', necklace: 'намисто', gloves: 'рукавички', sabre: 'шабля', staff: 'посох' },
+} as const satisfies Record<keyof typeof GARMENTS, Record<string, string>>;
 
 /** Наскільки тканина дорожча за бавовну. */
 export const FABRICS = {
@@ -50,6 +66,7 @@ const keysOf = <T extends object>(object: T) => Object.keys(object) as [keyof T 
 export const GARMENT_NAMES = keysOf(GARMENTS);
 export const FABRIC_NAMES = keysOf(FABRICS);
 export const MAX_TAILORING_PHOTOS = 3;
+export const MAX_TAILORING_PARTS = 10;
 
 /**
  * review: заявку розглядає майстер. offered: він змінив ціну або дату й чекає на згоду клієнта.
@@ -67,11 +84,21 @@ export const TAILORING_STATUSES = [
 ] as const;
 export type TailoringStatus = (typeof TAILORING_STATUSES)[number];
 
-export const tailoringPartSchema = z.object({
-  garment: z.enum(GARMENT_NAMES, 'Виберіть річ'),
-  fabric: z.enum(FABRIC_NAMES, 'Виберіть тканину'),
-  color: z.enum(TAILORING_COLORS, 'Виберіть колір'),
-});
+export const tailoringPartSchema = z
+  .object({
+    garment: z.enum(GARMENT_NAMES, 'Виберіть річ'),
+    /** Немає в заявках, які надіслали до появи манекена. */
+    style: z.string().max(20).optional(),
+    fabric: z.enum(FABRIC_NAMES, 'Виберіть тканину'),
+    color: z.enum(TAILORING_COLORS, 'Виберіть колір'),
+  })
+  .refine(({ garment, style }) => style === undefined || style in STYLES[garment], {
+    path: ['style'],
+    message: 'Виберіть фасон',
+  });
+
+export const stylesOf = (garment: Garment): [name: string, label: string][] => Object.entries(STYLES[garment]);
+export const styleOf = ({ garment, style }: Pick<TailoringPart, 'garment' | 'style'>) => style ?? stylesOf(garment)[0]![0];
 const photoUrl = z.string().regex(/^\/api\/v1\/files\/[0-9a-f-]{36}$/, 'Невідоме фото');
 const isoDate = z.iso.date('Виберіть дату');
 
@@ -83,7 +110,10 @@ export const tailoringRequestSchema = z
     /** Лише для майстра. */
     wishes: z.string().trim().max(1000, 'Побажання: не довше 1000 символів').default(''),
     themeSlug: z.string().max(100).nullable().default(null),
-    parts: z.array(tailoringPartSchema).min(1, 'Додайте хоча б одну річ').max(8, 'Не більше 8 речей'),
+    parts: z
+      .array(tailoringPartSchema)
+      .min(1, 'Додайте хоча б одну річ')
+      .max(MAX_TAILORING_PARTS, `Не більше ${MAX_TAILORING_PARTS} речей`),
     measurements: measurementsSchema,
     photos: z.array(photoUrl).max(MAX_TAILORING_PHOTOS, `Не більше ${MAX_TAILORING_PHOTOS} фото`).default([]),
     from: isoDate,

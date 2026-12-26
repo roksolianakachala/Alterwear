@@ -71,6 +71,23 @@ async function accepted() {
   const booking = async () => (await client.send('get', `/bookings/${bookingId}`).expect(200)).body as Booking;
   return { client, order, bookingId: bookingId!, see, booking };
 }
+describe('манекен', () => {
+  it('зберігає вибрані фасони, і майстер бачить той самий образ', async () => {
+    const look = [
+      { garment: 'dress', style: 'short', fabric: 'satin', color: 'червоний' },
+      { garment: 'accessory', style: 'gloves', fabric: 'cotton', color: 'білий' },
+    ];
+    const { order } = await requested({ parts: look });
+    const seen = (await manager.send('get', `/tailoring/orders/${order.id}`).expect(200)).body as TailoringOrder;
+    expect(seen.parts).toEqual(look);
+  });
+
+  it('не приймає фасон від іншої речі', async () => {
+    const client = await as();
+    const look = [{ garment: 'dress', style: 'sabre', fabric: 'satin', color: 'червоний' }];
+    await client.send('post', '/tailoring/orders', wanted({ parts: look })).expect(400);
+  });
+});
 const run = () => test.app.get(WorkflowService).run();
 const inCatalog = async (title: string) =>
   (
