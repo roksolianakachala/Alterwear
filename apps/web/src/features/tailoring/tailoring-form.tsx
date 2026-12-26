@@ -23,7 +23,7 @@ import { useRules } from '@/entities/rules/rules';
 import { useSession } from '@/entities/session/session';
 import { PaymentPlan } from '@/entities/tailoring/payment-plan';
 import { api } from '@/shared/api/http';
-import { formatDate, formatPrice, plural } from '@/shared/lib/format';
+import { formatDate, plural } from '@/shared/lib/format';
 import { fieldErrors } from '@/shared/lib/zod-errors';
 import { AudienceChoice } from '@/shared/ui/audience-choice';
 import { Button } from '@/shared/ui/button';
@@ -117,7 +117,9 @@ export function TailoringForm({ themes, terms, savedMeasurements }: Props) {
   };
 
   const price = tailoringPrice(values.parts, rules, values.audience);
-  const days = values.from && values.to >= values.from ? rentalDays(values.from, values.to) : 0;
+  const hasDates = values.from !== '' && values.to >= values.from;
+  // Доки дат немає, показуємо суму за одну добу.
+  const days = hasDates ? rentalDays(values.from, values.to) : 1;
   const discount = discountPercentFor(days, terms.discounts);
   const rent = price.dailyPrice * days - Math.round((price.dailyPrice * days * discount) / 100);
   const isTight = values.from !== '' && values.from < terms.earliestDate;
@@ -251,26 +253,16 @@ export function TailoringForm({ themes, terms, savedMeasurements }: Props) {
         </Section>
       </div>
 
-      <aside className="panel p-5 sm:p-7 lg:sticky lg:top-6">
+      <aside className="panel p-5 sm:p-7 lg:sticky lg:top-[calc(var(--header)+1rem)]">
         <h2 className="text-3xl">Приблизна ціна</h2>
         <div className="mt-4" aria-live="polite">
-          {days > 0 ? (
-            <>
-              <PaymentPlan sewingFee={price.sewingFee} rent={rent} deposit={price.deposit} />
-              <p className="mt-3 text-sm text-muted">
-                {`Оренда, ${plural(days, 'доба', 'доби', 'діб')}${discount > 0 ? `, знижка ${discount}%` : ''}`}
-              </p>
-            </>
-          ) : (
-            <>
-              <dl className="space-y-2">
-                <Row label="Передоплата за пошиття" value={formatPrice(price.sewingFee)} />
-                <Row label="Оренда за добу" value={formatPrice(price.dailyPrice)} />
-                <Row label="Застава, повертається після огляду" value={formatPrice(price.deposit)} />
-              </dl>
-              <p className="mt-3 text-sm">Виберіть дати, і ми порахуємо, скільки сплатити при отриманні.</p>
-            </>
-          )}
+          <PaymentPlan sewingFee={price.sewingFee} rent={rent} deposit={price.deposit} />
+          <p className="mt-3 text-sm text-muted">
+            {hasDates
+              ? `Оренда, ${plural(days, 'доба', 'доби', 'діб')}`
+              : 'Пораховано за одну добу. Виберіть дати, і сума стане точною.'}
+            {hasDates && discount > 0 && `, знижка ${discount}%`}
+          </p>
         </div>
         <p className="mt-4 text-sm text-muted">
           Решту вартості пошиття бере на себе прокат, тому після вашої оренди костюм лишається в нас. Якщо майстер змінить ціну
@@ -305,11 +297,4 @@ const Section = ({ title, children }: { title: string; children: ReactNode }) =>
     <h2 className="text-3xl">{title}</h2>
     {children}
   </section>
-);
-
-const Row = ({ label, value }: { label: string; value: string }) => (
-  <div className="flex justify-between gap-4 text-muted">
-    <dt>{label}</dt>
-    <dd className="whitespace-nowrap">{value}</dd>
-  </div>
 );

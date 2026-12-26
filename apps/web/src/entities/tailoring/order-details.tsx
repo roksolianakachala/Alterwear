@@ -1,4 +1,4 @@
-import { colorHex } from '@alterwear/shared';
+import { shadeOf } from '@alterwear/shared';
 import type { TailoringOrder } from '@alterwear/shared';
 import type { ReactNode } from 'react';
 import { fileUrl } from '@/entities/costume/models';
@@ -66,7 +66,7 @@ export function OrderDetails({ order, children }: { order: TailoringOrder; child
               <span
                 aria-hidden="true"
                 className="size-5 shrink-0 rounded-full border border-ink/40"
-                style={{ background: colorHex(part.color) }}
+                style={{ background: shadeOf(part) }}
               />
               {describePart(part)}
             </li>

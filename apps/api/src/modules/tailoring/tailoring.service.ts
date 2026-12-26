@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import {
+  colorNameOf,
   addDays,
   FABRICS,
   garmentSize,
@@ -132,7 +133,7 @@ export class TailoringService {
         )
         values (
           ${customer.id}, ${request.title}, ${request.audience}, ${request.description}, ${request.wishes}, ${themeId},
-          ${JSON.stringify(request.parts)}::jsonb, ${JSON.stringify(request.measurements)}::jsonb,
+          ${JSON.stringify(request.parts.map((part) => (part.shade ? { ...part, color: colorNameOf(part.shade) } : part)))}::jsonb, ${JSON.stringify(request.measurements)}::jsonb,
           ${closestSize(request.measurements, charts)}, ${JSON.stringify(request.photos)}::jsonb,
           ${request.from}, ${request.to}, ${price.sewingFee}, ${rent}, ${price.dailyPrice}, ${price.deposit}
         )
@@ -335,7 +336,7 @@ export class TailoringService {
     const { rows: items } = await tx.execute<{ id: number }>(sql`
       insert into inventory_items (code, component_type_id, name, size, color, daily_price, condition)
       values (
-        ${code}, ${typeId}, ${hasFabric(part.garment) ? `${name}, ${FABRICS[part.fabric].label}` : name}, ${garmentSize(part.garment, order.size)}, ${part.color},
+        ${code}, ${typeId}, ${[name, hasFabric(part.garment) && FABRICS[part.fabric].label, part.shade].filter(Boolean).join(', ')}, ${garmentSize(part.garment, order.size)}, ${part.color},
         ${Math.round(order.dailyPrice / order.parts.length)}, 'sewing'
       )
       returning id::int as id`);

@@ -16,7 +16,7 @@ export default function CustomModel({ audience, parts, className }: Props) {
   const [zoom, setZoom] = useState(0);
   const theme = useTheme();
   const cut = JSON.stringify(parts.map(({ garment, style, fabric }) => ({ garment, style, fabric })));
-  const colors = JSON.stringify(parts.map(({ color }) => color));
+  const colors = JSON.stringify(parts.map(({ color, shade }) => shade ?? color));
 
   useEffect(() => {
     // Кольори додаємо окремо, щоб від них крій не змінювався.

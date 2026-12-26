@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { AUDIENCES, ONE_SIZE, rentalDays, SIZES, type Audience } from './catalog.js';
 import { kyivDate, rentalPeriodIssues } from './bookings.js';
+import { closestColors, colorHex } from './colors.js';
 import { discountSchema } from './admin.js';
 import { measurementIssues, rawMeasurements } from './customers.js';
 import { PAYMENT_METHODS } from './payments.js';
@@ -101,12 +102,23 @@ export const tailoringPartSchema = z
     /** Немає в заявках, які надіслали до появи манекена. */
     style: z.string().max(20).optional(),
     fabric: z.enum(FABRIC_NAMES, 'Виберіть тканину'),
+    /** Назва кольору. Для власного відтінку це найближча назва: за нею костюм знаходять у каталозі. */
     color: z.enum(TAILORING_COLORS, 'Виберіть колір'),
+    /** Точний відтінок, якщо його вибрали на палітрі. */
+    shade: z
+      .string()
+      .regex(/^#[0-9a-f]{6}$/, 'Код кольору: # і шість цифр або літер від a до f')
+      .optional(),
   })
   .refine(({ garment, style }) => style === undefined || style in STYLES[garment], {
     path: ['style'],
     message: 'Виберіть фасон',
   });
+
+/** Найближча назва до відтінку з палітри. */
+export const colorNameOf = (shade: string) => closestColors(shade, [...TAILORING_COLORS]).names[0] as TailoringPart['color'];
+/** Яким кольором малювати річ. */
+export const shadeOf = ({ color, shade }: Pick<TailoringPart, 'color' | 'shade'>) => shade ?? colorHex(color);
 
 /** Перуку шиють не з тканини, тому її не вибирають і в ціні не враховують. */
 export const hasFabric = (garment: Garment) => garment !== 'wig';

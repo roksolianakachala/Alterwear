@@ -13,12 +13,16 @@ import {
   type Garment,
   type TailoringPart,
   colorHex,
+  colorNameOf,
+  shadeOf,
 } from '@alterwear/shared';
 import { lazy, Suspense } from 'react';
+import { colorLabel } from '@/entities/tailoring/tailoring';
+import { ColorCurtain } from '@/shared/ui/color-curtain';
 import { SelectField } from '@/shared/ui/field';
 
 const CustomModel = lazy(() => import('@/widgets/showroom/custom-model'));
-const size = 'h-[46svh] w-full sm:h-[60svh] xl:h-[68svh]';
+const size = 'h-[40svh] w-full sm:h-[60svh] xl:h-[68svh]';
 
 /** Сукня вже має верх і низ, тому замінює сорочку та спідницю, і навпаки. */
 const REPLACES: Partial<Record<Garment, Garment[]>> = { dress: ['shirt', 'skirt'], shirt: ['dress'], skirt: ['dress'] };
@@ -44,6 +48,7 @@ type Props = {
 export function PartsField({ audience, parts, error, onChange }: Props) {
   const change = (index: number, changes: Partial<TailoringPart>) =>
     onChange(parts.map((part, position) => (position === index ? { ...part, ...changes } : part)));
+  const dye = (index: number, shade: string) => change(index, { shade, color: colorNameOf(shade) });
   const freeStyle = (garment: Garment) =>
     stylesOf(garment).find(([style]) => !parts.some((part) => part.garment === garment && styleOf(part) === style))?.[0];
 
@@ -59,7 +64,7 @@ export function PartsField({ audience, parts, error, onChange }: Props) {
 
   return (
     <div className="xl:grid xl:grid-cols-2 xl:items-start xl:gap-6">
-      <div className="sticky top-2 z-10 rounded-3xl shadow-xl xl:top-6 xl:shadow-none">
+      <div className="sticky top-[calc(var(--header)+0.25rem)] z-10 rounded-3xl shadow-xl xl:top-[calc(var(--header)+1rem)] xl:shadow-none">
         <Suspense fallback={<div className={`rounded-3xl bg-ground ${size}`} />}>
           <CustomModel audience={audience} parts={parts} className={size} />
         </Suspense>
@@ -138,7 +143,7 @@ export function PartsField({ audience, parts, error, onChange }: Props) {
                   )}
                 </div>
                 <fieldset className="mt-3">
-                  <legend className="text-sm font-semibold">Колір: {part.color}</legend>
+                  <legend className="text-sm font-semibold">Колір: {colorLabel(part)}</legend>
                   <div className="-ml-1.5 flex flex-wrap">
                     {TAILORING_COLORS.map((color) => (
                       <button
@@ -146,14 +151,22 @@ export function PartsField({ audience, parts, error, onChange }: Props) {
                         type="button"
                         title={color}
                         aria-label={color}
-                        aria-pressed={part.color === color}
-                        onClick={() => change(index, { color })}
-                        className="grid size-11 place-items-center rounded-full border-2 border-transparent hover:border-line aria-pressed:border-accent"
+                        aria-pressed={!part.shade && part.color === color}
+                        onClick={() => change(index, { color, shade: undefined })}
+                        className="grid size-11 place-items-center rounded-full border-2 border-transparent transition hover:border-gold aria-pressed:border-accent"
                       >
                         <span className="size-7 rounded-full border border-ink/40" style={{ background: colorHex(color) }} />
                       </button>
                     ))}
                   </div>
+                  <p className="mt-2 mb-3 text-sm text-muted">Або виберіть будь-який відтінок на тканині.</p>
+                  <ColorCurtain
+                    isPrecise
+                    value={shadeOf(part)}
+                    valueText={colorLabel(part)}
+                    onDraft={(shade) => shade && dye(index, shade)}
+                    onChange={(shade) => dye(index, shade)}
+                  />
                 </fieldset>
               </li>
             );

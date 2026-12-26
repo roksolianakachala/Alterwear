@@ -82,6 +82,24 @@ describe('манекен', () => {
     expect(seen.parts).toEqual(look);
   });
 
+  it('приймає будь-який відтінок з палітри, а в каталог іде найближча назва кольору', async () => {
+    const parts = [
+      { garment: 'dress', style: 'full', fabric: 'satin', color: 'синій', shade: '#2f7a4a' },
+      { garment: 'mask', style: 'venetian', fabric: 'satin', color: 'золотий' },
+    ];
+    const { client, order } = await requested({ parts });
+    const seen = (await manager.send('get', `/tailoring/orders/${order.id}`).expect(200)).body as TailoringOrder;
+    expect(seen.parts).toEqual([{ ...parts[0], color: 'зелений' }, parts[1]]);
+    const { bookingId } = await act(order.id, 'offer', { sewingFee: order.sewingFee, startDate: order.startDate });
+    const booking = (await client.send('get', `/bookings/${bookingId}`).expect(200)).body as Booking;
+    expect(booking.items.map(({ name, color }) => [name, color])).toEqual([
+      ['Сукня, атлас, #2f7a4a', 'зелений'],
+      ['Маска, атлас', 'золотий'],
+    ]);
+    for (const shade of ['2f7a4a', '#2f7', '#gggggg', 'url(x)'])
+      await client.send('post', '/tailoring/orders', wanted({ parts: [{ ...parts[0], shade }] })).expect(400);
+  });
+
   it('не приймає фасон від іншої речі', async () => {
     const client = await as();
     const look = [{ garment: 'dress', style: 'sabre', fabric: 'satin', color: 'червоний' }];
