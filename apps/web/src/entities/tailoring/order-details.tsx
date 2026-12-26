@@ -2,7 +2,8 @@ import type { TailoringOrder } from '@alterwear/shared';
 import type { ReactNode } from 'react';
 import { fileUrl } from '@/entities/costume/models';
 import { colorHex } from '@/shared/lib/color-hex';
-import { formatPeriod, formatPrice } from '@/shared/lib/format';
+import { formatPeriod } from '@/shared/lib/format';
+import { PaymentPlan } from './payment-plan';
 import { describePart } from './tailoring';
 
 const stages = [
@@ -38,9 +39,6 @@ export function OrderDetails({ order, children }: { order: TailoringOrder; child
     <div className="mt-8 space-y-8">
       <dl className="grid gap-x-10 gap-y-5 panel p-5 sm:grid-cols-2 sm:p-7">
         <Fact label="Видача й повернення">{formatPeriod(order.startDate, order.endDate)}</Fact>
-        <Fact label="Доплата за пошиття">{formatPrice(order.sewingFee)}</Fact>
-        <Fact label="Оренда">{formatPrice(order.rent)}</Fact>
-        <Fact label="Застава, повертається">{formatPrice(order.deposit)}</Fact>
         <Fact label="Мірки">
           {measurements
             ? `Зріст ${measurements.height}, груди ${measurements.chest}, талія ${measurements.waist}, стегна ${measurements.hips} см`
@@ -49,6 +47,15 @@ export function OrderDetails({ order, children }: { order: TailoringOrder; child
         </Fact>
         {order.theme && <Fact label="Тематика">{order.theme}</Fact>}
       </dl>
+      {!['declined', 'cancelled'].includes(order.status) && (
+        <section className="panel p-5 sm:p-7">
+          <h2 className="mb-4 text-3xl">Скільки платити</h2>
+          {['review', 'offered'].includes(order.status) && (
+            <p className="mb-4 text-muted">Суми попередні, доки ціну не погоджено.</p>
+          )}
+          <PaymentPlan {...order} isPrepaid={['sewing', 'fitting', 'ready'].includes(order.status)} />
+        </section>
+      )}
       <section>
         <h2 className="text-3xl">Образ</h2>
         <p className="mt-3 max-w-prose whitespace-pre-line">{order.description}</p>

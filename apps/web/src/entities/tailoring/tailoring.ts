@@ -31,6 +31,10 @@ export const orderOptions = (userId: string | null, id: string) =>
     staleTime: 0,
   });
 
+/** Замовлення, які ще в роботі. Готовий костюм далі веде бронь. */
+export const isInProgress = ({ status }: { status: string }) =>
+  ['review', 'offered', 'accepted', 'sewing', 'fitting'].includes(status);
+
 export const managerOrdersOptions = queryOptions({
   queryKey: ['me', 'manager', 'orders'],
   queryFn: ({ signal }) => api<TailoringOrder[]>('/manager/tailoring', { signal }),

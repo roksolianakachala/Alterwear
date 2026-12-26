@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { NavLink, useLocation } from 'react-router';
 
-export function Tabs({ label, links }: { label: string; links: { to: string; label: string; end?: boolean }[] }) {
+export function Tabs({ label, links }: { label: string; links: { to: string; label: string; end?: boolean; count?: number }[] }) {
   const nav = useRef<HTMLElement>(null);
   const { pathname } = useLocation();
   // На телефоні вкладки гортаються вбік, тож показуємо відкриту. На ширшому екрані вони переходять на другий рядок.
@@ -24,6 +24,11 @@ export function Tabs({ label, links }: { label: string; links: { to: string; lab
           className="lamp px-3 py-3 font-semibold whitespace-nowrap text-muted transition hover:text-ink aria-[current=page]:text-ink sm:px-4"
         >
           {link.label}
+          {Boolean(link.count) && (
+            <span className="ml-1.5 inline-block min-w-5 rounded-full bg-velvet px-1.5 text-center text-xs leading-5 font-bold text-cream">
+              {link.count}
+            </span>
+          )}
         </NavLink>
       ))}
     </nav>

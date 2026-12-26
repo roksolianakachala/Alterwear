@@ -1,4 +1,7 @@
+import { useQuery } from '@tanstack/react-query';
 import { Outlet } from 'react-router';
+import { useSession } from '@/entities/session/session';
+import { isInProgress, ordersOptions } from '@/entities/tailoring/tailoring';
 import { Tabs } from '@/shared/ui/tabs';
 
 const links = [
@@ -12,9 +15,12 @@ const links = [
 ];
 
 export function AccountLayout() {
+  const { userId } = useSession();
+  const orders = useQuery({ ...ordersOptions(userId), enabled: userId !== null });
+  const count = orders.data?.filter(isInProgress).length;
   return (
     <div className="mt-4">
-      <Tabs label="Мій кабінет" links={links} />
+      <Tabs label="Мій кабінет" links={links.map((link) => (link.to === '/orders' ? { ...link, count } : link))} />
       <Outlet />
     </div>
   );

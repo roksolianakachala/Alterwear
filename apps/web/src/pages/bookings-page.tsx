@@ -5,6 +5,8 @@ import { bookingsOptions } from '@/entities/booking/queries';
 import { pictureOf } from '@/entities/costume/models';
 import { StatusBadge } from '@/entities/booking/status-badge';
 import { useSession } from '@/entities/session/session';
+import { OrderList } from '@/entities/tailoring/order-list';
+import { isInProgress, ordersOptions } from '@/entities/tailoring/tailoring';
 import { formatPeriod, formatPrice } from '@/shared/lib/format';
 import { usePageTitle } from '@/shared/lib/use-page-title';
 import { Button, buttonClass } from '@/shared/ui/button';
@@ -12,14 +14,24 @@ import { Message } from '@/shared/ui/message';
 
 const isActive = ({ status }: Booking) => ['hold', 'pending', 'confirmed', 'issued'].includes(status);
 
+/** Поки костюм шиють, його показує замовлення, інакше він був би в кабінеті двічі. */
+const isBeingSewn = (booking: Booking) => isActive(booking) && booking.tailoring !== null && isInProgress(booking.tailoring);
+
 export function BookingsPage() {
   usePageTitle('Мої бронювання');
   const { userId } = useSession();
   const { data: bookings, error, refetch } = useQuery(bookingsOptions(userId));
+  const orders = useQuery(ordersOptions(userId)).data?.filter(isInProgress) ?? [];
 
   return (
     <div className="max-w-3xl">
       <h1 className="mb-8 text-5xl sm:text-6xl">Мої бронювання</h1>
+      {orders.length > 0 && (
+        <section className="mb-10">
+          <h2 className="mb-3 text-3xl">Шиємо для вас</h2>
+          <OrderList orders={orders} path="/orders" />
+        </section>
+      )}
       {error ? (
         <Message title="Список не завантажився" action={<Button onClick={() => refetch()}>Спробувати ще раз</Button>}>
           {error.message}
@@ -28,7 +40,7 @@ export function BookingsPage() {
         <p role="status" className="text-muted">
           Завантажуємо…
         </p>
-      ) : bookings.length === 0 ? (
+      ) : bookings.length === 0 && orders.length > 0 ? null : bookings.length === 0 ? (
         <Message
           title="Бронювань ще немає"
           action={
@@ -41,7 +53,11 @@ export function BookingsPage() {
         </Message>
       ) : (
         <>
-          <BookingList title="Зараз" bookings={bookings.filter(isActive)} empty="Активних броней немає" />
+          <BookingList
+            title="Зараз"
+            bookings={bookings.filter((booking) => isActive(booking) && !isBeingSewn(booking))}
+            empty={orders.length > 0 ? undefined : 'Активних броней немає'}
+          />
           <BookingList title="Історія" bookings={bookings.filter((booking) => !isActive(booking))} />
         </>
       )}

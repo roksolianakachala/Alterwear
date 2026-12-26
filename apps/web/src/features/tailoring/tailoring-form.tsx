@@ -17,6 +17,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { useRules } from '@/entities/rules/rules';
 import { useSession } from '@/entities/session/session';
+import { PaymentPlan } from '@/entities/tailoring/payment-plan';
 import { api } from '@/shared/api/http';
 import { formatDate, formatPrice, plural } from '@/shared/lib/format';
 import { fieldErrors } from '@/shared/lib/zod-errors';
@@ -218,24 +219,25 @@ export function TailoringForm({ themes, terms, savedMeasurements }: Props) {
 
       <aside className="panel p-5 sm:p-7 lg:sticky lg:top-6">
         <h2 className="text-3xl">Приблизна ціна</h2>
-        <dl className="mt-4 space-y-2" aria-live="polite">
-          <Row label="Доплата за пошиття" value={formatPrice(price.sewingFee)} />
-          <Row
-            label={
-              days > 0
-                ? `Оренда, ${plural(days, 'доба', 'доби', 'діб')}${discount > 0 ? `, знижка ${discount}%` : ''}`
-                : 'Оренда за добу'
-            }
-            value={formatPrice(days > 0 ? rent : price.dailyPrice)}
-          />
-          {days > 0 && (
-            <div className="flex justify-between gap-4 border-t border-line pt-3 text-xl font-bold">
-              <dt>Разом</dt>
-              <dd>{formatPrice(price.sewingFee + rent)}</dd>
-            </div>
+        <div className="mt-4" aria-live="polite">
+          {days > 0 ? (
+            <>
+              <PaymentPlan sewingFee={price.sewingFee} rent={rent} deposit={price.deposit} />
+              <p className="mt-3 text-sm text-muted">
+                {`Оренда, ${plural(days, 'доба', 'доби', 'діб')}${discount > 0 ? `, знижка ${discount}%` : ''}`}
+              </p>
+            </>
+          ) : (
+            <>
+              <dl className="space-y-2">
+                <Row label="Передоплата за пошиття" value={formatPrice(price.sewingFee)} />
+                <Row label="Оренда за добу" value={formatPrice(price.dailyPrice)} />
+                <Row label="Застава, повертається після огляду" value={formatPrice(price.deposit)} />
+              </dl>
+              <p className="mt-3 text-sm">Виберіть дати, і ми порахуємо, скільки сплатити при отриманні.</p>
+            </>
           )}
-          <Row label="Застава, повертається після огляду" value={formatPrice(price.deposit)} />
-        </dl>
+        </div>
         <p className="mt-4 text-sm text-muted">
           Решту вартості пошиття бере на себе прокат, тому після вашої оренди костюм лишається в нас. Якщо майстер змінить ціну
           або дату, ми спершу запитаємо вас.
