@@ -39,7 +39,7 @@ export class MatchingService {
     return { colors: rows.map((row) => row.color) };
   }
 
-  private async loadCostumes({ from, to }: MatchingRequest): Promise<MatchingCostume[]> {
+  private async loadCostumes({ audience, from, to }: MatchingRequest): Promise<MatchingCostume[]> {
     const [{ rows }, positions] = await Promise.all([
       this.db.execute<Omit<MatchingCostume, 'positions'>>(sql`
         select c.id::int as "id", c.title as "title", c.daily_price as "dailyPrice", c.deposit as "deposit",
@@ -54,7 +54,7 @@ export class MatchingService {
             where ct.costume_id = c.id
           ) as "themes"
         from costumes c
-        where c.is_published`),
+        where c.is_published and c.audience = ${audience}`),
       loadKitPositions(this.db, {
         positions: sql`true`,
         matches: sql`i.condition = 'available'`,

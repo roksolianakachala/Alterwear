@@ -1,4 +1,4 @@
-import { addDays, kyivDate, SIZES } from '@alterwear/shared';
+import { ADULT_SIZES, addDays, kyivDate } from '@alterwear/shared';
 import { sql } from 'drizzle-orm';
 import { calculatePrice, DEFAULT_DISCOUNTS } from '../modules/booking/domain/pricing.js';
 import { occupiedPeriod } from '../modules/inventory/infrastructure/availability.sql.js';
@@ -43,7 +43,7 @@ async function create(tx: DatabaseExecutor): Promise<number> {
     await tx.execute(sql`insert into profiles (id, email, full_name) values (${id}, ${email}, ${name})`);
   }
   const { rows: costumes } = await tx.execute<Costume>(sql`
-    select id::int as "id", daily_price as "dailyPrice", deposit from costumes order by id`);
+    select id::int as "id", daily_price as "dailyPrice", deposit from costumes where audience = 'adult' order by id`);
 
   let created = 0;
   for (let index = 0; index < RENTALS; index += 1) {
@@ -52,7 +52,7 @@ async function create(tx: DatabaseExecutor): Promise<number> {
     const days = pick([1, 1, 2, 2, 3, 5]);
     const from = addDays(kyivDate(), -8 - Math.floor(random() * DAYS_BACK));
     const to = addDays(from, days - 1);
-    const size = pick(SIZES);
+    const size = pick(ADULT_SIZES);
     const { rows: kit } = await tx.execute<{ itemId: number | null }>(sql`
       select (
         select i.id::int from inventory_items i

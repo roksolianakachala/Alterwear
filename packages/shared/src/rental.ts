@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { decisionSchema } from './automation.js';
-import { measurementsSchema } from './customers.js';
+import { rawMeasurements } from './customers.js';
 import { PAYMENT_METHODS, paymentSchema } from './payments.js';
 import { BOOKING_STATUSES, bookingSchema, kitItemSchema } from './bookings.js';
 
@@ -34,7 +34,7 @@ export const managerBookingDetailsSchema = managerBookingSchema.extend({
   payments: z.array(paymentSchema),
   /** Плата за запізнення за правилами прокату. Працівник може її змінити. */
   lateFee: z.number().int(),
-  measurements: measurementsSchema.nullable(),
+  measurements: rawMeasurements.nullable(),
   history: z.array(z.object({ status: z.enum(BOOKING_STATUSES), changedAt: z.string(), changedBy: z.string().nullable(), reason: z.string().nullable() })),
   /** Рішення системи та працівників щодо цієї броні. */
   decisions: z.array(decisionSchema),

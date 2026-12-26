@@ -1,5 +1,5 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { closestColors, rentalDays, SIZES, type CatalogPage, type CatalogQuery, type CostumeCard, type CostumeDetails, type Size, type Theme } from '@alterwear/shared';
+import { audienceOf, closestColors, rentalDays, SIZES, type Audience, type CatalogPage, type CatalogQuery, type CostumeCard, type CostumeDetails, type Size, type Theme } from '@alterwear/shared';
 import { sql, type SQL } from 'drizzle-orm';
 import type { Database } from '../../db/client.js';
 import { DB } from '../../db/database.module.js';
@@ -10,9 +10,9 @@ import { itemFits, itemIsFree, kitIsAvailable, occupiedPeriod } from '../invento
 const SIMILARITY_THRESHOLD = '0.45';
 
 const allSizes = sql`(values ${sql.join(
-  SIZES.map((size, index) => sql`(${size}::text, ${index}::int)`),
+  SIZES.map((size, index) => sql`(${size}::text, ${index}::int, ${audienceOf(size)}::text)`),
   sql`, `,
-)}) as s(size, position)`;
+)}) as s(size, position, audience)`;
 
 /** Відгуки, які пройшли перевірку, для костюма з псевдонімом c. */
 const publishedReviews = sql`
@@ -29,6 +29,7 @@ const popularity = sql`(
 const cardColumns = (period?: SQL): SQL => sql`
   c.id::int as "id",
   c.title as "title",
+  c.audience as "audience",
   c.daily_price as "dailyPrice",
   c.deposit as "deposit",
   (
@@ -46,7 +47,7 @@ const cardColumns = (period?: SQL): SQL => sql`
   (
     select coalesce(json_agg(s.size order by s.position), '[]')
     from ${allSizes}
-    where ${kitIsAvailable(sql`c.id`, itemFits(sql`s.size`), period)}
+    where s.audience = c.audience::text and ${kitIsAvailable(sql`c.id`, itemFits(sql`s.size`), period)}
   ) as "sizes",
   (
     select coalesce(json_agg(distinct i.color), '[]')
@@ -87,16 +88,16 @@ export class CatalogService {
 
   /** Інші костюми, вільні на ці дати. Спершу зі спільною тематикою, серед них ближчі за ціною. */
   async alternatives(wish: { costumeId: number; size: Size | null; from: string; to: string }): Promise<CostumeCard[]> {
-    const { rows } = await this.db.execute<{ price: number; themes: string[] }>(sql`
-      select c.daily_price as "price", (
+    const { rows } = await this.db.execute<{ price: number; audience: Audience; themes: string[] }>(sql`
+      select c.daily_price as "price", c.audience as "audience", (
         select coalesce(json_agg(t.slug), '[]') from costume_themes ct join themes t on t.id = ct.theme_id
         where ct.costume_id = c.id
       ) as "themes"
       from costumes c where c.id = ${wish.costumeId}`);
     if (!rows[0]) throw new NotFoundException('Такого костюма немає');
-    const { price, themes } = rows[0];
+    const { price, audience, themes } = rows[0];
     const { from, to, size } = wish;
-    const { items } = await this.search({ from, to, size: size ?? undefined, sort: 'relevance', page: 1, pageSize: 200 });
+    const { items } = await this.search({ audience, from, to, size: size ?? undefined, sort: 'relevance', page: 1, pageSize: 200 });
     const shared = (costume: CostumeCard) => costume.themes.filter(({ slug }) => themes.includes(slug)).length;
     const gap = (costume: CostumeCard) => Math.abs(costume.dailyPrice - price);
     return items
@@ -109,6 +110,10 @@ export class CatalogService {
       select ${cardColumns()},
         c.description as "description",
         c.rental_terms as "rentalTerms",
+        (
+          select p.id::int from costumes p
+          where p.is_published and p.audience <> c.audience and (p.adult_id = c.id or c.adult_id = p.id) limit 1
+        ) as "pairId",
         (
           select coalesce(json_agg(json_build_object('url', m.url, 'alt', m.alt) order by m.position, m.id), '[]')
           from media_assets m where m.costume_id = c.id and m.kind = 'photo'
@@ -178,14 +183,20 @@ export class CatalogService {
       select t.slug, t.name, t.description, count(c.id)::int as "costumeCount"
       from themes t
       left join costume_themes ct on ct.theme_id = t.id
-      left join costumes c on c.id = ct.costume_id and c.is_published
+      left join costumes c on c.id = ct.costume_id and c.is_published and c.audience = 'adult'
       group by t.id
       order by t.id`);
     return rows;
   }
 
   private filters(query: CatalogQuery, period: SQL | undefined, colors: string[]): SQL[] {
-    const filters = [sql`c.is_published`];
+    const filters = [
+      sql`c.is_published`,
+      query.audience
+        ? sql`c.audience = ${query.audience}`
+        : // Дитячу версію ховаємо за дорослою. Костюм, пошитий лише для дитини, показуємо сам.
+          sql`not exists (select 1 from costumes a where a.id = c.adult_id and a.is_published)`,
+    ];
     if (query.q) {
       // <% порівнює слова за трійками літер, тому знаходить і «сукння».
       filters.push(sql`(${query.q} <% c.title or strpos(lower(c.title), lower(${query.q})) > 0)`);
@@ -208,7 +219,7 @@ export class CatalogService {
     if (query.size) {
       filters.push(kitIsAvailable(sql`c.id`, itemFits(query.size), period));
     } else if (period) {
-      filters.push(sql`exists (select 1 from ${allSizes} where ${kitIsAvailable(sql`c.id`, itemFits(sql`s.size`), period)})`);
+      filters.push(sql`exists (select 1 from ${allSizes} where s.audience = c.audience::text and ${kitIsAvailable(sql`c.id`, itemFits(sql`s.size`), period)})`);
     }
     return filters;
   }

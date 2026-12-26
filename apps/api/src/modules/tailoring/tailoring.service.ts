@@ -3,6 +3,7 @@ import {
   addDays,
   FABRICS,
   garmentSize,
+  audienceOf,
   GARMENTS,
   hasFabric,
   hasRole,
@@ -43,7 +44,7 @@ const RENTAL_TERMS =
   'Мінімальний строк оренди: одна доба. Заставу повертаємо після огляду речей. Прати й чистити костюм не потрібно, це робимо ми.';
 
 const orderColumns = (prepayDays: number) => sql`
-  t.id::int as "id", t.status as "status", t.title as "title", t.description as "description", t.wishes as "wishes",
+  t.id::int as "id", t.status as "status", t.title as "title", t.audience as "audience", t.description as "description", t.wishes as "wishes",
   (select th.name from themes th where th.id = t.theme_id) as "theme",
   t.parts as "parts", t.measurements as "measurements", t.size as "size", t.photos as "photos",
   to_char(t.start_date, 'YYYY-MM-DD') as "startDate", to_char(t.end_date, 'YYYY-MM-DD') as "endDate",
@@ -61,6 +62,7 @@ type LockedOrder = Pick<
   | 'id'
   | 'status'
   | 'title'
+  | 'audience'
   | 'description'
   | 'parts'
   | 'size'
@@ -118,16 +120,18 @@ export class TailoringService {
         if (!rows[0]) throw new BadRequestException('Такої тематики немає');
         themeId = rows[0].id;
       }
-      const charts = (await tx.select().from(sizeCharts)) as SizeChart[];
-      const price = tailoringPrice(request.parts, rules);
+      const charts = ((await tx.select().from(sizeCharts)) as SizeChart[]).filter(
+        ({ size }) => audienceOf(size) === request.audience,
+      );
+      const price = tailoringPrice(request.parts, rules, request.audience);
       const rent = await this.rentFor(tx, price.dailyPrice, rentalDays(request.from, request.to));
       const { rows } = await tx.execute<{ id: number }>(sql`
         insert into tailoring_orders (
-          customer_id, title, description, wishes, theme_id, parts, measurements, size, photos,
+          customer_id, title, audience, description, wishes, theme_id, parts, measurements, size, photos,
           start_date, end_date, sewing_fee, rent, daily_price, deposit
         )
         values (
-          ${customer.id}, ${request.title}, ${request.description}, ${request.wishes}, ${themeId},
+          ${customer.id}, ${request.title}, ${request.audience}, ${request.description}, ${request.wishes}, ${themeId},
           ${JSON.stringify(request.parts)}::jsonb, ${JSON.stringify(request.measurements)}::jsonb,
           ${closestSize(request.measurements, charts)}, ${JSON.stringify(request.photos)}::jsonb,
           ${request.from}, ${request.to}, ${price.sewingFee}, ${rent}, ${price.dailyPrice}, ${price.deposit}
@@ -292,8 +296,8 @@ export class TailoringService {
     const order = await this.load(tx, id);
     await this.checkTitle(tx, order.title, id);
     const { rows: costumes } = await tx.execute<{ id: number }>(sql`
-      insert into costumes (title, description, rental_terms, daily_price, deposit, is_published)
-      values (${order.title}, ${order.description}, ${RENTAL_TERMS}, ${order.dailyPrice}, ${order.deposit}, false)
+      insert into costumes (title, audience, description, rental_terms, daily_price, deposit, is_published)
+      values (${order.title}, ${order.audience}, ${order.description}, ${RENTAL_TERMS}, ${order.dailyPrice}, ${order.deposit}, false)
       returning id::int as id`);
     const costumeId = costumes[0]!.id;
     if (order.themeId !== null) {
@@ -383,7 +387,7 @@ export class TailoringService {
 
   private async load(tx: DatabaseExecutor, id: number): Promise<LockedOrder> {
     const { rows } = await tx.execute<LockedOrder>(sql`
-      select id::int as "id", customer_id as "customerId", status, title, description, theme_id::int as "themeId", parts, size,
+      select id::int as "id", customer_id as "customerId", status, title, audience, description, theme_id::int as "themeId", parts, size,
         to_char(start_date, 'YYYY-MM-DD') as "startDate", to_char(end_date, 'YYYY-MM-DD') as "endDate",
         sewing_fee as "sewingFee", rent, daily_price as "dailyPrice", deposit,
         booking_id::int as "bookingId", costume_id::int as "costumeId"

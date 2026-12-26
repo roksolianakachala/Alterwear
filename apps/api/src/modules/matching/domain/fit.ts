@@ -1,4 +1,4 @@
-import type { Measurements, Size, SizeFit } from '@alterwear/shared';
+import { audienceOf, type Measurements, type Size, type SizeFit } from '@alterwear/shared';
 
 export type MeasurementName = keyof Measurements;
 export type SizeChart = { size: Size } & Record<`${MeasurementName}Min` | `${MeasurementName}Max`, number>;
@@ -10,6 +10,9 @@ const RULES: Record<MeasurementName, { weight: number; tolerance: number }> = {
   hips: { weight: 0.5, tolerance: 4 },
   height: { weight: 0.25, tolerance: 6 },
 };
+/** Дитячий розмір це передусім зріст. */
+const weightOf = (name: MeasurementName, { size }: SizeChart) =>
+  name === 'height' && audienceOf(size) === 'child' ? 1 : RULES[name].weight;
 const NAMES = Object.keys(RULES) as MeasurementName[];
 
 /** На скільки сантиметрів мірка виходить за межі розміру. Від'ємне число: річ буде завелика. */
@@ -25,7 +28,7 @@ export function fitPenalty(body: Measurements, chart: SizeChart): number | null 
   for (const name of NAMES) {
     const distance = Math.abs(deviation(body[name], chart[`${name}Min`], chart[`${name}Max`]));
     if (distance > RULES[name].tolerance) return null;
-    penalty += RULES[name].weight * distance;
+    penalty += weightOf(name, chart) * distance;
   }
   return penalty;
 }
@@ -42,7 +45,7 @@ const PERCENT_PER_POINT = 8;
 /** Наскільки розмір личить тілу і на що зважати. */
 export function assessFit(body: Measurements, chart: SizeChart): SizeFit {
   const found = deviations(body, chart);
-  const penalty = found.reduce((sum, { name, value }) => sum + RULES[name].weight * Math.abs(value), 0);
+  const penalty = found.reduce((sum, { name, value }) => sum + weightOf(name, chart) * Math.abs(value), 0);
   return {
     size: chart.size,
     percent: Math.max(0, Math.round(100 - penalty * PERCENT_PER_POINT)),
@@ -57,7 +60,7 @@ export function assessFit(body: Measurements, chart: SizeChart): SizeFit {
 /** Найближчий розмір, навіть якщо мірки поза таблицею: костюм однаково шиємо за мірками. */
 export function closestSize(body: Measurements, charts: SizeChart[]): Size {
   const penaltyOf = (chart: SizeChart) =>
-    deviations(body, chart).reduce((sum, { name, value }) => sum + RULES[name].weight * Math.abs(value), 0);
+    deviations(body, chart).reduce((sum, { name, value }) => sum + weightOf(name, chart) * Math.abs(value), 0);
   return charts.reduce((best, chart) => (penaltyOf(chart) < penaltyOf(best) ? chart : best)).size;
 }
 

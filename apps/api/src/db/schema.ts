@@ -1,4 +1,4 @@
-import { EXCEPTION_KINDS, PAYMENT_KINDS, PAYMENT_METHODS, TAILORING_STATUSES, type Check, type Measurements, type TailoringPart } from '@alterwear/shared';
+import { AUDIENCES, EXCEPTION_KINDS, PAYMENT_KINDS, PAYMENT_METHODS, SIZES, TAILORING_STATUSES, type Check, type Measurements, type TailoringPart } from '@alterwear/shared';
 import { sql } from 'drizzle-orm';
 import {
   bigint,
@@ -17,6 +17,7 @@ import {
   unique,
   uniqueIndex,
   uuid,
+  type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 
 /*
@@ -55,8 +56,12 @@ export const returnState = pgEnum('return_state', ['ok', 'damaged', 'lost']);
 export const requestKind = pgEnum('request_kind', ['extension', 'replacement']);
 export const reviewStatus = pgEnum('review_status', ['pending', 'published', 'rejected']);
 
+export const audience = pgEnum('audience', AUDIENCES);
 export const tailoringStatus = pgEnum('tailoring_status', TAILORING_STATUSES);
 export const exceptionKind = pgEnum('exception_kind', EXCEPTION_KINDS);
+
+/** Розміри для обмежень бази: дорослі й дитячі. */
+const sizeList = sql.raw(SIZES.map((size) => `'${size}'`).join(', '));
 
 // Користувачі
 
@@ -77,8 +82,10 @@ export const measurements = pgTable(
   'measurements',
   {
     profileId: uuid()
-      .primaryKey()
+      .notNull()
       .references(() => profiles.id, { onDelete: 'cascade' }),
+    /** Свої мірки й мірки дитини зберігаємо окремо. */
+    audience: audience().notNull().default('adult'),
     height: integer().notNull(),
     chest: integer().notNull(),
     waist: integer().notNull(),
@@ -86,6 +93,7 @@ export const measurements = pgTable(
     updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
+    primaryKey({ columns: [t.profileId, t.audience] }),
     check('measurements_positive', sql`${t.height} > 0 and ${t.chest} > 0 and ${t.waist} > 0 and ${t.hips} > 0`),
   ],
 ).enableRLS();
@@ -104,6 +112,11 @@ export const costumes = pgTable(
   {
     id: id(),
     title: text().notNull().unique(),
+    audience: audience().notNull().default('adult'),
+    /** Для дитячої версії: дорослий костюм, з якого її зроблено. */
+    adultId: bigint({ mode: 'number' })
+      .unique()
+      .references((): AnyPgColumn => costumes.id, { onDelete: 'set null' }),
     description: text().notNull(),
     rentalTerms: text().notNull(),
     dailyPrice: integer().notNull(),
@@ -195,7 +208,7 @@ export const inventoryItems = pgTable(
     createdAt: createdAt(),
   },
   (t) => [
-    check('inventory_items_size', sql`${t.size} in ('XS', 'S', 'M', 'L', 'XL', 'ONE')`),
+    check('inventory_items_size', sql`${t.size} in (${sizeList}, 'ONE')`),
     check('inventory_items_price', sql`${t.dailyPrice} >= 0`),
     index('inventory_items_type_size').on(t.componentTypeId, t.size),
   ],
@@ -290,7 +303,7 @@ export const bookings = pgTable(
     createdAt: createdAt(),
   },
   (t) => [
-    check('bookings_size', sql`${t.size} in ('XS', 'S', 'M', 'L', 'XL')`),
+    check('bookings_size', sql`${t.size} in (${sizeList})`),
     check('bookings_dates', sql`${t.endDate} >= ${t.startDate}`),
     check('bookings_money', sql`${t.totalPrice} >= 0 and ${t.deposit} >= 0 and ${t.cancelFee} >= 0 and ${t.sewingFee} between 0 and ${t.totalPrice}`),
     check('bookings_hold_expiry', sql`${t.status} <> 'hold' or ${t.holdExpiresAt} is not null`),
@@ -480,6 +493,7 @@ export const tailoringOrders = pgTable(
       .references(() => profiles.id),
     status: tailoringStatus().notNull().default('review'),
     title: text().notNull(),
+    audience: audience().notNull().default('adult'),
     description: text().notNull(),
     wishes: text().notNull().default(''),
     themeId: bigint({ mode: 'number' }).references(() => themes.id, { onDelete: 'set null' }),
@@ -547,7 +561,7 @@ export const savedLooks = pgTable(
     createdAt: createdAt(),
   },
   (t) => [
-    check('saved_looks_size', sql`${t.size} in ('XS', 'S', 'M', 'L', 'XL')`),
+    check('saved_looks_size', sql`${t.size} in (${sizeList})`),
     index('saved_looks_profile').on(t.profileId, t.createdAt),
   ],
 ).enableRLS();

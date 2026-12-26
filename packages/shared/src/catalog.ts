@@ -1,6 +1,29 @@
 import { z } from 'zod';
 
-export const SIZES = ['XS', 'S', 'M', 'L', 'XL'] as const;
+/** Для кого костюм. Дитячим вважаємо розмір до 15 років включно, від 16 діє доросла сітка. */
+export const AUDIENCES = ['adult', 'child'] as const;
+export type Audience = (typeof AUDIENCES)[number];
+
+export const ADULT_SIZES = ['XS', 'S', 'M', 'L', 'XL'] as const;
+/** Дитячий розмір це зріст у сантиметрах. Вік лише підказка. */
+export const CHILD_AGES = {
+  '56-62': '0–3 міс.',
+  '68-74': '4–11 міс.',
+  '80-86': '12–23 міс.',
+  '92-98': '2–3 роки',
+  '104-110': '4–5 років',
+  '116-122': '6–7 років',
+  '128-134': '8–9 років',
+  '140-146': '10–11 років',
+  '152-158': '12–13 років',
+  '164-170': '14–15 років',
+} as const;
+type ChildSize = keyof typeof CHILD_AGES;
+export const CHILD_SIZES = Object.keys(CHILD_AGES) as [ChildSize, ...ChildSize[]];
+export const SIZES = [...ADULT_SIZES, ...CHILD_SIZES] as const;
+export const sizesFor = (audience: Audience): readonly Size[] => (audience === 'child' ? CHILD_SIZES : ADULT_SIZES);
+export const audienceOf = (size: Size): Audience => (size in CHILD_AGES ? 'child' : 'adult');
+export const ageOf = (size: string): string | undefined => (CHILD_AGES as Record<string, string>)[size];
 /** Речі без розміру (корона, маска, плащ) підходять до будь-якого комплекту. */
 export const ONE_SIZE = 'ONE';
 
@@ -18,6 +41,8 @@ export const rentalDays = (from: string, to: string) =>
 export const catalogQuerySchema = z
   .object({
     q: z.string().trim().max(80).optional(),
+    /** Без вибору кожен костюм показуємо одним записом, а вік вибирають на його сторінці. */
+    audience: z.enum(AUDIENCES).optional(),
     theme: z.string().max(50).optional(),
     size: z.enum(SIZES).optional(),
     /** Відтінок із палітри, наприклад #8f1428. Шукаємо костюми з найближчими кольорами. */
@@ -60,6 +85,7 @@ export const themeSchema = z.object({
 export const costumeCardSchema = z.object({
   id: z.number().int(),
   title: z.string(),
+  audience: z.enum(AUDIENCES),
   dailyPrice: z.number().int(),
   deposit: z.number().int(),
   imageUrl: z.string().nullable(),
@@ -82,6 +108,8 @@ export const catalogPageSchema = z.object({
 export const costumeDetailsSchema = costumeCardSchema.extend({
   description: z.string(),
   rentalTerms: z.string(),
+  /** Той самий костюм для іншого віку: у дорослого це дитячий, у дитячого дорослий. */
+  pairId: z.number().int().nullable(),
   images: z.array(z.object({ url: z.string(), alt: z.string() })),
   modelUrl: z.string().nullable(),
   components: z.array(

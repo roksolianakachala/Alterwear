@@ -110,7 +110,7 @@ export class ManagerQueries {
         ) as "decisions",
         (
           select json_build_object('height', m.height, 'chest', m.chest, 'waist', m.waist, 'hips', m.hips)
-          from measurements m where m.profile_id = b.customer_id
+          from measurements m where m.profile_id = b.customer_id and m.audience = (select ac.audience from costumes ac where ac.id = b.costume_id)
         ) as "measurements",
         (
           select coalesce(json_agg(json_build_object(

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { checkSchema } from './automation.js';
-import { LONGEST_RENTAL_DAYS, ONE_SIZE, SIZES } from './catalog.js';
+import { AUDIENCES, LONGEST_RENTAL_DAYS, ONE_SIZE, SIZES } from './catalog.js';
 import { ROLES } from './customers.js';
 
 const id = z.number().int().positive();
@@ -16,10 +16,11 @@ const kopecks = (label: string) =>
 // Костюми
 
 /** Або картинка із сайту, або завантажена адміністратором. */
-const imageUrl = z.string().regex(/^\/(costumes\/[\w-]+\.\w+|api\/v1\/files\/[0-9a-f-]{36})$/, 'Невідома картинка');
+const imageUrl = z.string().regex(/^\/(costumes\/(?:child\/)?[\w-]+\.\w+|api\/v1\/files\/[0-9a-f-]{36})$/, 'Невідома картинка');
 
 export const costumeInputSchema = z.object({
   title: name('Назва'),
+  audience: z.enum(AUDIENCES).default('adult'),
   description: name('Опис', 2000),
   rentalTerms: name('Умови прокату', 2000),
   dailyPrice: kopecks('Ціна').min(100, 'Ціна: щонайменше 1 грн'),
@@ -43,6 +44,7 @@ export const adminCostumeSchema = costumeInputSchema.extend({ id });
 export const adminCostumeRowSchema = z.object({
   id,
   title: z.string(),
+  audience: z.enum(AUDIENCES),
   imageUrl: z.string().nullable(),
   dailyPrice: z.number().int(),
   deposit: z.number().int(),

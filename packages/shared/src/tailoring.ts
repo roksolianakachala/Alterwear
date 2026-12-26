@@ -1,8 +1,8 @@
 import { z } from 'zod';
-import { ONE_SIZE, rentalDays, SIZES } from './catalog.js';
+import { AUDIENCES, ONE_SIZE, rentalDays, SIZES, type Audience } from './catalog.js';
 import { kyivDate, rentalPeriodIssues } from './bookings.js';
 import { discountSchema } from './admin.js';
-import { measurementsSchema } from './customers.js';
+import { measurementIssues, rawMeasurements } from './customers.js';
 import { PAYMENT_METHODS } from './payments.js';
 import type { RentalRules } from './rules.js';
 
@@ -71,6 +71,11 @@ export type Fabric = keyof typeof FABRICS;
 const keysOf = <T extends object>(object: T) => Object.keys(object) as [keyof T & string, ...(keyof T & string)[]];
 export const GARMENT_NAMES = keysOf(GARMENTS);
 export const FABRIC_NAMES = keysOf(FABRICS);
+/** Дітям корсетів не шиємо. */
+export const garmentsFor = (audience: Audience): Garment[] =>
+  GARMENT_NAMES.filter((garment) => audience === 'adult' || garment !== 'corset');
+/** Дитячий костюм менший, тому дешевший. */
+const CHILD_COST = 0.6;
 export const MAX_TAILORING_PHOTOS = 3;
 export const MAX_TAILORING_PARTS = 12;
 
@@ -112,6 +117,7 @@ const isoDate = z.iso.date('Виберіть дату');
 
 export const tailoringRequestSchema = z
   .object({
+    audience: z.enum(AUDIENCES).default('adult'),
     title: z.string().trim().min(3, 'Назва: щонайменше 3 символи').max(60, 'Назва: не довше 60 символів'),
     /** З'явиться в каталозі, коли костюм здаватимуть іншим. */
     description: z.string().trim().min(10, 'Опишіть образ хоча б одним реченням').max(1000, 'Опис: не довше 1000 символів'),
@@ -122,12 +128,15 @@ export const tailoringRequestSchema = z
       .array(tailoringPartSchema)
       .min(1, 'Додайте хоча б одну річ')
       .max(MAX_TAILORING_PARTS, `Не більше ${MAX_TAILORING_PARTS} речей`),
-    measurements: measurementsSchema,
+    measurements: rawMeasurements,
     photos: z.array(photoUrl).max(MAX_TAILORING_PHOTOS, `Не більше ${MAX_TAILORING_PHOTOS} фото`).default([]),
     from: isoDate,
     to: isoDate,
   })
-  .superRefine(({ from, to }, ctx) => {
+  .superRefine(({ from, to, audience, parts, measurements }, ctx) => {
+    for (const issue of measurementIssues(audience, measurements)) ctx.addIssue({ code: 'custom', ...issue });
+    if (parts.some(({ garment }) => !garmentsFor(audience).includes(garment)))
+      ctx.addIssue({ code: 'custom', path: ['parts'], message: 'Корсетів для дітей не шиємо' });
     for (const { path, message } of rentalPeriodIssues(from, to, kyivDate()))
       ctx.addIssue({ code: 'custom', path: [path], message });
   });
@@ -188,12 +197,13 @@ export const tailoringOrderSchema = z.object({
   id: z.number().int(),
   status: z.enum(TAILORING_STATUSES),
   title: z.string(),
+  audience: z.enum(AUDIENCES),
   description: z.string(),
   wishes: z.string(),
   theme: z.string().nullable(),
   parts: z.array(tailoringPartSchema),
   /** Порожньо, коли клієнт видалив свої дані. */
-  measurements: measurementsSchema.nullable(),
+  measurements: rawMeasurements.nullable(),
   /** Найближчий розмір за таблицею: під ним костюм буде в каталозі. */
   size: z.enum(SIZES),
   photos: z.array(z.string()),
@@ -221,11 +231,17 @@ const rounded = (kopecks: number) => Math.round(kopecks / 1000) * 1000;
 export type TailoringRates = Pick<RentalRules, 'tailoringSharePercent' | 'tailoringDailyPercent' | 'tailoringDepositPercent'>;
 
 /** Клієнт оплачує частку пошиття, решту прокат повертає собі подальшими орендами. */
-export function tailoringPrice(parts: Pick<TailoringPart, 'garment' | 'fabric'>[], rates: TailoringRates) {
-  const cost = parts.reduce(
-    (sum, { garment, fabric }) => sum + GARMENTS[garment].cost * (hasFabric(garment) ? FABRICS[fabric].factor : 1),
-    0,
-  );
+export function tailoringPrice(
+  parts: Pick<TailoringPart, 'garment' | 'fabric'>[],
+  rates: TailoringRates,
+  audience: Audience = 'adult',
+) {
+  const cost =
+    (audience === 'child' ? CHILD_COST : 1) *
+    parts.reduce(
+      (sum, { garment, fabric }) => sum + GARMENTS[garment].cost * (hasFabric(garment) ? FABRICS[fabric].factor : 1),
+      0,
+    );
   return {
     sewingFee: rounded((cost * rates.tailoringSharePercent) / 100),
     dailyPrice: Math.max(1000, rounded((cost * rates.tailoringDailyPercent) / 100)),

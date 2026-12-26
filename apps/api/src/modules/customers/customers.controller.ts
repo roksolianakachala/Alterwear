@@ -1,8 +1,11 @@
-import { Body, Controller, Delete, Get, HttpCode, Inject, Patch, Put } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Inject, Patch, Put, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiBody, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import {
   accountExportSchema,
-  measurementsSchema,
+  audienceQuerySchema,
+  measurementsSchemaFor,
+  rawMeasurements,
+  type AudienceQuery,
   profileSchema,
   profileUpdateSchema,
   type AccountExport,
@@ -47,23 +50,29 @@ export class CustomersController {
   }
 
   @Get('measurements')
-  @ApiOkResponse({ schema: openApi(z.object({ measurements: measurementsSchema.nullable() })) })
-  async measurements(@CurrentUser() user: Profile): Promise<{ measurements: Measurements | null }> {
-    return { measurements: await this.customers.getMeasurements(user.id) };
+  @ApiOkResponse({ schema: openApi(z.object({ measurements: rawMeasurements.nullable() })) })
+  async measurements(
+    @CurrentUser() user: Profile,
+    @Query(new ZodPipe(audienceQuerySchema)) { audience }: AudienceQuery,
+  ): Promise<{ measurements: Measurements | null }> {
+    return { measurements: await this.customers.getMeasurements(user.id, audience) };
   }
 
   @Put('measurements')
-  @ApiBody({ schema: openApi(measurementsSchema) })
+  @ApiBody({ schema: openApi(rawMeasurements) })
   async save(
     @CurrentUser() user: Profile,
-    @Body(new ZodPipe(measurementsSchema)) body: Measurements,
+    @Query(new ZodPipe(audienceQuerySchema)) { audience }: AudienceQuery,
+    @Body() raw: unknown,
   ): Promise<{ measurements: Measurements }> {
-    return { measurements: await this.customers.saveMeasurements(user.id, body) };
+    // Межі мірок залежать від віку, тому схему вибираємо тут.
+    const body = new ZodPipe(measurementsSchemaFor(audience)).transform(raw);
+    return { measurements: await this.customers.saveMeasurements(user.id, audience, body) };
   }
 
   @Delete('measurements')
   @HttpCode(204)
-  remove(@CurrentUser() user: Profile): Promise<void> {
-    return this.customers.deleteMeasurements(user.id);
+  remove(@CurrentUser() user: Profile, @Query(new ZodPipe(audienceQuerySchema)) { audience }: AudienceQuery): Promise<void> {
+    return this.customers.deleteMeasurements(user.id, audience);
   }
 }

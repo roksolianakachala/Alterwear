@@ -1,9 +1,11 @@
 import { Controller, Get, Inject, NotFoundException, Param, ParseIntPipe } from '@nestjs/common';
 import { ApiBearerAuth, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import {
+  audienceOf,
   costumeFitSchema,
   SIZES,
   sizeChartSchema,
+  type Audience,
   type CostumeFit,
   type Profile,
   type Size,
@@ -45,19 +47,21 @@ export class FittingController {
   @Get('costumes/:id/fit')
   @ApiOkResponse({ schema: openApi(costumeFitSchema) })
   async fit(@CurrentUser() user: Profile, @Param('id', ParseIntPipe) id: number): Promise<CostumeFit> {
-    const body = await this.customers.getMeasurements(user.id);
-    if (!body) return { hasMeasurements: false, recommended: null, sizes: [] };
-
-    const { rows } = await this.db.execute<{ sizes: Size[] }>(sql`
-      select (
+    const { rows } = await this.db.execute<{ audience: Audience; sizes: Size[] }>(sql`
+      select c.audience as "audience", (
         select coalesce(json_agg(s.size), '[]') from size_charts s
         where ${kitIsAvailable(sql`c.id`, itemFits(sql`s.size`))}
       ) as "sizes"
       from costumes c where c.id = ${id} and c.is_published`);
     if (!rows[0]) throw new NotFoundException('Такого костюма немає');
 
-    const available = rows[0].sizes;
-    const sizes = (await this.loadCharts()).filter(({ size }) => available.includes(size)).map((chart) => assessFit(body, chart));
+    const { audience, sizes: available } = rows[0];
+    const body = await this.customers.getMeasurements(user.id, audience);
+    if (!body) return { hasMeasurements: false, recommended: null, sizes: [] };
+
+    const sizes = (await this.loadCharts())
+      .filter(({ size }) => audienceOf(size) === audience && available.includes(size))
+      .map((chart) => assessFit(body, chart));
     const wearable = sizes.filter((fit) => fit.isWearable).sort((a, b) => b.percent - a.percent);
     return { hasMeasurements: true, recommended: wearable[0]?.size ?? null, sizes };
   }

@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import {
   SIZES,
+  audienceOf,
   type AdminCostume,
   type AdminCostumeRow,
   type AdminUser,
@@ -52,7 +53,7 @@ export class AdminService {
 
   async costumes(): Promise<AdminCostumeRow[]> {
     const { rows } = await this.db.execute<AdminCostumeRow>(sql`
-      select c.id::int as "id", c.title as "title", c.daily_price as "dailyPrice", c.deposit as "deposit",
+      select c.id::int as "id", c.title as "title", c.audience as "audience", c.daily_price as "dailyPrice", c.deposit as "deposit",
         c.is_published as "isPublished",
         (
           select m.url from media_assets m where m.costume_id = c.id and m.kind = 'photo' order by m.position, m.id limit 1
@@ -60,10 +61,10 @@ export class AdminService {
         (
           select coalesce(json_agg(s.size order by s.position), '[]')
           from (values ${sql.join(
-            SIZES.map((size, index) => sql`(${size}::text, ${index}::int)`),
+            SIZES.map((size, index) => sql`(${size}::text, ${index}::int, ${audienceOf(size)}::text)`),
             sql`, `,
-          )}) as s(size, position)
-          where ${kitIsAvailable(sql`c.id`, itemFits(sql`s.size`))}
+          )}) as s(size, position, audience)
+          where s.audience = c.audience::text and ${kitIsAvailable(sql`c.id`, itemFits(sql`s.size`))}
         ) as "sizes"
       from costumes c order by c.title`);
     return rows;
@@ -71,7 +72,7 @@ export class AdminService {
 
   async costume(id: number): Promise<AdminCostume> {
     const { rows } = await this.db.execute<AdminCostume>(sql`
-      select c.id::int as "id", c.title as "title", c.description as "description", c.rental_terms as "rentalTerms",
+      select c.id::int as "id", c.title as "title", c.audience as "audience", c.description as "description", c.rental_terms as "rentalTerms",
         c.daily_price as "dailyPrice", c.deposit as "deposit", c.is_published as "isPublished",
         (select coalesce(json_agg(ct.theme_id order by ct.theme_id), '[]') from costume_themes ct where ct.costume_id = c.id) as "themeIds",
         (
@@ -90,11 +91,11 @@ export class AdminService {
   }
 
   createCostume(admin: Profile, input: CostumeInput): Promise<number> {
-    const { title, description, rentalTerms, dailyPrice, deposit, isPublished } = input;
+    const { title, audience, description, rentalTerms, dailyPrice, deposit, isPublished } = input;
     return this.savingCostume(async (tx) => {
       const { rows } = await tx.execute<{ id: number }>(sql`
-        insert into costumes (title, description, rental_terms, daily_price, deposit, is_published)
-        values (${title}, ${description}, ${rentalTerms}, ${dailyPrice}, ${deposit}, ${isPublished})
+        insert into costumes (title, audience, description, rental_terms, daily_price, deposit, is_published)
+        values (${title}, ${audience}, ${description}, ${rentalTerms}, ${dailyPrice}, ${deposit}, ${isPublished})
         returning id::int as id`);
       const id = rows[0]!.id;
       await this.saveParts(tx, id, input);
@@ -104,14 +105,14 @@ export class AdminService {
   }
 
   async updateCostume(admin: Profile, id: number, input: CostumeInput): Promise<void> {
-    const { title, description, rentalTerms, dailyPrice, deposit, isPublished } = input;
+    const { title, audience, description, rentalTerms, dailyPrice, deposit, isPublished } = input;
     await this.savingCostume(async (tx) => {
       const { rows } = await tx.execute<{ dailyPrice: number; deposit: number; isPublished: boolean }>(sql`
         select daily_price as "dailyPrice", deposit, is_published as "isPublished" from costumes where id = ${id} for update`);
       const old = rows[0];
       if (!old) throw new NotFoundException('Такого костюма немає');
       await tx.execute(sql`
-        update costumes set title = ${title}, description = ${description}, rental_terms = ${rentalTerms},
+        update costumes set title = ${title}, audience = ${audience}, description = ${description}, rental_terms = ${rentalTerms},
           daily_price = ${dailyPrice}, deposit = ${deposit}, is_published = ${isPublished}
         where id = ${id}`);
       await this.saveParts(tx, id, input);

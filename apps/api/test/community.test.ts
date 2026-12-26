@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { addDays, kyivDate, type CostumeCard, type CostumeFit, type LookResult, type SavedLook } from '@alterwear/shared';
+import { addDays, kyivDate, SIZES, type CostumeCard, type CostumeFit, type LookResult, type SavedLook } from '@alterwear/shared';
 import { eq, sql } from 'drizzle-orm';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -117,7 +117,7 @@ describe('Smart Fit', () => {
 
   it('віддає таблицю розмірів без входу', async () => {
     const { body } = await guest().get('/api/v1/size-chart').expect(200);
-    expect(body.map((row: { size: string }) => row.size)).toEqual(['XS', 'S', 'M', 'L', 'XL']);
+    expect(body.map((row: { size: string }) => row.size)).toEqual([...SIZES]);
   });
 });
 

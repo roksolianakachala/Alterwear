@@ -1,7 +1,7 @@
 import { ConflictException, Inject, Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import type { AccountExport, Measurements, Profile, ProfileUpdate } from '@alterwear/shared';
-import { eq, sql } from 'drizzle-orm';
+import type { AccountExport, Audience, Measurements, Profile, ProfileUpdate } from '@alterwear/shared';
+import { and, eq, sql } from 'drizzle-orm';
 import type { Identity } from '../../auth/token-verifier.js';
 import type { Database } from '../../db/client.js';
 import { DB } from '../../db/database.module.js';
@@ -22,6 +22,9 @@ const measurementColumns = {
   waist: measurements.waist,
   hips: measurements.hips,
 };
+
+const measurementsOf = (profileId: string, audience: Audience) =>
+  and(eq(measurements.profileId, profileId), eq(measurements.audience, audience));
 
 type StoredProfile = Profile & { deletedAt: Date | null };
 const withoutDeletedAt = ({ id, email, fullName, phone, wantsEmails, role }: StoredProfile): Profile => ({
@@ -70,7 +73,8 @@ export class CustomersService {
   async export(profile: Profile): Promise<AccountExport> {
     const { rows } = await this.db.execute<Omit<AccountExport, 'profile'>>(sql`
       select
-        (select to_jsonb(m) - 'profile_id' from measurements m where m.profile_id = ${profile.id}) as "measurements",
+        (select to_jsonb(m) - 'profile_id' from measurements m where m.profile_id = ${profile.id} and m.audience = 'adult') as "measurements",
+        (select to_jsonb(m) - 'profile_id' from measurements m where m.profile_id = ${profile.id} and m.audience = 'child') as "childMeasurements",
         (
           select coalesce(jsonb_agg(to_jsonb(b) - 'customer_id' || jsonb_build_object(
             'costume', c.title,
@@ -124,22 +128,22 @@ export class CustomersService {
     });
   }
 
-  async getMeasurements(profileId: string): Promise<Measurements | null> {
-    const [row] = await this.db.select(measurementColumns).from(measurements).where(eq(measurements.profileId, profileId));
+  async getMeasurements(profileId: string, audience: Audience): Promise<Measurements | null> {
+    const [row] = await this.db.select(measurementColumns).from(measurements).where(measurementsOf(profileId, audience));
     return row ?? null;
   }
 
-  async saveMeasurements(profileId: string, values: Measurements): Promise<Measurements> {
+  async saveMeasurements(profileId: string, audience: Audience, values: Measurements): Promise<Measurements> {
     const [row] = await this.db
       .insert(measurements)
-      .values({ profileId, ...values })
-      .onConflictDoUpdate({ target: measurements.profileId, set: { ...values, updatedAt: new Date() } })
+      .values({ profileId, audience, ...values })
+      .onConflictDoUpdate({ target: [measurements.profileId, measurements.audience], set: { ...values, updatedAt: new Date() } })
       .returning(measurementColumns);
     return row!;
   }
 
-  async deleteMeasurements(profileId: string): Promise<void> {
-    await this.db.delete(measurements).where(eq(measurements.profileId, profileId));
+  async deleteMeasurements(profileId: string, audience: Audience): Promise<void> {
+    await this.db.delete(measurements).where(measurementsOf(profileId, audience));
   }
 
   /** Пошта з ADMIN_EMAIL отримує роль, поки в прокаті немає жодного адміністратора. */

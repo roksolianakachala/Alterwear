@@ -3,7 +3,8 @@ import {
   addDays,
   kyivDate,
   rentalDays,
-  SIZES,
+  audienceOf,
+  sizesFor,
   type Availability,
   type AvailabilityQuery,
   type DayStatus,
@@ -140,8 +141,9 @@ export class AvailabilityService {
     tariff: Tariff,
     conflictOf: Awaited<ReturnType<typeof loadConflictReasons>>,
   ): Promise<PeriodCheck['variants']> {
-    const index = SIZES.indexOf(size);
-    const near = [SIZES[index + 1], SIZES[index - 1]].filter((item) => item !== undefined);
+    const sizes = sizesFor(audienceOf(size));
+    const index = sizes.indexOf(size);
+    const near = [sizes[index + 1], sizes[index - 1]].filter((item) => item !== undefined);
     const found = await Promise.all(
       near.map(async (other) => {
         const [positions, freeIds] = await Promise.all([

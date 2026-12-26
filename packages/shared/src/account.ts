@@ -28,6 +28,7 @@ export const notificationsReadSchema = z.object({ upTo: z.number().int().positiv
 export const accountExportSchema = z.object({
   profile: profileSchema,
   measurements: z.unknown(),
+  childMeasurements: z.unknown(),
   bookings: z.array(z.unknown()),
   favorites: z.array(z.unknown()),
   tailoring: z.array(z.unknown()),
