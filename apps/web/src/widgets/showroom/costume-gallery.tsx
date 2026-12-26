@@ -5,8 +5,13 @@ import { NoPhoto } from '@/entities/costume/no-photo';
 
 const CostumeModel = lazy(() => import('./costume-model'));
 
+type Props = Pick<CostumeDetails, 'audience' | 'images' | 'modelUrl'> & {
+  colors: ReadonlyMap<string, string>;
+  onColor: (names: string[], color: string | undefined) => void;
+};
+
 /** Костюм у 3D і на фото. Перемикач з'являється, коли є з чого вибирати. */
-export function CostumeGallery({ audience, images, modelUrl }: Pick<CostumeDetails, 'audience' | 'images' | 'modelUrl'>) {
+export function CostumeGallery({ audience, images, modelUrl, colors, onColor }: Props) {
   const pictureOf = usePictureOf();
   const modelImage = images.find(({ url }) => modelOf(url));
   /** Завантажена адміністратором модель важливіша за готову. */
@@ -29,7 +34,7 @@ export function CostumeGallery({ audience, images, modelUrl }: Pick<CostumeDetai
     <>
       {is3d && source ? (
         <Suspense fallback={picture}>
-          <CostumeModel source={source} audience={audience}>
+          <CostumeModel source={source} audience={audience} colors={colors} onColor={onColor}>
             {picture}
           </CostumeModel>
         </Suspense>

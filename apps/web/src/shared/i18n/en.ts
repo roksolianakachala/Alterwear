@@ -2401,6 +2401,7 @@ const en: Record<string, string> = {
   Відгук: 'Review',
   Доплата: 'Extra payment',
   'Поставте позначку, що погоджуєтеся з умовами': 'Tick the box to agree to the terms',
+  'Вільний лише {0} колір. {1}': 'Only {0} is free. {1}',
 };
 
 export default en;

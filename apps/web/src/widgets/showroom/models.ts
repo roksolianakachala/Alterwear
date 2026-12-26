@@ -41,7 +41,7 @@ const CHILD_ITEMS: Record<string, string> = {
 };
 
 /** Річ за бажанням можна зняти. */
-const NONE = 'немає';
+export const NONE = 'немає';
 const optional = (options: Part['options']): Part['options'] => ({
   ...options,
   [NONE]: { swatch: 'linear-gradient(135deg, transparent 47%, var(--color-ink) 47% 53%, transparent 53%)' },
@@ -245,11 +245,18 @@ export async function loadModel(source: string): Promise<Model> {
   return { create: await loadUploadedModel(fileUrl(source)), look: {}, parts: {} };
 }
 
-/** Вигляд для кольорів, вибраних у конструкторі. Речі, якої там немає, немає й на моделі. */
+/** Назва речі на складі, яку показує частина моделі: доросла або дитяча. */
+export const itemNames = ({ item }: Part) => [item, CHILD_ITEMS[item] ?? item];
+
+/**
+ * Вигляд для вибраних кольорів. Речі, якої немає в списку, немає й на моделі,
+ * а порожній колір означає, що його ще не визначено: тоді видно базовий.
+ */
 export function withColors({ look, parts }: Model, colors: ReadonlyMap<string, string>): Look {
   return Object.fromEntries(
     Object.entries(parts).map(([part, { item, options }]) => {
       const chosen = colors.get(item) ?? colors.get(CHILD_ITEMS[item] ?? '');
+      if (chosen === '') return [part, look[part]!];
       if (chosen && chosen in options) return [part, chosen];
       return [part, NONE in options ? NONE : look[part]!];
     }),

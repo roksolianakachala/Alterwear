@@ -1,19 +1,18 @@
-import { lookRequestSchema, SIZES, type Audience, type LookChoice, type LookResult } from '@alterwear/shared';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { lookRequestSchema, SIZES, type Audience, type LookChoice } from '@alterwear/shared';
+import { useQuery } from '@tanstack/react-query';
 import { lazy, Suspense } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { modelOf, usePictureOf } from '@/entities/costume/models';
 import { SizeChips } from '@/entities/costume/size-chips';
 import { catalogOptions } from '@/entities/costume/queries';
-import { decodeChoices, encodeChoices } from '@/entities/look/looks';
+import { decodeChoices, encodeChoices, lookOptions } from '@/entities/look/looks';
 import { useRules } from '@/entities/rules/rules';
 import { useSession } from '@/entities/session/session';
 import { AvailabilityPanel } from '@/features/booking/availability-panel';
 import { PriceSummary } from '@/features/booking/price-summary';
 import { useHold } from '@/features/booking/use-hold';
-import { PartPicker } from '@/features/look-builder/part-picker';
+import { PartPicker } from '@/features/booking/part-picker';
 import { SaveLook } from '@/features/look-builder/save-look';
-import { api } from '@/shared/api/http';
 import { plural } from '@/shared/lib/format';
 import { usePageTitle } from '@/shared/lib/use-page-title';
 import { AudienceChoice } from '@/shared/ui/audience-choice';
@@ -56,15 +55,7 @@ export function ConstructorPage() {
     choices,
   });
   const request = parsed.success ? parsed.data : null;
-  const composed = useQuery({
-    queryKey: ['look', JSON.stringify(request)],
-    queryFn: ({ signal }) => api<LookResult>('/looks/compose', { method: 'POST', body: request, signal }),
-    enabled: request !== null,
-    staleTime: 0,
-    // Поки рахується нова ціна, видно попередню. Для іншого костюма старі деталі не підходять.
-    placeholderData: (previous, query) =>
-      query && JSON.parse(String(query.queryKey[1]))?.costumeId === costume?.id ? keepPreviousData(previous) : undefined,
-  });
+  const composed = useQuery(lookOptions(request));
 
   const update = (changes: Record<string, string>) => {
     hold.reset();
@@ -114,7 +105,12 @@ export function ConstructorPage() {
           choice.componentId === componentId && data.parts.some((part) => part.componentId === componentId && part.isRequired),
       )
     )?.color;
-  const colors = new Map(data?.parts.map((part) => [part.name, colorOf(part.componentId) ?? '']));
+  const colors = new Map(
+    data?.parts.flatMap(({ componentId, name }) => {
+      const color = colorOf(componentId);
+      return color ? [[name, color] as const] : [];
+    }),
+  );
 
   const book = () => {
     if (status !== 'signed-in') navigate(`/login?next=${encodeURIComponent(location.pathname + location.search)}`);

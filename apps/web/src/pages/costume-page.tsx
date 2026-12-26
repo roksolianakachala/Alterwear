@@ -1,10 +1,12 @@
 import type { Audience } from '@alterwear/shared';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { FavoriteButton } from '@/entities/costume/favorite-button';
 import { costumeOptions } from '@/entities/costume/queries';
 import { RatingLine } from '@/entities/costume/rating';
+import { decodeChoices, encodeChoices } from '@/entities/look/looks';
 import { BookingForm } from '@/features/booking/booking-form';
+import { useCostumeLook } from '@/features/booking/use-costume-look';
 import { CostumeReviews } from '@/features/reviews/costume-reviews';
 import { SmartFit } from '@/features/smart-fit/smart-fit';
 import { ApiError } from '@/shared/api/http';
@@ -14,16 +16,6 @@ import { Button, buttonClass } from '@/shared/ui/button';
 import { Message } from '@/shared/ui/message';
 import { CostumeNav } from '@/widgets/costume-nav';
 import { CostumeGallery } from '@/widgets/showroom/costume-gallery';
-
-/** Вибрані розмір і дати переходять у конструктор. */
-function lookParams(costumeId: number, params: URLSearchParams) {
-  const next = new URLSearchParams({ costume: String(costumeId) });
-  for (const key of ['size', 'from', 'to']) {
-    const value = params.get(key);
-    if (value) next.set(key, value);
-  }
-  return next;
-}
 
 export function CostumePage() {
   const { id = '' } = useParams();
@@ -36,6 +28,13 @@ export function CostumePage() {
   });
   const costume = data;
   usePageTitle(costume?.title);
+  const queryClient = useQueryClient();
+  // Каталог показує один запис на костюм, а дитяча версія має власні речі, ціну й календар.
+  const isChosen =
+    costume !== undefined &&
+    (costume.pairId === null || costume.audience === 'child' || params.has('size') || params.get('for') === 'adult');
+  const audience = isChosen ? costume.audience : undefined;
+  const look = useCostumeLook(costume, audience);
 
   if (error) {
     const isMissing = error instanceof ApiError && (error.status === 404 || error.status === 400);
@@ -59,16 +58,34 @@ export function CostumePage() {
   if (!costume)
     return <div role="status" aria-label="Завантажуємо костюм" className="mt-4 h-[36rem] animate-pulse rounded-3xl bg-line" />;
 
-  // Каталог показує один запис на костюм, а дитяча версія має власні речі, ціну й календар.
   const adultId = costume.audience === 'child' ? costume.pairId : costume.id;
-  const isChosen = costume.pairId === null || costume.audience === 'child' || params.has('size') || params.get('for') === 'adult';
-  const audience = isChosen ? costume.audience : undefined;
-  const chooseAudience = (next: Audience) => {
+  const chooseAudience = async (next: Audience) => {
     const search = new URLSearchParams(params);
-    for (const key of ['size', 'extras']) search.delete(key);
+    search.delete('size');
     search.set('for', next);
     const id = next === costume.audience ? costume.id : costume.pairId;
+    if (id !== costume.id) {
+      // Деталі обох версій ідуть в однаковому порядку, тому вибрані кольори переходять разом із гостем.
+      const other = await queryClient.fetchQuery(costumeOptions(String(id))).catch(() => undefined);
+      const choices = decodeChoices(params.get('parts') ?? '').flatMap(({ componentId, color }) => {
+        const part = other?.components[costume.components.findIndex((component) => component.id === componentId)];
+        return part?.colors.includes(color) ? [{ componentId: part.id, color }] : [];
+      });
+      if (choices.length > 0) search.set('parts', encodeChoices(choices));
+      else search.delete('parts');
+    }
     void navigate(`/costumes/${id}?${search}`, { replace: true, preventScrollReset: true });
+  };
+
+  const colors = new Map(
+    costume.components.flatMap(({ id, name, required }) => {
+      const color = look.colorOf(id) ?? (required ? '' : undefined);
+      return color === undefined ? [] : [[name, color] as const];
+    }),
+  );
+  const paint = (names: string[], color: string | undefined) => {
+    const component = costume.components.find(({ name }) => names.includes(name));
+    if (component) look.setColor(component.id, color);
   };
 
   return (
@@ -76,7 +93,14 @@ export function CostumePage() {
       <CostumeNav costumeId={adultId ?? costume.id} />
       <article className="mt-2 grid items-start gap-8 lg:grid-cols-2 lg:gap-14">
         <div className="min-w-0 lg:sticky lg:top-[calc(var(--header)+1rem)]">
-          <CostumeGallery key={costume.id} audience={costume.audience} images={costume.images} modelUrl={costume.modelUrl} />
+          <CostumeGallery
+            key={costume.id}
+            audience={costume.audience}
+            images={costume.images}
+            modelUrl={costume.modelUrl}
+            colors={colors}
+            onColor={paint}
+          />
         </div>
         <div className="min-w-0">
           <ul className="flex flex-wrap gap-x-4 gap-y-1">
@@ -106,7 +130,7 @@ export function CostumePage() {
             </div>
           </dl>
 
-          <BookingForm key={costume.id} costume={costume} audience={audience} onAudience={chooseAudience} />
+          <BookingForm key={costume.id} costume={costume} audience={audience} onAudience={chooseAudience} look={look} />
 
           {audience && (
             <SmartFit
@@ -132,9 +156,6 @@ export function CostumePage() {
               </li>
             ))}
           </ul>
-          <Link to={`/constructor?${lookParams(costume.id, params)}`} className={`${buttonClass('secondary')} mt-4`}>
-            Змінити кольори й деталі
-          </Link>
 
           <h2 className="mt-10 text-3xl">Умови прокату</h2>
           <p className="mt-3 max-w-prose text-muted">{costume.rentalTerms}</p>

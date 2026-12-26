@@ -25,7 +25,7 @@ export function useHold() {
     onSuccess: (booking) => navigate(`/bookings/${booking.id}`),
     onError: (error) => {
       if (error instanceof ApiError && error.status === 409) {
-        for (const queryKey of [['availability'], ['quote'], ['matching']]) void queryClient.invalidateQueries({ queryKey });
+        for (const queryKey of [['availability'], ['look'], ['matching']]) void queryClient.invalidateQueries({ queryKey });
       }
     },
   });

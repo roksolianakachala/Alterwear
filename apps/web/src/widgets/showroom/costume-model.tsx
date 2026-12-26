@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { currentTheme, useTheme } from '@/shared/lib/theme';
 import { cutting } from './mannequin';
 import { ModelViewer } from './model-viewer';
-import { loadModel, withColors, type Look, type Model } from './models';
+import { itemNames, loadModel, NONE, withColors, type Look, type Model } from './models';
 import { createStage, type Stage } from './stage';
 import { Swatches } from './swatches';
 
@@ -11,13 +11,15 @@ type Props = {
   /** Назва готової моделі або адреса завантаженого файлу. */
   source: string;
   audience: Audience;
-  /** Кольори речей ззовні, наприклад із конструктора. Тоді власних кнопок кольору немає. */
+  /** Кольори речей ззовні, наприклад із конструктора. */
   colors?: ReadonlyMap<string, string>;
+  /** Гість перефарбував річ. Порожньо, коли зняв її. Без цього кнопок кольору біля моделі з кольорами ззовні немає. */
+  onColor?: (names: string[], color: string | undefined) => void;
   children: ReactNode;
 };
 
 /** Жива модель костюма: її можна крутити, наближати й перефарбовувати. children це знімок, поки модель готується. */
-export default function CostumeModel({ source, audience, colors, children }: Props) {
+export default function CostumeModel({ source, audience, colors, onColor, children }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const stage = useRef<Stage<Look>>(null);
   const [model, setModel] = useState<Model>();
@@ -83,7 +85,7 @@ export default function CostumeModel({ source, audience, colors, children }: Pro
       >
         {children}
       </ModelViewer>
-      {!colors && look && (
+      {(!colors || onColor) && look && (
         <div className="mt-3 flex flex-wrap gap-x-7 gap-y-2">
           {Object.entries(model.parts).map(([part, { label, options }]) => (
             <Swatches
@@ -91,7 +93,11 @@ export default function CostumeModel({ source, audience, colors, children }: Pro
               label={label}
               options={options}
               value={look[part] ?? ''}
-              onChange={(color) => setLook({ ...look, [part]: color })}
+              onChange={(color) =>
+                onColor
+                  ? onColor(itemNames(model.parts[part]!), color === NONE ? undefined : color)
+                  : setLook({ ...look, [part]: color })
+              }
             />
           ))}
         </div>
