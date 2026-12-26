@@ -2482,6 +2482,88 @@ const en: Record<string, string> = {
   'В одному образі не поєднуємо дорослі й дитячі речі': 'Adult and children’s items cannot be combined in one look',
   '{0}, {1} за добу': '{0}, {1} per day',
   'До образу й дат': 'To the look and dates',
+  'Це частина сімейного замовлення. Підтвердити його можна для всіх разом.':
+    'This is part of a family order. You can confirm it for everyone at once.',
+  'Це частина сімейного замовлення.': 'This is part of a family order.',
+  'Уся родина': 'The whole family',
+  'Сімейне замовлення': 'Family order',
+  'Такого сімейного замовлення немає': 'There is no such family order',
+  'Замовлення не завантажилось': 'The order did not load',
+  'Завантажуємо замовлення…': 'Loading the order…',
+  'Скасувати костюми для всієї родини? Безкоштовний строк минув, скасування коштує {0}.':
+    'Cancel the costumes for the whole family? The free period has passed, cancelling costs {0}.',
+  'Скасувати костюми для всієї родини безкоштовно? Дати одразу стануть вільними для інших.':
+    'Cancel the costumes for the whole family for free? The dates will open up for others right away.',
+  'Сімейне замовлення №{0}, {1}': 'Family order No. {0}, {1}',
+  'Костюми для всіх тримаємо ще': 'We are holding everyone’s costumes for',
+  'Підтвердити для всіх': 'Confirm for everyone',
+  'Усе перевірено, костюми чекають на вас {0}.': 'Everything is checked, the costumes will be ready for you on {0}.',
+  'Бронь №{0}{1}': 'Booking No. {0}{1}',
+  'Оренда для всіх': 'Rental for everyone',
+  'Щоб змінити чи скасувати щось для однієї людини, відкрийте її костюм зі списку.':
+    'To change or cancel something for one person, open their costume from the list.',
+  'Скасувати для всієї родини': 'Cancel for the whole family',
+  'Костюми для всієї родини': 'Costumes for the whole family',
+  'Виберіть тему, а далі костюм і розмір для мами, тата й кожної дитини. Покажемо дні, коли вільно все разом, і забронюємо одним замовленням.':
+    'Pick a theme, then a costume and size for mum, dad and each child. We will show the days when everything is free together and book it as one order.',
+  'Теми не завантажилися': 'The themes did not load',
+  'Завантажуємо теми': 'Loading themes',
+  '{0}: хто йде': '{0}: who is going',
+  'Додати дитину': 'Add a child',
+  'Додати дорослого': 'Add an adult',
+  'Це найбільша родина для одного замовлення. Для решти створіть ще одне.':
+    'This is the largest family for one order. Create another one for the rest.',
+  'Розмірна сітка': 'Size chart',
+  'Дати й ціна': 'Dates and price',
+  'Виберіть розмір кожному, і тут з’явиться календар. Ще без розміру: {0}.':
+    'Pick a size for everyone and the calendar will appear here. Still without a size: {0}.',
+  'Вільно для всієї родини': 'Free for the whole family',
+  'Вільно, але комусь в іншому кольорі': 'Free, but someone gets a different colour',
+  'Не всім вистачає костюмів на ці дати': 'There are not enough costumes for everyone on these dates',
+  'Узяти вільні кольори': 'Take the free colours',
+  'Знижку {0}% за тривалість уже враховано.': 'The {0}% discount for the length of the rental is already included.',
+  'Разом за {0}': 'Total for {0}',
+  добу: 'day',
+  'Усією родиною': 'With the whole family',
+  'Родина «{0}», {1}': 'Family “{0}”, {1}',
+  Родині: 'Family',
+  '{0}: костюм': '{0}: costume',
+  '{0}: розмір': '{0}: size',
+  'ще не вибрано': 'not chosen yet',
+  'Кольори й додаткові деталі': 'Colours and extra details',
+  Мама: 'Mum',
+  Тато: 'Dad',
+  'Дитина {0}': 'Child {0}',
+  'Дорослий {0}': 'Adult {0}',
+  'У сімейному замовленні щонайменше двоє': 'A family order needs at least two people',
+  'Не більше {0} людей': 'No more than {0} people',
+  'Одну річ не можна видати двом людям': 'One item cannot be given to two people',
+  'Лісова родина': 'Forest family',
+  'Лисиці, вовки, зайці й ведмеді. Можна всім бути лисенятами, а можна зібрати цілу галявину.':
+    'Foxes, wolves, hares and bears. You can all be foxes or gather a whole forest clearing.',
+  'Майстерня Санти': 'Santa’s workshop',
+  'Тато роздає подарунки, мама сяє зіркою, а діти допомагають: ельфами, зірочками чи ялинками.':
+    'Dad hands out presents, mum shines as a star, and the children help as elves, little stars or fir trees.',
+  'Родинний вертеп': 'Family nativity play',
+  'Марія, Йосип, янголи, пастушки та звіздар. Готовий склад для колядування й різдвяної вистави.':
+    'Mary, Joseph, angels, shepherds and a star bearer. A ready cast for carolling and a Christmas play.',
+  'Великодній ранок': 'Easter morning',
+  'Писанка, кролик із кошиком крашанок і курчатка, які щойно вилупилися.':
+    'A painted egg, a bunny with a basket of eggs and freshly hatched chicks.',
+  'Казковий бал': 'Fairy-tale ball',
+  'Попелюшка танцює з Котом у чоботях, а поруч Мальвіна, Буратіно й Червона Шапочка.':
+    'Cinderella dances with Puss in Boots, next to Malvina, Buratino and Little Red Riding Hood.',
+  'Є в іншому кольорі': 'Available in another colour',
+  'Останній такий комплект уже взяв хтось із родини': 'Someone in the family has already taken the last such set',
+  'Костюми для всієї родини, «{0}», чекатимуть на вас {1}. Адреса: {2}.':
+    'Costumes for the whole family, “{0}”, will be ready for you on {1}. Address: {2}.',
+  'Костюми сімейного замовлення «{0}» знову вільні. Їх можна забронювати ще раз.':
+    'The costumes of the family order “{0}” are free again. You can book them once more.',
+  'Такої сімейної теми немає': 'There is no such family theme',
+  'Цей костюм не входить до сімейної теми': 'This costume is not part of the family theme',
+  'Один із костюмів щойно зайняли на ці дати': 'One of the costumes has just been taken for these dates',
+  'Скасувати вже нічого: костюми видано або броні закрито':
+    'There is nothing left to cancel: the costumes are issued or the bookings are closed',
 };
 
 export default en;

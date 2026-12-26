@@ -11,7 +11,7 @@ import { ThemeSwitch } from './theme-switch';
 
 // На телефоні й планшеті це рядки меню, на ноутбуці написи в шапці.
 const linkClass =
-  'flex items-center rounded-lg px-4 py-3 text-left text-lg font-semibold transition max-lg:hover:bg-ink/10 max-lg:aria-[current=page]:bg-ink/10 lamp max-lg:after:hidden lg:h-(--header) lg:px-2 lg:py-0 lg:text-base lg:whitespace-nowrap lg:hover:text-accent xl:px-3.5';
+  'flex items-center rounded-lg px-4 py-3 text-left text-lg font-semibold transition max-lg:hover:bg-ink/10 max-lg:aria-[current=page]:bg-ink/10 lamp max-lg:after:hidden lg:h-(--header) lg:px-1.5 lg:py-0 lg:text-[0.92rem] lg:whitespace-nowrap lg:hover:text-accent xl:px-3.5 xl:text-base';
 
 function AccountLinks() {
   const { status } = useSession();
@@ -93,6 +93,9 @@ export function Layout() {
           >
             <NavLink to="/catalog" className={linkClass}>
               Каталог
+            </NavLink>
+            <NavLink to="/family" className={linkClass}>
+              Родині
             </NavLink>
             <NavLink to="/matching" className={linkClass}>
               Підбір

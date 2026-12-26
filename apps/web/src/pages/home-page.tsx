@@ -3,6 +3,8 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router';
 import { CostumeGrid, CostumeGridSkeleton } from '@/entities/costume/costume-grid';
 import { catalogOptions, themesOptions } from '@/entities/costume/queries';
+import { familiesOptions } from '@/entities/family/families';
+import { SetList } from '@/entities/family/set-list';
 import { useTheme } from '@/shared/lib/theme';
 import { usePageTitle } from '@/shared/lib/use-page-title';
 import { buttonClass } from '@/shared/ui/button';
@@ -20,6 +22,7 @@ export function HomePage() {
   usePageTitle();
   const themes = useQuery(themesOptions);
   const costumes = useQuery(catalogOptions('pageSize=48'));
+  const families = useQuery(familiesOptions);
 
   return (
     <>
@@ -28,6 +31,13 @@ export function HomePage() {
         <section className="mt-20 sm:mt-28">
           <h2 className="text-5xl sm:text-6xl">Куди збираєтеся?</h2>
           <ThemeList themes={themes.data} costumes={costumes.data?.items ?? []} />
+        </section>
+      )}
+
+      {families.data && families.data.length > 0 && (
+        <section className="mt-20 sm:mt-28">
+          <h2 className="mb-8 text-5xl sm:text-6xl">Усією родиною</h2>
+          <SetList sets={families.data} />
         </section>
       )}
 
