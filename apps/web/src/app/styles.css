@@ -481,6 +481,66 @@
     transform: scaleX(1);
   }
 }
+/*
+ * Штора збоку від сторінки: займає лише порожнє поле, тому на вузькому екрані її немає.
+ * Рухаємо тільки transform, це робить відеокарта, а не процесор.
+ */
+@utility drape {
+  position: fixed;
+  inset-block: 0;
+  z-index: -1;
+  display: none;
+  width: calc(50% - 40rem);
+  pointer-events: none;
+  --deep: #26050b;
+  --cloth: #6b1123;
+  --sheen: #a3283f;
+  --cast: #0008;
+  [data-theme='light'] & {
+    --deep: #8f3a4d;
+    --cloth: #b85a6d;
+    --sheen: #e2a0ac;
+    --cast: #7b152826;
+  }
+  &[data-side='left'] {
+    left: 0;
+  }
+  &[data-side='right'] {
+    right: 0;
+    scale: -1 1;
+  }
+  @media screen and (min-width: 86rem) {
+    display: block;
+  }
+  & > span {
+    position: absolute;
+    top: -1%;
+    left: calc(var(--fold) * 20% - 2%);
+    width: 24%;
+    height: 102%;
+    transform-origin: top;
+    background:
+      linear-gradient(#0006, #0000 22% 70%, #0005),
+      linear-gradient(90deg, var(--deep), var(--cloth) 22%, var(--sheen) 46%, var(--cloth) 66%, var(--deep));
+    @media (prefers-reduced-motion: no-preference) {
+      animation: sway 5.5s calc(var(--fold) * -1.3s) ease-in-out infinite alternate;
+    }
+  }
+  /* Золота тасьма по краю тканини. */
+  & > span:last-child {
+    width: 20%;
+    border-right: 0.3rem solid #c8953f;
+    box-shadow: 0.4rem 0 1.2rem var(--cast);
+  }
+}
+@keyframes sway {
+  from {
+    transform: translateX(-3%) skewX(0.35deg) scaleX(0.94);
+  }
+  to {
+    transform: translateX(4%) skewX(-0.45deg) scaleX(1.1);
+  }
+}
 @utility curtain-half {
   position: absolute;
   inset-block: 0;
