@@ -15,5 +15,6 @@ export * from './admin.js';
 export * from './reviews.js';
 export * from './fitting.js';
 export * from './looks.js';
+export * from './mix.js';
 export * from './contacts.js';
 export * from './tailoring.js';

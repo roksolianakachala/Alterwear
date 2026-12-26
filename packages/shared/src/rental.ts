@@ -111,6 +111,7 @@ export const inventoryQuerySchema = z.object({
 
 export const inventoryItemSchema = kitItemSchema.extend({
   dailyPrice: z.number().int(),
+  deposit: z.number().int(),
   condition: z.enum([...ITEM_CONDITIONS, 'sewing']),
   state: z.enum(ITEM_STATES),
   /** Остання примітка про пошкодження. */

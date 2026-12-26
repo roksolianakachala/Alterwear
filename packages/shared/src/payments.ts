@@ -38,7 +38,8 @@ export const cashSchema = z.object({
 
 export const calendarSchema = z.array(
   z.object({
-    costumeId: z.number().int(),
+    /** Порожньо для власних образів: вони в календарі одним рядком. */
+    costumeId: z.number().int().nullable(),
     title: z.string(),
     bookings: z.array(
       z.object({

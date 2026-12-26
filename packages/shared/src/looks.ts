@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { kitItemSchema, kyivDate, priceSchema, rentalPeriodIssues } from './bookings.js';
-import { SIZES } from './catalog.js';
+import { AUDIENCES, SIZES } from './catalog.js';
+import { itemSize, mixPartsSchema } from './mix.js';
 
 /** Вид речі та її колір. Конкретний екземпляр сервер добирає сам. */
 export const lookChoiceSchema = z.object({ componentId: z.number().int().positive(), color: z.string().min(1).max(50) });
@@ -55,22 +56,25 @@ export const lookResultSchema = z.object({
   look: z.object({ choices: z.array(lookChoiceSchema), items: z.array(kitItemSchema), price: priceSchema }).nullable(),
 });
 
-export const savedLookRequestSchema = z.object({
-  costumeId: z.number().int().positive(),
-  name: z
-    .string()
-    .overwrite((text) => text.trim())
-    .min(1, 'Дайте образу назву')
-    .max(60, 'Не довше 60 символів'),
-  size: z.enum(SIZES),
-  choices: choices.min(1),
-});
+const name = z
+  .string()
+  .overwrite((text) => text.trim())
+  .min(1, 'Дайте образу назву')
+  .max(60, 'Не довше 60 символів');
+export const savedLookRequestSchema = z.union([
+  z.object({ costumeId: z.number().int().positive(), name, size: z.enum(SIZES), choices: choices.min(1) }),
+  /** Образ із речей різних костюмів. */
+  z.object({ name, parts: mixPartsSchema }),
+]);
 export const savedLookSchema = z.object({
   id: z.number().int(),
   name: z.string(),
-  size: z.enum(SIZES),
-  choices: z.array(lookChoiceSchema.extend({ name: z.string() })),
-  costume: z.object({ id: z.number().int(), title: z.string(), imageUrl: z.string().nullable() }),
+  audience: z.enum(AUDIENCES),
+  size: z.enum(SIZES).nullable(),
+  /** Розмір має кожна річ образу, складеного з різних костюмів. */
+  choices: z.array(lookChoiceSchema.extend({ name: z.string(), size: itemSize.nullable() })),
+  /** null: образ складено з речей різних костюмів. */
+  costume: z.object({ id: z.number().int(), title: z.string(), imageUrl: z.string().nullable() }).nullable(),
 });
 
 export type LookChoice = z.infer<typeof lookChoiceSchema>;

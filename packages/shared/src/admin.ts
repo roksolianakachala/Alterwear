@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { checkSchema } from './automation.js';
+import { SLOT_NAMES } from './mix.js';
 import { AUDIENCES, LONGEST_RENTAL_DAYS, ONE_SIZE, SIZES } from './catalog.js';
 import { ROLES } from './customers.js';
 import { money, requiredText, searchText, whole } from './input.js';
@@ -55,7 +56,8 @@ export const MAX_MODEL_BYTES = 10 * 1024 * 1024;
 // Довідники
 
 export const themeInputSchema = z.object({ name: name('Назва', 40), description: name('Опис', 200) });
-export const componentInputSchema = z.object({ name: name('Назва', 60) });
+/** slot: місце речі в конструкторі. Без нього речі цього виду там не показуємо. */
+export const componentInputSchema = z.object({ name: name('Назва', 60), slot: z.enum(SLOT_NAMES).nullable().default(null) });
 const color = name('Колір', 30).transform((text) => text.toLowerCase());
 export const ruleInputSchema = z
   .object({ firstTypeId: id, firstColor: color, secondTypeId: id, secondColor: color, reason: name('Пояснення', 200) })
@@ -75,7 +77,7 @@ export const discountsSchema = z
 export const referencesSchema = z.object({
   themes: z.array(z.object({ id, name: z.string(), description: z.string(), costumeCount: z.number().int() })),
   components: z.array(
-    z.object({ id, name: z.string(), itemCount: z.number().int(), costumeCount: z.number().int(), colors: z.array(z.string()) }),
+    z.object({ id, name: z.string(), slot: z.enum(SLOT_NAMES).nullable(), itemCount: z.number().int(), costumeCount: z.number().int(), colors: z.array(z.string()) }),
   ),
   rules: z.array(
     z.object({ id, firstTypeId: id, firstColor: z.string(), secondTypeId: id, secondColor: z.string(), reason: z.string() }),
@@ -90,6 +92,8 @@ export const itemInputSchema = z.object({
   color,
   size: z.enum([...SIZES, ONE_SIZE], 'Виберіть розмір'),
   dailyPrice: money('Ціна', 0, 100_000),
+  /** Застава за цю річ, коли її беруть у власний образ. */
+  deposit: money('Застава', 0, 100_000),
 });
 /** Код на бирці речі. */
 export const ITEM_CODE = /^[A-ZА-ЯІЇЄҐ0-9-]{2,20}$/;

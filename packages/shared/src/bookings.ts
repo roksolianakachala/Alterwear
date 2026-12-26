@@ -55,7 +55,10 @@ export function rentalPeriodIssues(
  */
 export const bookingRequestSchema = z
   .object({
-    costumeId: z.number().int().positive(),
+    /** Немає, якщо клієнт склав власний образ із речей різних костюмів: тоді items обов'язкові. */
+    costumeId: z.number().int().positive().optional(),
+    /** Назва власного образу. */
+    lookName: z.string().trim().min(1).max(60, 'Не довше 60 символів').optional(),
     size: z.enum(SIZES, 'Виберіть розмір').optional(),
     from: isoDate,
     to: isoDate,
@@ -67,7 +70,8 @@ export const bookingRequestSchema = z
     for (const { path, message } of rentalPeriodIssues(request.from, request.to, kyivDate())) {
       ctx.addIssue({ code: 'custom', path: [path], message });
     }
-    if (!request.size && !request.items) ctx.addIssue({ code: 'custom', path: ['size'], message: 'Виберіть розмір' });
+    if (!request.costumeId && !request.items) ctx.addIssue({ code: 'custom', path: ['items'], message: 'Візьміть хоча б одну річ' });
+    else if (!request.size && !request.items) ctx.addIssue({ code: 'custom', path: ['size'], message: 'Виберіть розмір' });
     if (request.items && (request.size || request.extras.length > 0)) {
       ctx.addIssue({ code: 'custom', path: ['items'], message: 'Для вибраних речей розмір і додаткові деталі не вказують' });
     }
@@ -109,6 +113,12 @@ export const replacementSchema = z.object({
   newItem: kitItemSchema,
 });
 
+/** Річ броні. У власному образі кожна має ціну за добу й заставу, з якими погодився клієнт. */
+export const bookedItemSchema = kitItemSchema.extend({
+  dailyPrice: z.number().int().nullable(),
+  deposit: z.number().int().nullable(),
+});
+
 /** Підсумок повернення: що утримано із застави. */
 export const settlementSchema = z.object({
   lateDays: z.number().int(),
@@ -123,7 +133,8 @@ export const settlementSchema = z.object({
 export const bookingSchema = z.object({
   id: z.number().int(),
   status: z.enum(BOOKING_STATUSES),
-  costume: z.object({ id: z.number().int(), title: z.string(), imageUrl: z.string().nullable() }),
+  /** id: null, якщо це власний образ із речей різних костюмів. */
+  costume: z.object({ id: z.number().int().nullable(), title: z.string(), imageUrl: z.string().nullable() }),
   /** null: речі підібрано за мірками, і розміри в них різні. */
   size: z.enum(SIZES).nullable(),
   startDate: z.string(),
@@ -138,7 +149,7 @@ export const bookingSchema = z.object({
   rentDue: z.number().int(),
   /** Рахує сервер, тому неправильний годинник на комп'ютері клієнта не заважає. */
   holdSecondsLeft: z.number().int().nullable(),
-  items: z.array(kitItemSchema),
+  items: z.array(bookedItemSchema),
   replacements: z.array(replacementSchema),
   settlement: settlementSchema.nullable(),
   review: ownReviewSchema.nullable(),
