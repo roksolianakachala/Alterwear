@@ -24,6 +24,7 @@ import { fieldErrors } from '@/shared/lib/zod-errors';
 import { Button } from '@/shared/ui/button';
 import { Field, SelectField, TextArea } from '@/shared/ui/field';
 import { PartsField } from './parts-field';
+import { PhotoLook } from './photo-look';
 import { PhotosField } from './photos-field';
 
 const DRAFT = 'tailoring-draft';
@@ -138,6 +139,9 @@ export function TailoringForm({ themes, terms, savedMeasurements }: Props) {
         </Section>
 
         <Section title="Одягніть манекен">
+          {terms.canReadPhoto && (
+            <PhotoLook isSignedIn={status === 'signed-in'} parts={values.parts} onChange={(parts) => set({ parts })} />
+          )}
           <PartsField parts={values.parts} error={errors.parts} onChange={(parts) => set({ parts })} />
         </Section>
 

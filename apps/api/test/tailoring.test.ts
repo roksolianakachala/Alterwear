@@ -13,7 +13,7 @@ import {
 } from '@alterwear/shared';
 import { eq, sql } from 'drizzle-orm';
 import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import * as t from '../src/db/schema.js';
 import { WorkflowService } from '../src/modules/automation/workflow.service.js';
 import { NotificationsService } from '../src/modules/notifications/notifications.service.js';
@@ -322,6 +322,63 @@ describe('пошиття й оренда', () => {
       .where(eq(t.bookings.id, bookingId));
     const details = (await manager.send('get', `/manager/bookings/${bookingId}`).expect(200)).body as ManagerBookingDetails;
     expect(details.lateFee).toBe(order.dailyPrice);
+  });
+});
+
+describe('манекен за фото', () => {
+  const answer = (parts: unknown) =>
+    vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(Response.json({ choices: [{ message: { content: JSON.stringify({ parts }) } }] }));
+  afterEach(() => {
+    vi.restoreAllMocks();
+    delete process.env.VISION_API_KEY;
+  });
+
+  it('без ключа вимкнено, і сайт про це знає', async () => {
+    const client = await as();
+    expect((await client.send('get', '/tailoring/terms').expect(200)).body.canReadPhoto).toBe(false);
+    await client.upload('/tailoring/look').expect(404);
+  });
+
+  it('лишає тільки речі, які вміє показати манекен', async () => {
+    process.env.VISION_API_KEY = 'secret-key';
+    const fetch = answer([
+      { garment: 'dress', style: 'full', fabric: 'satin', color: 'синій' },
+      { garment: 'dress', style: 'slim', fabric: 'satin', color: 'синій' },
+      { garment: 'skirt', style: 'full', fabric: 'satin', color: 'білий' },
+      { garment: 'headwear', style: 'sombrero', fabric: 'straw', color: 'золотий' },
+      { garment: 'spaceship', style: 'full', fabric: 'satin', color: 'синій' },
+      { garment: 'mask', style: 'venetian', fabric: 'satin', color: 'ultraviolet' },
+      { garment: 'accessory', style: 'belt', fabric: 'satin', color: 'золотий' },
+      { garment: 'accessory', style: 'necklace', fabric: 'satin', color: 'золотий' },
+    ]);
+    const client = await as();
+    expect((await client.send('get', '/tailoring/terms').expect(200)).body.canReadPhoto).toBe(true);
+    const { body } = await client.upload('/tailoring/look').expect(200);
+    expect(body.parts).toEqual([
+      { garment: 'dress', style: 'full', fabric: 'satin', color: 'синій' },
+      { garment: 'headwear', style: 'crown', fabric: 'cotton', color: 'золотий' },
+      { garment: 'accessory', style: 'belt', fabric: 'satin', color: 'золотий' },
+      { garment: 'accessory', style: 'necklace', fabric: 'satin', color: 'золотий' },
+    ]);
+    // Сервіс отримує лише фото, без даних клієнта.
+    expect(String(fetch.mock.calls[0]![1]!.body)).not.toContain(client.userId);
+  });
+
+  it('пояснює, коли одягу не видно або сервіс не відповідає', async () => {
+    process.env.VISION_API_KEY = 'secret-key';
+    const client = await as();
+    answer([]);
+    await client.upload('/tailoring/look').expect(422);
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('limit', { status: 429 }));
+    const { body } = await client.upload('/tailoring/look').expect(503);
+    expect(JSON.stringify(body)).not.toContain('secret-key');
+    await request(test.app.getHttpServer())
+      .post('/api/v1/tailoring/look')
+      .set('Content-Type', 'image/jpeg')
+      .send(photo)
+      .expect(401);
   });
 });
 

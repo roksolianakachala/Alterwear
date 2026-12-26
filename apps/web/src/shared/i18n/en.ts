@@ -1930,6 +1930,25 @@ const en: Record<string, string> = {
   'Будь-який колір': 'Any colour',
   'Торкніться будь-якого відтінку, і ми знайдемо найближчі.': 'Touch any shade and we will find the closest ones.',
   'Виберіть колір на палітрі': 'Choose a colour on the palette',
+  'Є фото костюма?': 'Have a photo of the costume?',
+  'Якщо ви просите одягнути манекен за фото, це фото отримує сервіс розпізнавання Groq у США. Ми передаємо лише саме зображення, без вашого імені й пошти, і в себе його не зберігаємо. Groq може зберігати передане до 30 днів, щоб виявляти зловживання та збої.':
+    'If you ask us to dress the mannequin from a photo, the recognition service Groq in the USA receives that photo. We send only the image, without your name or email, and do not store it ourselves. Groq may keep what we send for up to 30 days to detect abuse and failures.',
+  'Додайте його, і ми одягнемо манекен у схожі речі. Потім усе можна змінити вручну.':
+    'Add it and we will dress the mannequin in similar pieces. You can change everything by hand afterwards.',
+  'Щоб розпізнати одяг, ми передаємо фото сервісу Groq у США. У себе ми його не зберігаємо. Краще виберіть знімок, де не видно облич.':
+    'To recognise the clothes we send the photo to Groq, a service in the USA. We do not store it ourselves. It is better to choose a picture without faces.',
+  Докладніше: 'Learn more',
+  'Розглядаємо фото…': 'Looking at the photo…',
+  'Одягнути за фото': 'Dress from a photo',
+  ', щоб додати фото. Заповнене збережеться.': ' to add a photo. What you have filled in will be kept.',
+  'Готово, перевірте речі на манекені.': 'Done, please check the pieces on the mannequin.',
+  'Повернути, як було': 'Undo',
+  'Розпізнавання фото зараз недоступне. Одягніть манекен вручну або спробуйте пізніше.':
+    'Photo recognition is unavailable right now. Dress the mannequin by hand or try again later.',
+  'Розпізнавання фото зараз недоступне': 'Photo recognition is unavailable right now',
+  'Розпізнавання фото вимкнено': 'Photo recognition is turned off',
+  'Не видно одягу. Спробуйте інше фото, де костюм видно повністю.':
+    'We cannot see any clothes. Try another photo that shows the whole costume.',
   'Глибокі червоні': 'Deep reds',
   'Золото й бурштин': 'Gold and amber',
   'Смарагд і ліс': 'Emerald and forest',

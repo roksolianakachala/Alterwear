@@ -16,19 +16,12 @@ import type { Profile } from '@alterwear/shared';
 import { eq, sql } from 'drizzle-orm';
 import type { Request } from 'express';
 import { CurrentUser, Public, RequireRole } from '../../auth/decorators.js';
+import { imageTypeOf } from '../../common/image-type.js';
 import type { Database } from '../../db/client.js';
 import { DB } from '../../db/database.module.js';
 import { uploadedImages } from '../../db/schema.js';
 
 const MAX_PHOTOS_PER_DAY = 20;
-
-/** Тип визначаємо за вмістом: заголовок запиту може збрехати. */
-function mimeTypeOf(file: Buffer): string | null {
-  if (file.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]))) return 'image/jpeg';
-  if (file.subarray(0, 4).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47]))) return 'image/png';
-  if (file.toString('latin1', 0, 4) === 'RIFF' && file.toString('latin1', 8, 12) === 'WEBP') return 'image/webp';
-  return null;
-}
 
 /** Двійковий glTF другої версії: у заголовку записано і формат, і повну довжину файлу. */
 const isModel = (file: Buffer) =>
@@ -83,7 +76,7 @@ export class ImagesController {
   }
 
   private savePhoto(content: unknown, ownerId?: string): Promise<{ url: string }> {
-    const mimeType = Buffer.isBuffer(content) ? mimeTypeOf(content) : null;
+    const mimeType = Buffer.isBuffer(content) ? imageTypeOf(content) : null;
     if (!mimeType) throw new BadRequestException('Підходять лише фото JPEG, PNG або WebP');
     return this.save(content as Buffer, mimeType, ownerId);
   }

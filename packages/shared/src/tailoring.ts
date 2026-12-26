@@ -142,7 +142,39 @@ export const tailoringStageSchema = z.object({
 });
 
 /** Найраніший день, до якого майстерня зазвичай устигає, з урахуванням черги. */
-export const tailoringTermsSchema = z.object({ earliestDate: z.string(), discounts: z.array(discountSchema) });
+export const tailoringTermsSchema = z.object({
+  earliestDate: z.string(),
+  discounts: z.array(discountSchema),
+  /** Чи можна одягнути манекен за фото. */
+  canReadPhoto: z.boolean(),
+});
+
+/** Речі, які розпізнали на фото. */
+export const tailoringLookSchema = z.object({ parts: z.array(tailoringPartSchema) });
+
+/** Лишає з відповіді моделі тільки те, що вміє показати манекен. */
+export function toTailoringParts(answer: unknown): TailoringPart[] {
+  const found = z.object({ parts: z.array(z.record(z.string(), z.unknown())) }).safeParse(answer);
+  const parts: TailoringPart[] = [];
+  for (const item of found.data?.parts ?? []) {
+    const garment = GARMENT_NAMES.find((name) => name === item.garment);
+    if (!garment) continue;
+    const parsed = tailoringPartSchema.safeParse({
+      garment,
+      style: stylesOf(garment).some(([name]) => name === item.style) ? item.style : stylesOf(garment)[0]![0],
+      fabric: FABRIC_NAMES.find((name) => name === item.fabric) ?? 'cotton',
+      color: item.color,
+    });
+    if (!parsed.success) continue;
+    // Аксесуарів може бути кілька різних, інших речей по одній.
+    const isTaken = parts.some(
+      (part) => part.garment === garment && (garment !== 'accessory' || part.style === parsed.data.style),
+    );
+    if (!isTaken) parts.push(parsed.data);
+  }
+  const hasDress = parts.some(({ garment }) => garment === 'dress');
+  return parts.filter(({ garment }) => !hasDress || (garment !== 'shirt' && garment !== 'skirt')).slice(0, MAX_TAILORING_PARTS);
+}
 
 export const tailoringOrderSchema = z.object({
   id: z.number().int(),
@@ -199,5 +231,6 @@ export type TailoringRequest = z.infer<typeof tailoringRequestSchema>;
 export type TailoringOffer = z.infer<typeof tailoringOfferSchema>;
 export type TailoringStart = z.infer<typeof tailoringStartSchema>;
 export type TailoringStage = z.infer<typeof tailoringStageSchema>;
+export type TailoringLook = z.infer<typeof tailoringLookSchema>;
 export type TailoringTerms = z.infer<typeof tailoringTermsSchema>;
 export type TailoringOrder = z.infer<typeof tailoringOrderSchema>;

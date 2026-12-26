@@ -33,3 +33,6 @@ services:
         sync: false
       - key: MAIL_FROM
         sync: false
+      # «Одягнути за фото»: ключ API Groq. Без нього манекен одягають лише вручну.
+      - key: VISION_API_KEY
+        sync: false

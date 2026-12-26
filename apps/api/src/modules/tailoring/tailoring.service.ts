@@ -86,7 +86,7 @@ export class TailoringService {
   constructor(@Inject(DB) private readonly db: Database) {}
 
   /** Кожне повне коло замовлень у майстерні відсуває строк ще на одне пошиття. */
-  async terms(): Promise<TailoringTerms> {
+  async terms(): Promise<Omit<TailoringTerms, 'canReadPhoto'>> {
     const rules = await loadRules(this.db);
     const { rows } = await this.db.execute<{ active: number; discounts: Discount[] }>(sql`
       select count(*)::int as active, ${discountsJson} as discounts from tailoring_orders where status in ('accepted', 'sewing', 'fitting')`);
