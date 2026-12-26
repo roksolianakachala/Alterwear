@@ -74,7 +74,7 @@ function Hero() {
   const onWritten = useCallback(() => setIsWritten(true), []);
 
   return (
-    <section ref={track} className="relative -mt-(--header) ml-[calc(50%-50cqw)] w-[100cqw]">
+    <section ref={track} data-theme="dark" className="relative bg-ground -mt-(--header) ml-[calc(50%-50cqw)] w-[100cqw]">
       <div className="sticky top-0 h-svh overflow-hidden">
         {/* Готовий кадр тієї самої сцени: його видно одразу, поки жива тканина готується. */}
         <picture>
@@ -86,9 +86,7 @@ function Hero() {
             className="absolute top-0 left-1/2 h-full max-w-none -translate-x-1/2 wide:left-[70%]"
           />
         </picture>
-        <Suspense fallback={null}>
-          {isWritten && <Showroom cloak={cloak} mask={mask} track={track} />}
-        </Suspense>
+        <Suspense fallback={null}>{isWritten && <Showroom cloak={cloak} mask={mask} track={track} />}</Suspense>
         <div className="absolute inset-x-0 bottom-0 h-3/5 bg-linear-to-t from-ground via-ground/80 to-transparent wide:h-32 wide:via-transparent" />
         <div className="absolute inset-y-0 left-0 hidden w-3/5 bg-linear-to-r from-ground/75 to-transparent wide:block" />
       </div>

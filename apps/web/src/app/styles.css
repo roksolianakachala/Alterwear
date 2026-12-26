@@ -6,6 +6,7 @@
   --font-sans: 'Lora Variable', Georgia, serif;
   --font-display: 'Great Vibes', 'Segoe Script', cursive;
 
+  /* Темна тема. Світла й темні острівці на ній описані нижче. */
   --color-ink: #f6efe6;
   --color-muted: #aaa19a;
   --color-line: #3b3430;
@@ -13,6 +14,10 @@
   --color-surface: #171514;
   --color-accent: #ff9440;
   --color-accent-light: #ffb072;
+  /* Стан: гаразд, увага, проблема. */
+  --color-good: #4bd8a4;
+  --color-warn: #f6e08a;
+  --color-bad: #ffb0a8;
 
   --animate-reveal: reveal 1.4s ease-out;
   @keyframes reveal {
@@ -31,8 +36,36 @@
 
 @layer base {
   :root {
-    color-scheme: dark;
     --header: 4.75rem;
+  }
+  /* Тему можна задати й частині сторінки: 3D-сцена завжди темна. */
+  [data-theme='dark'] {
+    color-scheme: dark;
+    color: var(--color-ink);
+    --color-ink: #f6efe6;
+    --color-muted: #aaa19a;
+    --color-line: #3b3430;
+    --color-ground: #0b0a0a;
+    --color-surface: #171514;
+    --color-accent: #ff9440;
+    --color-accent-light: #ffb072;
+    --color-good: #4bd8a4;
+    --color-warn: #f6e08a;
+    --color-bad: #ffb0a8;
+  }
+  [data-theme='light'] {
+    color-scheme: light;
+    color: var(--color-ink);
+    --color-ink: #2b211b;
+    --color-muted: #6b5f56;
+    --color-line: #dccfc1;
+    --color-ground: #faf5ee;
+    --color-surface: #fffdf9;
+    --color-accent: #ad4e09;
+    --color-accent-light: #8c3e06;
+    --color-good: #0b6b4a;
+    --color-warn: #7a5200;
+    --color-bad: #a3241c;
   }
   /* На великих моніторах увесь інтерфейс трохи більший. */
   @media (min-width: 110rem) {
@@ -97,4 +130,5 @@
 /* Тло під костюмом: темна сцена з плямою світла за ним. */
 @utility stage {
   background: radial-gradient(ellipse 62% 48% at 50% 52%, #6b4a33, #2c211b 62%, #1a1614);
+  color: #f6efe6;
 }

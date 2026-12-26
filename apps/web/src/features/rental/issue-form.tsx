@@ -42,7 +42,7 @@ export function IssueForm({ booking: { id, items, rentDue, deposit }, onDone }: 
                 <span className="font-semibold">{item.name}</span>
                 <span className="block text-sm text-muted">{describeItem(item)}</span>
               </span>
-              <span className={`text-right font-semibold ${isChecked ? 'text-emerald-400' : 'text-muted'}`}>
+              <span className={`text-right font-semibold ${isChecked ? 'text-good' : 'text-muted'}`}>
                 {isChecked ? '✓ Перевірено' : 'Чекає перевірки'}
               </span>
             </li>

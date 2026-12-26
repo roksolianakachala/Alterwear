@@ -49,7 +49,7 @@ function System() {
   return (
     <section className="mb-6 rounded-3xl bg-surface p-5">
       <p>
-        <span className={failed > 0 ? 'font-semibold text-accent' : 'font-semibold text-emerald-400'}>
+        <span className={failed > 0 ? 'font-semibold text-accent' : 'font-semibold text-good'}>
           {failed > 0 ? `Не вдалося виконати задач: ${failed}` : 'Фонові задачі працюють'}
         </span>
         {data.waiting > 0 && <span className="text-muted">, у черзі {data.waiting}</span>}

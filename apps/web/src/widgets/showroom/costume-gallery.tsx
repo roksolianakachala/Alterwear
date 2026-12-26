@@ -16,6 +16,7 @@ export function CostumeGallery({ images, modelUrl }: Pick<CostumeDetails, 'image
 
   const picture = (
     <div
+      data-theme="dark"
       className={`relative aspect-5/6 max-h-[78svh] w-full overflow-hidden rounded-3xl ${image && !modelOf(image.url) ? 'stage' : 'bg-ground'}`}
     >
       {image && (

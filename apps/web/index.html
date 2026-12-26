@@ -5,6 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content="Alterwear: прокат костюмів для маскарадів, фестивалів і вечірок." />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script>
+      // До появи сторінки, інакше світла тема блимала б темним.
+      try {
+        document.documentElement.dataset.theme = localStorage.getItem('theme') === 'light' ? 'light' : 'dark';
+      } catch {}
+    </script>
     <title>Alterwear</title>
   </head>
   <body>

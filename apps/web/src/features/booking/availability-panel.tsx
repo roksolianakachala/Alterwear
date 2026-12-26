@@ -29,7 +29,7 @@ type Props = {
   onVariant: (variant: Variant) => void;
 };
 
-const partColors = { free: 'text-emerald-300', alternative: 'text-yellow-200', busy: 'text-red-300' };
+const partColors = { free: 'text-good', alternative: 'text-warn', busy: 'text-bad' };
 const actionClass = 'min-h-11 rounded-lg border border-line px-4 py-2 text-left font-semibold transition hover:border-ink';
 
 /** Календар доступності комплекту, стан кожної деталі та поради, якщо вибраний період зайнятий. */

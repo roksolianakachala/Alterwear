@@ -11,7 +11,7 @@ import { MonthSwitch, useMonth } from '@/shared/ui/month-switch';
 type Booking = Calendar[number]['bookings'][number];
 const statuses: Record<Booking['status'], { label: string; className: string }> = {
   pending: { label: 'Чекає рішення', className: 'border border-accent bg-ground text-accent' },
-  confirmed: { label: 'Підтверджено', className: 'bg-emerald-400 text-ground' },
+  confirmed: { label: 'Підтверджено', className: 'bg-good text-ground' },
   issued: { label: 'Видано', className: 'bg-ink text-ground' },
   returned: { label: 'Повернено', className: 'bg-line text-ink' },
 };

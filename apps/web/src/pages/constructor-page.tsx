@@ -108,7 +108,10 @@ export function ConstructorPage() {
 
   const model = modelOf(costume.imageUrl);
   const picture = costume.imageUrl && (
-    <div className={`relative aspect-5/6 max-h-[70svh] w-full overflow-hidden rounded-3xl ${model ? 'bg-ground' : 'stage'}`}>
+    <div
+      data-theme="dark"
+      className={`relative aspect-5/6 max-h-[70svh] w-full overflow-hidden rounded-3xl ${model ? 'bg-ground' : 'stage'}`}
+    >
       <img
         src={pictureOf(costume.imageUrl)}
         alt={costume.title}

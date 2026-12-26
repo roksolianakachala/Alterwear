@@ -11,6 +11,7 @@ export function FavoriteButton({ costume, className = '' }: { costume: CostumeCa
   return (
     <button
       type="button"
+      data-theme="dark"
       aria-pressed={isFavorite}
       aria-label={`${isFavorite ? 'Прибрати з обраного' : 'Додати в обране'}: ${costume.title}`}
       onClick={() => (status === 'signed-in' ? toggle() : navigate(`/login?next=${encodeURIComponent(pathname + search)}`))}

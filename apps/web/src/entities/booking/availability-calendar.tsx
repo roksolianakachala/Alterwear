@@ -15,12 +15,12 @@ export const lastDayOf = (month: string) => addDays(shiftMonth(month, 1), -1);
 
 /** Стан видно не лише за кольором: у часткових днів пунктирна рамка, зайняті закреслено. */
 const statuses: Record<DayStatus, { label: string; className: string }> = {
-  free: { label: 'вільно', className: 'bg-emerald-400/20 text-emerald-200' },
+  free: { label: 'вільно', className: 'bg-good/20 text-good' },
   alternative: {
     label: 'є з іншою комплектацією',
-    className: 'border border-dashed border-yellow-300 bg-yellow-300/15 text-yellow-100',
+    className: 'border border-dashed border-warn bg-warn/15 text-warn',
   },
-  busy: { label: 'зайнято', className: 'bg-red-500/25 text-red-200 line-through' },
+  busy: { label: 'зайнято', className: 'bg-bad/20 text-bad line-through' },
   closed: { label: 'вибрати не можна', className: 'text-muted/50' },
 };
 
@@ -98,7 +98,7 @@ export function AvailabilityCalendar({ month, onMonthChange, days, horizon, from
               aria-pressed={isSelected}
               aria-label={`${formatDate(day)}, ${label}`}
               onClick={() => pick(day)}
-              className={`h-11 rounded-lg transition enabled:hover:brightness-150 ${className} ${
+              className={`h-11 rounded-lg transition enabled:hover:ring-1 enabled:hover:ring-muted ${className} ${
                 isSelected ? 'font-bold ring-2 ring-ink' : ''
               }`}
             >

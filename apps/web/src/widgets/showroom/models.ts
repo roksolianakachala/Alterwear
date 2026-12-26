@@ -11,7 +11,7 @@ export type Model = { create: () => Outfit<Look>; parts: Record<string, Part>; l
 const NONE = 'немає';
 const optional = (options: Part['options']): Part['options'] => ({
   ...options,
-  [NONE]: { swatch: 'linear-gradient(135deg, transparent 47%, #f5efe6 47% 53%, transparent 53%)' },
+  [NONE]: { swatch: 'linear-gradient(135deg, transparent 47%, var(--color-ink) 47% 53%, transparent 53%)' },
 });
 const pick = <T extends object, K extends keyof T>(options: T, ...names: K[]) =>
   Object.fromEntries(names.map((name) => [name, options[name]])) as Pick<T, K>;

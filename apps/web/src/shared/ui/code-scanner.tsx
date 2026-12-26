@@ -122,7 +122,7 @@ function Camera({ onCode }: Props) {
   }
   return (
     <figure className="mt-3 max-w-xs">
-      <video ref={video} muted playsInline className="aspect-square w-full rounded-2xl bg-ground object-cover" />
+      <video ref={video} muted playsInline className="aspect-square w-full rounded-2xl bg-black object-cover" />
       <figcaption className="mt-2 text-sm text-muted">Наведіть камеру на етикетку. Речі додаються одна за одною.</figcaption>
     </figure>
   );

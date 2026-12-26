@@ -136,9 +136,9 @@ export function CostumeForm({ references, costume }: Props) {
         </p>
         {values.modelUrl && (
           <div className="mb-4 max-w-sm">
-            <Suspense fallback={<div className="aspect-5/6 rounded-3xl bg-ground" />}>
+            <Suspense fallback={<div data-theme="dark" className="aspect-5/6 rounded-3xl bg-ground" />}>
               <CostumeModel key={values.modelUrl} source={values.modelUrl}>
-                <div className="aspect-5/6 rounded-3xl bg-ground" />
+                <div data-theme="dark" className="aspect-5/6 rounded-3xl bg-ground" />
               </CostumeModel>
             </Suspense>
             <SmallButton onClick={() => set({ modelUrl: null })}>Прибрати модель</SmallButton>

@@ -12,7 +12,7 @@ export function DecisionList({ items }: { items: AutomationDecision[] }) {
           <time dateTime={entry.at} className="text-muted">
             {formatDateTime(entry.at)}
           </time>
-          <span className={`truncate font-semibold ${entry.actor ? '' : 'text-emerald-400'}`}>{entry.actor ?? 'Система'}</span>
+          <span className={`truncate font-semibold ${entry.actor ? '' : 'text-good'}`}>{entry.actor ?? 'Система'}</span>
           <div>
             {entry.link ? (
               <Link to={entry.link} className="hover:underline">

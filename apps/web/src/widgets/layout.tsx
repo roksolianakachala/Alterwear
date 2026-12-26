@@ -5,6 +5,7 @@ import { Bell } from '@/entities/notification/bell';
 import { useProfile, useSession } from '@/entities/session/session';
 import { supabase } from '@/shared/api/supabase';
 import { buttonClass } from '@/shared/ui/button';
+import { ThemeSwitch } from './theme-switch';
 
 // На телефоні й планшеті це рядки меню, на ноутбуці кнопки в шапці.
 const linkClass =
@@ -51,6 +52,8 @@ export function Layout() {
         Перейти до вмісту
       </a>
       <header
+        // На головній шапка лежить просто на темній сцені.
+        data-theme={pathname === '/' ? 'dark' : undefined}
         className="relative print:hidden z-10 mx-auto flex w-full max-w-7xl items-center justify-between gap-x-4 px-4 py-4 sm:px-6"
       >
         <Link to="/" className="flex items-center gap-2.5 font-display text-4xl leading-none">
@@ -86,6 +89,7 @@ export function Layout() {
             Конструктор
           </NavLink>
           <AccountLinks />
+          <ThemeSwitch className={`${linkClass} flex items-center gap-3 lg:px-2.5`} />
         </nav>
       </header>
       <main id="main" className="mx-auto w-full max-w-7xl flex-1 px-4 pb-20 sm:px-6">

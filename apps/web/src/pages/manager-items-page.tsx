@@ -16,7 +16,7 @@ import { Pager } from '@/shared/ui/pager';
 import { SearchBox } from '@/shared/ui/search-box';
 
 const states: Record<ItemState, { label: string; className: string }> = {
-  free: { label: 'На місці', className: 'text-emerald-400' },
+  free: { label: 'На місці', className: 'text-good' },
   rented: { label: 'У клієнта', className: '' },
   overdue: { label: 'Не повернули вчасно', className: 'text-accent' },
   cleaning: { label: 'Чиститься', className: 'text-muted' },

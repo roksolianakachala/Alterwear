@@ -23,7 +23,7 @@ export function MatchCard({ match, action, isDisabled, error, onBook }: Props) {
         <ul aria-label="Чому цей образ" className="mt-3 space-y-1">
           {reasons.map((reason) => (
             <li key={reason} className="flex gap-2.5">
-              <span aria-hidden="true" className="font-bold text-emerald-400">
+              <span aria-hidden="true" className="font-bold text-good">
                 ✓
               </span>
               {reason}

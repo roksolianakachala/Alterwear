@@ -63,7 +63,7 @@ export default function CostumeModel({ source, colors, children }: Props) {
 
   return (
     <div inert={!isReady}>
-      <div className="relative">
+      <div data-theme="dark" className="relative">
         {children}
         <canvas
           ref={canvas}
