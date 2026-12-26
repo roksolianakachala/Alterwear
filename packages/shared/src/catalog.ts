@@ -20,7 +20,11 @@ export const catalogQuerySchema = z
     q: z.string().trim().max(80).optional(),
     theme: z.string().max(50).optional(),
     size: z.enum(SIZES).optional(),
-    color: z.string().trim().max(30).optional(),
+    /** Відтінок із палітри, наприклад #8f1428. Шукаємо костюми з найближчими кольорами. */
+    shade: z
+      .string()
+      .regex(/^#[0-9a-f]{6}$/, 'Виберіть колір на палітрі')
+      .optional(),
     minPrice: kopecks.optional(),
     maxPrice: kopecks.optional(),
     from: isoDate.optional(),
@@ -61,6 +65,8 @@ export const costumeCardSchema = z.object({
   imageUrl: z.string().nullable(),
   themes: z.array(z.object({ slug: z.string(), name: z.string() })),
   sizes: z.array(z.enum(SIZES)),
+  /** Кольори, у яких є обов'язкові речі костюма. */
+  colors: z.array(z.string()),
   /** Середня оцінка з перевірених відгуків. null, якщо їх ще немає. */
   rating: z.number().nullable(),
   reviewCount: z.number().int(),

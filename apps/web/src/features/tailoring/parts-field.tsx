@@ -10,9 +10,9 @@ import {
   type Fabric,
   type Garment,
   type TailoringPart,
+  colorHex,
 } from '@alterwear/shared';
 import { lazy, Suspense } from 'react';
-import { colorHex } from '@/shared/lib/color-hex';
 import { SelectField } from '@/shared/ui/field';
 
 const CustomModel = lazy(() => import('@/widgets/showroom/custom-model'));
@@ -52,7 +52,7 @@ export function PartsField({ parts, error, onChange }: Props) {
   return (
     <div className="xl:grid xl:grid-cols-2 xl:items-start xl:gap-6">
       <div className="sticky top-2 z-10 rounded-3xl shadow-xl xl:top-6 xl:shadow-none">
-        <Suspense fallback={<div data-theme="dark" className={`rounded-3xl bg-ground ${size}`} />}>
+        <Suspense fallback={<div className={`rounded-3xl bg-ground ${size}`} />}>
           <CustomModel parts={parts} className={size} />
         </Suspense>
       </div>

@@ -1,7 +1,7 @@
+import { colorHex } from '@alterwear/shared';
 import type { TailoringOrder } from '@alterwear/shared';
 import type { ReactNode } from 'react';
 import { fileUrl } from '@/entities/costume/models';
-import { colorHex } from '@/shared/lib/color-hex';
 import { formatPeriod } from '@/shared/lib/format';
 import { PaymentPlan } from './payment-plan';
 import { describePart } from './tailoring';

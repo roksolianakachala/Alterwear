@@ -51,13 +51,17 @@ describe('каталог', () => {
     expect(titles(page)).toEqual(['Лицар Круглого столу', 'Козацький старшина']);
   });
 
-  it('фільтрує за кольором речей', async () => {
+  it('шукає костюми з найближчими до відтінку кольорами', async () => {
     const { body: colors } = await get('/colors').expect(200);
     expect(colors).toContain('бордовий');
-    const burgundy = await search({ color: 'бордовий' });
+    const burgundy = await search({ shade: '#8f1428' });
     expect(titles(burgundy)).toContain('Королівська маскарадна сукня');
     expect(burgundy.total).toBeLessThan(12);
-    expect((await search({ color: 'прозорий' })).total).toBe(0);
+    expect(burgundy.items[0]!.colors).toContain('бордовий');
+    // Салатового в прокаті немає, тому показуємо найсхоже замість порожньої сторінки.
+    const lime = await search({ shade: '#9cff2a' });
+    expect(lime.total).toBeGreaterThan(0);
+    await get('/costumes').query({ shade: 'бордовий' }).expect(400);
   });
 
   it('показує лише розміри, у яких є весь комплект', async () => {

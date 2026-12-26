@@ -9,8 +9,7 @@ import {
   type CatmullRomCurve3,
   type Material,
 } from 'three';
-import { styleOf, type Fabric as FabricName, type Garment, type TailoringPart } from '@alterwear/shared';
-import { colorHex } from '@/shared/lib/color-hex';
+import { styleOf, type Fabric as FabricName, type Garment, type TailoringPart, colorHex } from '@alterwear/shared';
 import type { Ellipsoid, Vec } from '../cloth';
 import {
   boots,

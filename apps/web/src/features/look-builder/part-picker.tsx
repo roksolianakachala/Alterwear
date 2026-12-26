@@ -1,5 +1,5 @@
+import { colorHex } from '@alterwear/shared';
 import type { LookPart } from '@alterwear/shared';
-import { colorHex } from '@/shared/lib/color-hex';
 import { formatPrice } from '@/shared/lib/format';
 
 const pillClass =

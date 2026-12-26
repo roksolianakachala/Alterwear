@@ -1,4 +1,5 @@
 export * from './catalog.js';
+export * from './colors.js';
 export * from './rules.js';
 export * from './automation.js';
 export * from './customers.js';

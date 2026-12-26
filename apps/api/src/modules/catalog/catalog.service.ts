@@ -1,5 +1,5 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { rentalDays, SIZES, type CatalogPage, type CatalogQuery, type CostumeCard, type CostumeDetails, type Size, type Theme } from '@alterwear/shared';
+import { closestColors, rentalDays, SIZES, type CatalogPage, type CatalogQuery, type CostumeCard, type CostumeDetails, type Size, type Theme } from '@alterwear/shared';
 import { sql, type SQL } from 'drizzle-orm';
 import type { Database } from '../../db/client.js';
 import { DB } from '../../db/database.module.js';
@@ -47,7 +47,14 @@ const cardColumns = (period?: SQL): SQL => sql`
     select coalesce(json_agg(s.size order by s.position), '[]')
     from ${allSizes}
     where ${kitIsAvailable(sql`c.id`, itemFits(sql`s.size`), period)}
-  ) as "sizes"`;
+  ) as "sizes",
+  (
+    select coalesce(json_agg(distinct i.color), '[]')
+    from kit_requirements r join inventory_items i on i.component_type_id = r.component_type_id
+    where r.costume_id = c.id and r.is_required and i.condition = 'available'
+  ) as "colors"`;
+
+const colorList = (names: string[]) => sql`array[${sql.join(names.map((name) => sql`${name}`), sql`, `)}]::text[]`;
 
 @Injectable()
 export class CatalogService {
@@ -61,7 +68,8 @@ export class CatalogService {
       }
     }
     const period = query.from && query.to ? occupiedPeriod(query.from, query.to) : undefined;
-    const where = sql.join(this.filters(query, period), sql` and `);
+    const colors = query.shade ? closestColors(query.shade, await this.colors()).names : [];
+    const where = sql.join(this.filters(query, period, colors), sql` and `);
 
     return this.db.transaction(async (tx) => {
       // Діє лише в межах цієї транзакції, потрібне оператору <% нижче.
@@ -71,7 +79,7 @@ export class CatalogService {
         select ${cardColumns(period)}
         from costumes c
         where ${where}
-        order by ${this.order(query)}
+        order by ${this.order(query, colors)}
         limit ${query.pageSize} offset ${(query.page - 1) * query.pageSize}`);
       return { items: items.rows, total: count.rows[0]!.total, page: query.page, pageSize: query.pageSize };
     });
@@ -176,7 +184,7 @@ export class CatalogService {
     return rows;
   }
 
-  private filters(query: CatalogQuery, period?: SQL): SQL[] {
+  private filters(query: CatalogQuery, period: SQL | undefined, colors: string[]): SQL[] {
     const filters = [sql`c.is_published`];
     if (query.q) {
       // <% порівнює слова за трійками літер, тому знаходить і «сукння».
@@ -187,11 +195,11 @@ export class CatalogService {
         select 1 from costume_themes ct join themes t on t.id = ct.theme_id
         where ct.costume_id = c.id and t.slug = ${query.theme})`);
     }
-    if (query.color) {
+    if (colors.length > 0) {
       // Кольорова річ має ще й підійти за розміром і бути вільною на вибрані дати.
       filters.push(sql`exists (
         select 1 from kit_requirements r join inventory_items i on i.component_type_id = r.component_type_id
-        where r.costume_id = c.id and r.is_required and i.color = ${query.color}
+        where r.costume_id = c.id and r.is_required and i.color = any(${colorList(colors)})
           and ${query.size ? itemFits(query.size) : sql`i.condition = 'available'`}
           ${period ? sql`and ${itemIsFree(period)}` : sql``})`);
     }
@@ -206,7 +214,7 @@ export class CatalogService {
   }
 
   /** c.id наприкінці робить порядок сталим, інакше сторінки могли б повторювати костюми. */
-  private order(query: CatalogQuery): SQL {
+  private order(query: CatalogQuery, colors: string[]): SQL {
     switch (query.sort) {
       case 'price-asc':
         return sql`c.daily_price, c.id`;
@@ -219,7 +227,16 @@ export class CatalogService {
       case 'newest':
         return sql`c.created_at desc, c.id desc`;
       case 'relevance':
-        return query.q ? sql`word_similarity(${query.q}, c.title) desc, c.id` : sql`c.id`;
+        if (query.q) return sql`word_similarity(${query.q}, c.title) desc, c.id`;
+        // Спершу костюми, колір яких найближчий до вибраного відтінку.
+        if (colors.length > 0) {
+          return sql`(
+            select min(array_position(${colorList(colors)}, i.color::text))
+            from kit_requirements r join inventory_items i on i.component_type_id = r.component_type_id
+            where r.costume_id = c.id and r.is_required and i.condition = 'available'
+          ), c.id`;
+        }
+        return sql`c.id`;
     }
   }
 }

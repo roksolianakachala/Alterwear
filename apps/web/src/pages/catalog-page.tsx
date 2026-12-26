@@ -20,8 +20,8 @@ export function CatalogPage() {
   return (
     <>
       <h1 className="mt-6 text-5xl sm:text-6xl">Каталог костюмів</h1>
-      <div className="mt-6 grid items-start gap-6 lg:mt-8 lg:gap-10 lg:grid-cols-[17rem_1fr]">
-        <aside className="lg:sticky lg:top-6">
+      <div className="mt-6 grid items-start gap-6 lg:mt-8 lg:gap-10 lg:grid-cols-[19rem_1fr]">
+        <aside className="lg:sticky lg:top-[calc(var(--header)+0.75rem)] lg:max-h-[calc(100svh-var(--header)-1.5rem)] lg:overflow-y-auto lg:rounded-3xl lg:[scrollbar-width:thin]">
           <CatalogFilters filters={filters} />
         </aside>
         <section aria-label="Знайдені костюми">
@@ -59,7 +59,7 @@ export function CatalogPage() {
             <CostumeGridSkeleton />
           ) : data.items.length === 0 ? (
             <Message title="Нічого не знайшлося" action={<Button onClick={reset}>Скинути фільтри</Button>}>
-              Спробуйте інші дати, розмір або коротший запит.
+              Спробуйте інший колір, дати, розмір або коротший запит.
             </Message>
           ) : (
             <div className={catalog.isPlaceholderData ? 'opacity-60 transition-opacity' : ''}>

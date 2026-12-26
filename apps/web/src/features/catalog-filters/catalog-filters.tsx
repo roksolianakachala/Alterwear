@@ -1,30 +1,27 @@
 import { kyivDate, SIZES } from '@alterwear/shared';
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { colorsOptions, themesOptions } from '@/entities/costume/queries';
-import { colorHex } from '@/shared/lib/color-hex';
+import { formatPrice } from '@/shared/lib/format';
 import { inputClass } from '@/shared/ui/field';
+import { ColorPalette } from './color-palette';
 import type { useCatalogFilters } from './use-catalog-filters';
 
-const priceOptions = [
-  { label: 'Будь-яка', value: '' },
-  { label: 'До 300 грн', value: '30000' },
-  { label: 'До 400 грн', value: '40000' },
-  { label: 'До 500 грн', value: '50000' },
-];
+/** Ціни на повзунку, у копійках. Крайнє праве положення знімає обмеження. */
+const PRICE = { min: 25_000, any: 75_000, step: 5_000 };
 
-const labelClass = 'mb-1.5 block text-sm font-semibold';
+const labelClass = 'mb-2 block font-semibold';
 
 export function CatalogFilters({ filters }: { filters: ReturnType<typeof useCatalogFilters> }) {
-  const { params, update, error } = filters;
+  const { params, update, reset, error } = filters;
   const themes = useQuery(themesOptions);
   const colors = useQuery(colorsOptions);
   const value = (key: string) => params.get(key) ?? '';
   const [isOpen, setIsOpen] = useState(false);
-  const active = ['theme', 'maxPrice', 'size', 'color', 'from'].filter((key) => params.has(key)).length;
+  const active = ['theme', 'maxPrice', 'size', 'shade', 'from'].filter((key) => params.has(key)).length;
 
   return (
-    <form role="search" onSubmit={(event) => event.preventDefault()} className="space-y-6">
+    <form role="search" onSubmit={(event) => event.preventDefault()} className="panel space-y-6 p-4 sm:p-5">
       <SearchInput value={value('q')} onChange={(q) => update({ q }, { replace: true })} />
       <button
         type="button"
@@ -36,29 +33,24 @@ export function CatalogFilters({ filters }: { filters: ReturnType<typeof useCata
         {isOpen ? 'Сховати фільтри' : active > 0 ? `Фільтри: ${active}` : 'Фільтри'}
       </button>
       <div id="filters" className={`space-y-6 sm:block ${isOpen ? '' : 'hidden'}`}>
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-1">
-          <label>
-            <span className={labelClass}>Тематика</span>
-            <select className={inputClass} value={value('theme')} onChange={(e) => update({ theme: e.target.value })}>
-              <option value="">Усі</option>
-              {themes.data?.map((theme) => (
-                <option key={theme.slug} value={theme.slug}>
-                  {theme.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            <span className={labelClass}>Ціна за добу</span>
-            <select className={inputClass} value={value('maxPrice')} onChange={(e) => update({ maxPrice: e.target.value })}>
-              {priceOptions.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
+        <ColorPalette shade={value('shade')} available={colors.data ?? []} onChange={(shade) => update({ shade })} />
+        <fieldset>
+          <legend className={labelClass}>Тематика</legend>
+          <div className="flex flex-wrap gap-2">
+            {themes.data?.map((theme) => (
+              <button
+                key={theme.slug}
+                type="button"
+                aria-pressed={value('theme') === theme.slug}
+                onClick={() => update({ theme: value('theme') === theme.slug ? '' : theme.slug })}
+                className="chip min-h-11 px-3.5 text-sm"
+              >
+                {theme.name}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+        <PriceRange key={value('maxPrice')} value={value('maxPrice')} onChange={(maxPrice) => update({ maxPrice })} />
         <fieldset>
           <legend className={labelClass}>Розмір</legend>
           <div className="flex flex-wrap gap-2">
@@ -71,24 +63,6 @@ export function CatalogFilters({ filters }: { filters: ReturnType<typeof useCata
                 className="size-11 chip"
               >
                 {size}
-              </button>
-            ))}
-          </div>
-        </fieldset>
-        <fieldset>
-          <legend className={labelClass}>Колір{value('color') && `: ${value('color')}`}</legend>
-          <div className="flex flex-wrap gap-1">
-            {colors.data?.map((color) => (
-              <button
-                key={color}
-                type="button"
-                title={color}
-                aria-label={color}
-                aria-pressed={value('color') === color}
-                onClick={() => update({ color: value('color') === color ? '' : color })}
-                className="grid size-11 place-items-center rounded-full border-2 border-transparent transition hover:border-line aria-pressed:border-accent"
-              >
-                <span className="size-7 rounded-full border border-ink/30" style={{ background: colorHex(color) }} />
               </button>
             ))}
           </div>
@@ -130,8 +104,45 @@ export function CatalogFilters({ filters }: { filters: ReturnType<typeof useCata
             </p>
           )}
         </fieldset>
+        {active > 0 && (
+          <button type="button" onClick={reset} className="min-h-11 w-full ticket ticket-secondary font-semibold">
+            Скинути фільтри
+          </button>
+        )}
       </div>
     </form>
+  );
+}
+
+/** Найвища ціна. Каталог оновлюється, коли повзунок відпустили. */
+function PriceRange({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const [price, setPrice] = useState(value ? Number(value) : PRICE.any);
+  const isAny = price >= PRICE.any;
+  const apply = () => {
+    const next = isAny ? '' : String(price);
+    if (next !== value) onChange(next);
+  };
+  return (
+    <label className="block">
+      <span className="mb-2 flex items-baseline justify-between gap-3">
+        <span className="font-semibold">Ціна за добу</span>
+        <span className="text-accent">{isAny ? 'будь-яка' : `до ${formatPrice(price)}`}</span>
+      </span>
+      <input
+        type="range"
+        min={PRICE.min}
+        max={PRICE.any}
+        step={PRICE.step}
+        value={price}
+        aria-valuetext={isAny ? 'будь-яка' : `до ${formatPrice(price)}`}
+        style={{ '--done': `${((price - PRICE.min) / (PRICE.any - PRICE.min)) * 100}%` } as CSSProperties}
+        onChange={(event) => setPrice(Number(event.target.value))}
+        onPointerUp={apply}
+        onKeyUp={apply}
+        onBlur={apply}
+        className="rail"
+      />
+    </label>
   );
 }
 
