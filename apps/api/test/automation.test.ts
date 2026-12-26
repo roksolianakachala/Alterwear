@@ -369,7 +369,8 @@ describe('календар', () => {
     const dresses = await test.db
       .select()
       .from(t.inventoryItems)
-      .where(sql`code like 'D-%' and size = 'M'`);
+      .where(sql`code like 'D-%' and size = 'M'`)
+      .orderBy(t.inventoryItems.code);
     const [first] = dresses;
     const choices = [{ componentId: first!.componentTypeId, color: first!.color }];
     await setCondition(first!.id, 'repair');

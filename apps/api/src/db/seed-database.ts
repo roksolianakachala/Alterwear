@@ -13,8 +13,10 @@ import {
   rentalTerms,
   sizedForChildren,
   themes,
+  type ComponentSeed,
   type ComponentSlug,
 } from './seed-data.js';
+import { seasonalComponents, seasonalCostumes, seasonalThemes } from './seed-seasonal.js';
 
 type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 
@@ -29,6 +31,7 @@ export async function seedDatabase(db: Database): Promise<void> {
       await seedCostumes(tx, typeId);
     }
     await seedChildren(tx);
+    await seedSeasonal(tx);
   });
 }
 
@@ -87,7 +90,7 @@ async function seedCostumes(tx: Transaction, typeId: Map<string, number>): Promi
       .returning({ id: t.costumes.id });
     const costumeId = row!.id;
 
-    const requirement = (isRequired: boolean) => (slug: ComponentSlug) => ({
+    const requirement = (isRequired: boolean) => (slug: string) => ({
       costumeId,
       componentTypeId: typeId.get(slug)!,
       isRequired,
@@ -182,5 +185,91 @@ export async function seedChildren(tx: Transaction): Promise<void> {
     await tx
       .insert(t.mediaAssets)
       .values({ costumeId, url: `/costumes/child/${image}.webp`, alt: `Дитячий костюм «${adult.title}»` });
+  }
+}
+
+/** Усі одиниці речі: кожен колір і розмір, за потреби по кілька штук. */
+function unitsOf({ colors, count = 1 }: ComponentSeed, code: string, sizes: readonly string[], price: (adult: number) => number) {
+  return Object.entries(colors)
+    .flatMap(([color, dailyPrice]) => sizes.map((size) => ({ size, color, dailyPrice: price(dailyPrice) })))
+    .flatMap((variant) => Array.from({ length: count }, () => variant))
+    .map((variant, index) => ({ ...variant, code: `${code}-${String(index + 1).padStart(3, '0')}` }));
+}
+
+/**
+ * Додає сезонну колекцію: тематики, речі та костюми для дорослих і дітей.
+ * Якщо її вже додано, нічого не робить: далі нею керує адміністратор.
+ */
+export async function seedSeasonal(tx: Transaction): Promise<void> {
+  const [firstSlug] = Object.keys(seasonalComponents);
+  const known = await tx.select({ id: t.componentTypes.id }).from(t.componentTypes).where(eq(t.componentTypes.slug, firstSlug!));
+  if (known.length > 0) return;
+
+  await tx.insert(t.themes).values(seasonalThemes).onConflictDoNothing({ target: t.themes.slug });
+  const themeId = new Map((await tx.select().from(t.themes)).map((row) => [row.slug, row.id]));
+
+  const wardrobe = Object.entries(seasonalComponents);
+  await tx
+    .insert(t.componentTypes)
+    .values(
+      wardrobe.flatMap(([slug, { name, childName }]) => [
+        { slug, name },
+        { slug: childSlug(slug), name: childName },
+      ]),
+    );
+  const typeId = new Map((await tx.select().from(t.componentTypes)).map((row) => [row.slug, row.id]));
+  await tx.insert(t.inventoryItems).values(
+    wardrobe.flatMap(([slug, component]) => {
+      const { name, childName, code, sizes } = component;
+      return [
+        ...unitsOf(component, code, sizes ?? ['ONE'], (price) => price).map((unit) => ({
+          ...unit,
+          name,
+          componentTypeId: typeId.get(slug)!,
+        })),
+        ...unitsOf(component, `${code}K`, sizes ? CHILD_SIZES : ['ONE'], childPrice).map((unit) => ({
+          ...unit,
+          name: childName,
+          componentTypeId: typeId.get(childSlug(slug))!,
+        })),
+      ];
+    }),
+  );
+
+  for (const { image, title, description, childDescription, dailyPrice, deposit, themes: slugs, required, optional = [] } of seasonalCostumes) {
+    const add = async (audience: 'adult' | 'child', adultId?: number) => {
+      const isChild = audience === 'child';
+      const [row] = await tx
+        .insert(t.costumes)
+        .values({
+          title: isChild ? `${title} (для дітей)` : title,
+          audience,
+          adultId,
+          description: isChild ? childDescription : description,
+          rentalTerms: isChild ? childRentalTerms : rentalTerms,
+          dailyPrice: isChild ? childPrice(dailyPrice) : dailyPrice,
+          deposit: isChild ? childPrice(deposit) : deposit,
+        })
+        .onConflictDoNothing()
+        .returning({ id: t.costumes.id });
+      // Адміністратор міг уже сам додати костюм із такою назвою, тоді лишаємо його.
+      if (!row) return undefined;
+      const costumeId = row.id;
+      const requirement = (isRequired: boolean) => (slug: string) => ({
+        costumeId,
+        componentTypeId: typeId.get(isChild ? childSlug(slug) : slug)!,
+        isRequired,
+      });
+      await tx.insert(t.kitRequirements).values([...required.map(requirement(true)), ...optional.map(requirement(false))]);
+      await tx.insert(t.costumeThemes).values(slugs.map((slug) => ({ costumeId, themeId: themeId.get(slug)! })));
+      await tx.insert(t.mediaAssets).values({
+        costumeId,
+        url: `/costumes/${isChild ? 'child/' : ''}${image}.webp`,
+        alt: isChild ? `Дитячий костюм «${title}»` : `Ілюстрація костюма «${title}»`,
+      });
+      return costumeId;
+    };
+    const adultId = await add('adult');
+    if (adultId) await add('child', adultId);
   }
 }

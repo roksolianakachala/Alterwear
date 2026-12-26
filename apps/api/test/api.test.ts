@@ -48,7 +48,7 @@ describe('каталог', () => {
 
   it('поєднує фільтри за темою, ціною та розміром', async () => {
     const page = await search({ theme: 'history', maxPrice: '44000', size: 'XL', sort: 'price-asc' });
-    expect(titles(page)).toEqual(['Лицар Круглого столу', 'Козацький старшина']);
+    expect(titles(page)).toEqual(['Цар зі Сходу', 'Лицар Круглого столу', 'Козацький старшина']);
   });
 
   it('шукає костюми з найближчими до відтінку кольорами', async () => {
@@ -56,7 +56,7 @@ describe('каталог', () => {
     expect(colors).toContain('бордовий');
     const burgundy = await search({ shade: '#8f1428' });
     expect(titles(burgundy)).toContain('Королівська маскарадна сукня');
-    expect(burgundy.total).toBeLessThan(12);
+    expect(burgundy.total).toBeLessThan((await search({})).total);
     expect(burgundy.items[0]!.colors).toContain('бордовий');
     // Салатового в прокаті немає, тому показуємо найсхоже замість порожньої сторінки.
     const lime = await search({ shade: '#9cff2a' });

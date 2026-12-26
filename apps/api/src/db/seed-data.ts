@@ -9,16 +9,19 @@ export const themes = [
   { slug: 'adventure', name: 'Пригоди', description: 'Море, космос і все, що далі за обрій.' },
 ] as const;
 
-type ThemeSlug = (typeof themes)[number]['slug'];
+export type ThemeSeed = { slug: string; name: string; description: string };
 
 /** Річ без списку розмірів підходить усім. */
-type ComponentSeed = {
+export type ComponentSeed = {
   name: string;
   code: string;
   /** Колір і ціна за добу. Нові кольори додавайте в кінець, щоб коди наявних речей не змінилися. */
   colors: Record<string, number>;
   sizes?: Size[];
+  /** Скільки однакових одиниць кожного кольору й розміру. */
+  count?: number;
 };
+export type WardrobeSeed = ComponentSeed & { childName: string };
 
 export const components = {
   'gown-royal': { name: 'Королівська сукня', code: 'D', colors: { бордовий: 45000, смарагдовий: 52000 }, sizes: ['XS', 'S', 'M', 'L'] },
@@ -48,22 +51,23 @@ export const components = {
 
 export type ComponentSlug = keyof typeof components;
 
-type CostumeSeed = {
+export type CostumeSeed = {
   image: string;
   title: string;
   description: string;
+  childDescription: string;
   dailyPrice: number;
   deposit: number;
-  themes: ThemeSlug[];
-  required: ComponentSlug[];
-  optional?: ComponentSlug[];
+  themes: string[];
+  required: string[];
+  optional?: string[];
 };
 
 export const rentalTerms =
   'Мінімальний строк оренди: одна доба. Заставу повертаємо після огляду речей. ' +
   'Прати й чистити костюм не потрібно, це робимо ми.';
 
-export const costumes: CostumeSeed[] = [
+export const costumes: Omit<CostumeSeed, 'childDescription'>[] = [
   {
     image: 'royal-gown',
     title: 'Королівська маскарадна сукня',
