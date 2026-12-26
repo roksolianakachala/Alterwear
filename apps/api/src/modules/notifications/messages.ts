@@ -24,6 +24,8 @@ export type OutboxEvent = {
     link?: string;
     reason?: string;
     cancelFee?: number;
+    /** Назва сімейного замовлення, якщо подія стосується всієї родини. */
+    family?: string;
     text?: string;
     item?: string;
   };
@@ -54,7 +56,9 @@ export function messageFor({ type, payload }: OutboxEvent, booking: BookingFacts
         ),
         confirmed: client(
           'Бронь підтверджено',
-          `«${costume}» чекатиме на вас ${dayText(booking.startDate)}. Адреса: ${PICKUP_ADDRESS}.`,
+          payload.family
+            ? `Костюми для всієї родини, «${payload.family}», чекатимуть на вас ${dayText(booking.startDate)}. Адреса: ${PICKUP_ADDRESS}.`
+            : `«${costume}» чекатиме на вас ${dayText(booking.startDate)}. Адреса: ${PICKUP_ADDRESS}.`,
         ),
         rejected: client(
           'Бронь відхилено',
@@ -66,7 +70,12 @@ export function messageFor({ type, payload }: OutboxEvent, booking: BookingFacts
           'Костюм повернено',
           `Застава до повернення: ${moneyText(booking.refund ?? 0)}. Розкажіть, як вам «${costume}».`,
         ),
-        expired: client('Час резерву минув', `«${costume}» знову вільний для всіх. Його можна забронювати ще раз.`),
+        expired: client(
+          'Час резерву минув',
+          payload.family
+            ? `Костюми сімейного замовлення «${payload.family}» знову вільні. Їх можна забронювати ще раз.`
+            : `«${costume}» знову вільний для всіх. Його можна забронювати ще раз.`,
+        ),
       };
       return texts[payload.status as BookingStatus] ?? null;
     }

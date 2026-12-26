@@ -54,9 +54,15 @@ export interface BookingTransaction {
     size: Size | null;
     price: Price;
     rules: RentalRules;
-    key: string;
-    requestHash: string;
+    /** Немає в другої й наступних броней сімейного замовлення: ключ запиту в них спільний. */
+    idempotency?: { key: string; requestHash: string };
+    familyId?: number;
   }): Promise<number>;
+  createFamily(customerId: string, title: string): Promise<number>;
+  /** Броні того самого сімейного замовлення за номером. Для звичайної броні лише вона сама. */
+  findRelatives(bookingId: number): Promise<number[]>;
+  /** Блокує речі всіх цих броней в одному порядку. */
+  lockItemsOf(bookingIds: number[]): Promise<void>;
   /** Прострочений резерв повертається зі статусом expired. */
   lockBooking(id: number): Promise<BookingState | null>;
   changeStatus(id: number, status: BookingStatus, change: StatusChange): Promise<void>;
@@ -80,8 +86,12 @@ export interface BookingStore {
   findItemTypes(itemIds: number[]): Promise<number[]>;
   findMixItems(itemIds: number[]): Promise<MixItem[]>;
   findDiscounts(): Promise<Discount[]>;
+  /** Назва сімейної теми та її костюми. */
+  findFamilySet(id: number): Promise<{ title: string; costumeIds: number[] } | null>;
+  /** Сімейне замовлення з номерами броней. customerId обмежує пошук власними. */
+  findFamily(filter: { id: number; customerId?: string }): Promise<{ id: number; title: string } | null>;
   /** customerId обмежує пошук власними бронями клієнта. */
-  find(filter: { id?: number; customerId?: string }): Promise<Booking[]>;
+  find(filter: { id?: number; familyId?: number; customerId?: string }): Promise<Booking[]>;
   findExpiredHolds(): Promise<number[]>;
   findPending(): Promise<number[]>;
 }

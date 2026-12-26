@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { AUDIENCES, hasRole, kyivDate, rentalDays, SIZES, slotClashes, type Booking, type BookingRequest, type BookingStatus, type Price, type Profile, type Quote, type RentalRules } from '@alterwear/shared';
+import { AUDIENCES, hasRole, kyivDate, rentalDays, SIZES, slotClashes, type Booking, type BookingRequest, type BookingStatus, type FamilyBooking, type FamilyBookingRequest, type Price, type Profile, type Quote, type RentalRules } from '@alterwear/shared';
 import type { KitItem, KitRequest } from '../../inventory/application/inventory-reservation.port.js';
 import { PROBLEM_TEXTS } from '../../compatibility/replacements.js';
 import { confirmationPolicy } from '../../rules/domain/policies.js';
@@ -52,17 +52,13 @@ export class BookingService {
         return previous.bookingId;
       }
 
-      if ((await tx.countActiveHolds(customer.id)) >= rules.maxActiveHolds) {
-        throw new ConflictException(
-          `Одночасно можна мати не більше ${rules.maxActiveHolds} резервів. Підтвердьте або скасуйте один із них.`,
-        );
-      }
+      await this.checkHoldLimit(tx, customer, rules);
 
       const kit = await tx.inventory.lockKit(kitRequest);
       if (!kit) return null;
 
       const price = priceOf(kit);
-      const id = await tx.createHold({ customerId: customer.id, request, size: commonSize(kit), price, rules, key, requestHash });
+      const id = await tx.createHold({ customerId: customer.id, request, size: commonSize(kit), price, rules, idempotency: { key, requestHash } });
       // Готовий костюм має спільну ціну, а у власному образі кожна річ має свою.
       const items = request.costumeId === undefined ? kit : kit.map((item) => ({ id: item.id }));
       await tx.inventory.allocate(id, items, request.from, request.to);
@@ -80,17 +76,128 @@ export class BookingService {
   }
 
   /**
+   * Резервує костюми для всієї родини: або всім, або нікому. Кожна людина має власну бронь,
+   * тому видача, повернення, заміни й каса працюють так само, як для одного костюма.
+   */
+  async holdFamily(customer: Profile, request: FamilyBookingRequest, key: string): Promise<FamilyBooking> {
+    const { setId, from, to, members } = request;
+    const set = await this.store.findFamilySet(setId);
+    if (!set) throw new NotFoundException('Такої сімейної теми немає');
+    if (members.some(({ costumeId }) => !set.costumeIds.includes(costumeId))) {
+      throw new BadRequestException('Цей костюм не входить до сімейної теми');
+    }
+    const requests = members.map(({ costumeId, items }) => ({ costumeId, items, from, to, extras: [] }));
+    const prepared = await Promise.all(requests.map((member) => this.prepare(member)));
+    const { rules } = prepared[0]!;
+    const requestHash = createHash('sha256').update(JSON.stringify([setId, requests.map(hashOf)])).digest('hex');
+    const everything: KitRequest = { items: members.flatMap(({ items }) => items), from, to, extras: [] };
+
+    const bookingId = await this.store.transaction(async (tx) => {
+      await tx.lockCustomer(customer.id);
+      const previous = await tx.findByKey(customer.id, key);
+      if (previous) {
+        if (previous.requestHash !== requestHash) {
+          throw new ConflictException('Цей ключ запиту вже використано для іншої броні');
+        }
+        return previous.bookingId;
+      }
+      await this.checkHoldLimit(tx, customer, rules);
+
+      // Спершу блокуємо речі всієї родини разом, тоді розкладаємо їх на комплекти.
+      if (!(await tx.inventory.lockKit(everything))) return null;
+      const familyId = await tx.createFamily(customer.id, set.title);
+      let first: number | null = null;
+      for (const [index, { kitRequest, priceOf }] of prepared.entries()) {
+        const kit = await tx.inventory.findKit(kitRequest);
+        if (!kit) throw new ConflictException('Один із костюмів щойно зайняли на ці дати');
+        const id = await tx.createHold({
+          customerId: customer.id,
+          request: requests[index]!,
+          size: commonSize(kit),
+          price: priceOf(kit),
+          rules,
+          familyId,
+          idempotency: index === 0 ? { key, requestHash } : undefined,
+        });
+        await tx.inventory.allocate(id, kit.map((item) => ({ id: item.id })), from, to);
+        first ??= id;
+      }
+      return first;
+    });
+    if (bookingId === null) throw new ConflictException('Один із костюмів щойно зайняли на ці дати');
+    const { family } = await this.findOne(customer, bookingId);
+    return this.findFamily(customer, family!.id);
+  }
+
+  async findFamily(user: Profile, id: number): Promise<FamilyBooking> {
+    const customerId = hasRole(user.role, 'manager') ? undefined : user.id;
+    const family = await this.store.findFamily({ id, customerId });
+    if (!family) throw new NotFoundException('Такого сімейного замовлення немає');
+    const bookings = await this.store.find({ familyId: id });
+    return { ...family, bookings: bookings.sort((a, b) => a.id - b.id) };
+  }
+
+  async confirmFamily(customer: Profile, id: number): Promise<FamilyBooking> {
+    const { bookings } = await this.findOwnFamily(customer, id);
+    const waiting = bookings.find(({ status }) => status === 'hold' || status === 'expired');
+    if (waiting) await this.confirmHold(customer, waiting.id);
+    return this.findFamily(customer, id);
+  }
+
+  /** Скасовує всі костюми родини, які ще не видано. */
+  async cancelFamily(customer: Profile, id: number): Promise<FamilyBooking> {
+    const { bookings } = await this.findOwnFamily(customer, id);
+    await this.store.transaction(async (tx) => {
+      let count = 0;
+      for (const { id: bookingId } of bookings) {
+        const booking = await tx.lockBooking(bookingId);
+        if (!booking || !canChangeStatus(booking.status, 'cancelled', 'client')) continue;
+        await this.apply(tx, bookingId, 'cancelled', { changedBy: customer.id, cancelFee: booking.cancelFee });
+        count += 1;
+      }
+      if (count === 0) throw new ConflictException('Скасувати вже нічого: костюми видано або броні закрито');
+    });
+    return this.findFamily(customer, id);
+  }
+
+  private async findOwnFamily(customer: Profile, id: number): Promise<FamilyBooking> {
+    if (!(await this.store.findFamily({ id, customerId: customer.id }))) {
+      throw new NotFoundException('Такого сімейного замовлення немає');
+    }
+    return this.findFamily(customer, id);
+  }
+
+  private async checkHoldLimit(tx: BookingTransaction, customer: Profile, rules: RentalRules): Promise<void> {
+    if ((await tx.countActiveHolds(customer.id)) >= rules.maxActiveHolds) {
+      throw new ConflictException(
+        `Одночасно можна мати не більше ${rules.maxActiveHolds} резервів. Підтвердьте або скасуйте один із них.`,
+      );
+    }
+  }
+
+  /**
    * Клієнт підтверджує резерв, а рішення ухвалює система: в одній транзакції ще раз
    * перевіряє строк, кожну річ, сумісність і вартість. Повтор нічого не змінює.
    */
   async confirmHold(customer: Profile, id: number): Promise<Booking> {
     await this.store.transaction(async (tx) => {
-      const booking = await tx.lockBooking(id);
+      // Сімейне замовлення підтверджуємо цілком: усі броні блокуємо в порядку номерів.
+      const relatives = await tx.findRelatives(id);
+      const states: BookingState[] = [];
+      for (const relative of relatives.length > 0 ? relatives : [id]) {
+        const state = await tx.lockBooking(relative);
+        if (state) states.push(state);
+      }
+      const booking = states.find((state) => state.id === id);
       if (booking?.customerId !== customer.id) throw new NotFoundException('Такої броні немає');
       if (booking.status === 'confirmed' || booking.status === 'pending') return;
-      if (booking.status === 'expired') throw new ConflictException('Час резерву минув. Забронюйте костюм ще раз.');
+      const waiting = states.filter(({ status }) => status === 'hold');
+      if (booking.status === 'expired' || (waiting.length > 0 && states.some(({ status }) => status === 'expired'))) {
+        throw new ConflictException('Час резерву минув. Забронюйте костюм ще раз.');
+      }
       if (booking.status !== 'hold') throw new ConflictException('Для цієї броні така дія недоступна');
-      await this.decide(tx, booking);
+      if (waiting.length > 1) await tx.lockItemsOf(waiting.map((state) => state.id));
+      for (const state of waiting) await this.decide(tx, state);
     });
     return this.findOne(customer, id);
   }

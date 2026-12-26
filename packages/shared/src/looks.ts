@@ -6,7 +6,7 @@ import { itemSize, mixPartsSchema } from './mix.js';
 /** Вид речі та її колір. Конкретний екземпляр сервер добирає сам. */
 export const lookChoiceSchema = z.object({ componentId: z.number().int().positive(), color: z.string().min(1).max(50) });
 
-const choices = z
+export const lookChoicesSchema = z
   .array(lookChoiceSchema)
   .max(20)
   .refine(
@@ -21,7 +21,7 @@ export const lookRequestSchema = z
     /** Без дат показуємо ціну за добу й не перевіряємо зайнятість. */
     from: z.iso.date().optional(),
     to: z.iso.date().optional(),
-    choices: choices.default([]),
+    choices: lookChoicesSchema.default([]),
   })
   .superRefine(({ from, to }, ctx) => {
     if (Boolean(from) !== Boolean(to)) ctx.addIssue({ code: 'custom', path: ['to'], message: 'Вкажіть обидві дати' });
@@ -62,7 +62,7 @@ const name = z
   .min(1, 'Дайте образу назву')
   .max(60, 'Не довше 60 символів');
 export const savedLookRequestSchema = z.union([
-  z.object({ costumeId: z.number().int().positive(), name, size: z.enum(SIZES), choices: choices.min(1) }),
+  z.object({ costumeId: z.number().int().positive(), name, size: z.enum(SIZES), choices: lookChoicesSchema.min(1) }),
   /** Образ із речей різних костюмів. */
   z.object({ name, parts: mixPartsSchema }),
 ]);

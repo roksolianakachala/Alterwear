@@ -90,6 +90,13 @@ export const bookingColumns = sql`
     select json_build_object('id', t.id, 'status', t.status, 'isPublished', c.is_published)
     from tailoring_orders t where t.booking_id = b.id
   ) as "tailoring",
+  (
+    select json_build_object('id', f.id, 'title', f.title, 'bookings', (
+      select json_agg(json_build_object('id', b.id, 'title', ${bookingTitle}, 'status', ${currentStatus}) order by b.id)
+      from bookings b left join costumes c on c.id = b.costume_id where b.family_id = f.id
+    ))
+    from family_bookings f where f.id = b.family_id
+  ) as "family",
   ${rentDue} as "rentDue",
   case when b.status = 'hold' and b.hold_expires_at > now()
     then ceil(extract(epoch from b.hold_expires_at - now()))::int
@@ -199,11 +206,28 @@ export class PostgresBookingStore implements BookingStore {
     return rows[0]!.discounts;
   }
 
-  async find({ id, customerId }: { id?: number; customerId?: string }): Promise<Booking[]> {
+  async findFamilySet(id: number) {
+    const { rows } = await this.db.execute<{ title: string; costumeIds: number[] }>(sql`
+      select s.title as "title", (
+        select coalesce(json_agg(m.costume_id), '[]') from family_set_costumes m where m.set_id = s.id
+      ) as "costumeIds"
+      from family_sets s where s.id = ${id}`);
+    return rows[0] ?? null;
+  }
+
+  async findFamily({ id, customerId }: { id: number; customerId?: string }) {
+    const { rows } = await this.db.execute<{ id: number; title: string }>(sql`
+      select id::int as "id", title from family_bookings
+      where id = ${id} and ${customerId === undefined ? sql`true` : sql`customer_id = ${customerId}`}`);
+    return rows[0] ?? null;
+  }
+
+  async find({ id, familyId, customerId }: { id?: number; familyId?: number; customerId?: string }): Promise<Booking[]> {
     const { rows } = await this.db.execute<Booking>(sql`
       select ${bookingColumns}
       from bookings b left join costumes c on c.id = b.costume_id
       where ${id === undefined ? sql`true` : sql`b.id = ${id}`}
+        and ${familyId === undefined ? sql`true` : sql`b.family_id = ${familyId}`}
         and ${customerId === undefined ? sql`true` : sql`b.customer_id = ${customerId}`}
       order by b.created_at desc, b.id desc
       limit 100`);
@@ -249,29 +273,54 @@ export class PostgresBookingTransaction implements BookingTransaction {
 
   async countActiveHolds(customerId: string) {
     const { rows } = await this.tx.execute<{ count: number }>(sql`
-      select count(*)::int as count from bookings
+      select count(distinct coalesce(family_id, -id))::int as count from bookings
       where customer_id = ${customerId} and status = 'hold' and hold_expires_at > now()`);
     return rows[0]!.count;
   }
 
-  async createHold({ customerId, request, size, price, rules, key, requestHash }: Parameters<BookingTransaction['createHold']>[0]) {
+  async createHold({ customerId, request, size, price, rules, idempotency, familyId }: Parameters<BookingTransaction['createHold']>[0]) {
     // clock_timestamp, а не now(): запит міг чекати в черзі, а клієнт має отримати увесь строк резерву.
     const { rows } = await this.tx.execute<{ id: number }>(sql`
       insert into bookings (
-        customer_id, costume_id, look_name, size, start_date, end_date, total_price, deposit, free_cancel_days, late_cancel_percent, hold_expires_at
+        customer_id, costume_id, look_name, family_id, size, start_date, end_date, total_price, deposit, free_cancel_days, late_cancel_percent, hold_expires_at
       )
       values (
-        ${customerId}, ${request.costumeId ?? null}, ${request.costumeId ? null : request.lookName || 'Власний образ'}, ${size}, ${request.from}, ${request.to},
+        ${customerId}, ${request.costumeId ?? null}, ${request.costumeId ? null : request.lookName || 'Власний образ'}, ${familyId ?? null}, ${size}, ${request.from}, ${request.to},
         ${price.total}, ${price.deposit}, ${rules.freeCancelDays}, ${rules.lateCancelPercent},
         clock_timestamp() + make_interval(mins => ${rules.holdMinutes})
       )
       returning id::int as id`);
     const id = rows[0]!.id;
-    await this.tx.execute(sql`
-      insert into idempotency_keys (customer_id, key, request_hash, booking_id)
-      values (${customerId}, ${key}, ${requestHash}, ${id})`);
+    if (idempotency) {
+      await this.tx.execute(sql`
+        insert into idempotency_keys (customer_id, key, request_hash, booking_id)
+        values (${customerId}, ${idempotency.key}, ${idempotency.requestHash}, ${id})`);
+    }
     await this.record(id, 'hold', { changedBy: customerId });
     return id;
+  }
+
+  async createFamily(customerId: string, title: string) {
+    const { rows } = await this.tx.execute<{ id: number }>(sql`
+      insert into family_bookings (customer_id, title) values (${customerId}, ${title}) returning id::int as id`);
+    return rows[0]!.id;
+  }
+
+  async findRelatives(bookingId: number) {
+    const { rows } = await this.tx.execute<{ id: number }>(sql`
+      select other.id::int as id from bookings b join bookings other on other.family_id = b.family_id
+      where b.id = ${bookingId} order by other.id`);
+    return rows.map((row) => row.id);
+  }
+
+  async lockItemsOf(bookingIds: number[]) {
+    await this.tx.execute(sql`
+      select 1 from inventory_items i
+      where i.id in (
+        select inventory_item_id from inventory_allocations
+        where released_at is null and booking_id in (${sql.join(bookingIds.map((id) => sql`${id}`), sql`, `)})
+      )
+      order by i.id for update`);
   }
 
   async lockBooking(id: number) {
@@ -380,8 +429,17 @@ export class PostgresBookingTransaction implements BookingTransaction {
     await this.tx.execute(sql`
       insert into booking_status_history (booking_id, status, changed_by, reason)
       values (${bookingId}, ${status}, ${changedBy}, ${reason || null})`);
+    // Про підтвердження чи прострочення родині пишемо один раз, а не за кожен костюм.
+    const { rows } = await this.tx.execute<{ title: string; isKnown: boolean }>(sql`
+      select f.title as "title", exists (
+        select 1 from bookings other join booking_status_history h on h.booking_id = other.id
+        where other.family_id = f.id and other.id <> b.id and h.status = ${status}
+      ) as "isKnown"
+      from bookings b join family_bookings f on f.id = b.family_id
+      where b.id = ${bookingId} and ${status} in ('confirmed', 'expired')`);
+    if (rows[0]?.isKnown) return;
     await this.tx.execute(sql`
       insert into outbox_events (type, payload)
-      values ('booking.status_changed', ${JSON.stringify({ bookingId, status, previous, changedBy, reason, cancelFee })}::jsonb)`);
+      values ('booking.status_changed', ${JSON.stringify({ bookingId, status, previous, changedBy, reason, cancelFee, family: rows[0]?.title })}::jsonb)`);
   }
 }

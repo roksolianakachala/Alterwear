@@ -1,18 +1,14 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { audienceOf, closestColors, rentalDays, SIZES, type Audience, type CatalogPage, type CatalogQuery, type CostumeCard, type CostumeDetails, type Size, type Theme } from '@alterwear/shared';
+import { closestColors, rentalDays, type Audience, type CatalogPage, type CatalogQuery, type CostumeCard, type CostumeDetails, type Size, type Theme } from '@alterwear/shared';
 import { sql, type SQL } from 'drizzle-orm';
 import type { Database } from '../../db/client.js';
 import { DB } from '../../db/database.module.js';
 import { loadRules } from '../rules/rules.store.js';
 import { itemFits, itemIsFree, kitIsAvailable, occupiedPeriod } from '../inventory/infrastructure/availability.sql.js';
+import { allSizes } from './sizes.sql.js';
 
 /** Нижча межа знаходить більше, але й більше зайвого. 0,45 пропускає 1-2 помилки в слові. */
 const SIMILARITY_THRESHOLD = '0.45';
-
-const allSizes = sql`(values ${sql.join(
-  SIZES.map((size, index) => sql`(${size}::text, ${index}::int, ${audienceOf(size)}::text)`),
-  sql`, `,
-)}) as s(size, position, audience)`;
 
 /** Відгуки, які пройшли перевірку, для костюма з псевдонімом c. */
 const publishedReviews = sql`

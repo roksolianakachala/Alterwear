@@ -2,6 +2,10 @@ import { Body, Controller, Delete, Get, HttpCode, Inject, Param, ParseIntPipe, P
 import { ApiBearerAuth, ApiBody, ApiOkResponse, ApiQuery, ApiTags } from '@nestjs/swagger';
 import {
   availabilitySchema,
+  familyCalendarRequestSchema,
+  familyCheckRequestSchema,
+  familyCheckSchema,
+  familySetSchema,
   lookRequestSchema,
   lookResultSchema,
   mixCalendarRequestSchema,
@@ -13,6 +17,10 @@ import {
   wardrobeSchema,
   type Audience,
   type Availability,
+  type FamilyCalendarRequest,
+  type FamilyCheck,
+  type FamilyCheckRequest,
+  type FamilySet,
   type LookRequest,
   type LookResult,
   type MixCalendarRequest,
@@ -25,6 +33,7 @@ import {
 } from '@alterwear/shared';
 import { CurrentUser, Public } from '../../auth/decorators.js';
 import { openApi, ZodPipe } from '../../common/zod.js';
+import { FamiliesService } from './families.service.js';
 import { LooksService } from './looks.service.js';
 import { MixService } from './mix.service.js';
 
@@ -35,7 +44,36 @@ export class LooksController {
   constructor(
     @Inject(LooksService) private readonly looks: LooksService,
     @Inject(MixService) private readonly mixes: MixService,
+    @Inject(FamiliesService) private readonly families: FamiliesService,
   ) {}
+
+  /** Сімейні теми з костюмами для мами, тата й дітей. */
+  @Public()
+  @Get('families')
+  @ApiOkResponse({ schema: { type: 'array', items: openApi(familySetSchema) } })
+  familySets(): Promise<FamilySet[]> {
+    return this.families.list();
+  }
+
+  /** Дні, коли вільні костюми для всієї родини разом. */
+  @Public()
+  @Post('families/availability')
+  @HttpCode(200)
+  @ApiBody({ schema: openApi(familyCalendarRequestSchema, 'input') })
+  @ApiOkResponse({ schema: openApi(availabilitySchema) })
+  familyCalendar(@Body(new ZodPipe(familyCalendarRequestSchema)) request: FamilyCalendarRequest): Promise<Availability> {
+    return this.families.calendar(request);
+  }
+
+  /** Комплект і ціна для кожного в родині. Нічого не резервує. */
+  @Public()
+  @Post('families/check')
+  @HttpCode(200)
+  @ApiBody({ schema: openApi(familyCheckRequestSchema, 'input') })
+  @ApiOkResponse({ schema: openApi(familyCheckSchema) })
+  familyCheck(@Body(new ZodPipe(familyCheckRequestSchema)) request: FamilyCheckRequest): Promise<FamilyCheck> {
+    return this.families.check(request);
+  }
 
   /** Усі речі, з яких можна скласти власний образ. */
   @Public()

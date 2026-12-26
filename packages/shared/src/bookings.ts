@@ -147,6 +147,14 @@ export const bookingSchema = z.object({
   deposit: z.number().int(),
   /** Доплата за пошиття. Вона вже входить у totalPrice. */
   sewingFee: z.number().int(),
+  /** Сімейне замовлення, частиною якого є ця бронь. */
+  family: z
+    .object({
+      id: z.number().int(),
+      title: z.string(),
+      bookings: z.array(z.object({ id: z.number().int(), title: z.string(), status: z.enum(BOOKING_STATUSES) })),
+    })
+    .nullable(),
   /** Замовлення на пошиття, з якого створено бронь. */
   tailoring: z.object({ id: z.number().int(), status: z.string(), isPublished: z.boolean() }).nullable(),
   /** Скільки оренди ще не сплачено. Від'ємне: стільки треба повернути. */
