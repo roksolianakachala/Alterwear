@@ -50,6 +50,17 @@ pnpm dev
 4. У Supabase відкрийте Authentication, URL Configuration і вкажіть Site URL `http://localhost:5173`.
 5. Перезапустіть `pnpm dev`.
 
+### Вхід через Google
+
+Кнопка «Продовжити з Google» з'являється на сайті сама, щойно провайдера ввімкнено в Supabase. Змінних на Render і Vercel додавати не треба.
+
+1. У Google Cloud, Google Auth Platform, заповніть Branding, в Audience виберіть External і опублікуйте застосунок.
+2. У Clients створіть клієнт типу Web application. Authorized JavaScript origins: адреса сайту. Authorized redirect URIs: `<Project URL>/auth/v1/callback`.
+3. У Supabase, Authentication, Providers, Google, увімкніть провайдера та впишіть Client ID і Client Secret.
+4. У Supabase, Authentication, URL Configuration, додайте в Redirect URLs адресу `<сайт>/login`, для розробки ще `http://localhost:5173/login`.
+
+Акаунти з однаковою поштою Supabase об'єднує в один, тому роль і броні зберігаються. Не вимикайте підтвердження пошти (Confirm email): без нього хтось міг би зайняти чужу адресу раніше за власника.
+
 Щоб користувач став адміністратором, він має зареєструватися й увійти на сайті, а потім:
 
 ```powershell

@@ -7,7 +7,14 @@ import type { Database } from '../src/db/client.js';
 
 const SUPABASE_URL = 'https://test.supabase.co';
 
-type TokenOverrides = { issuer?: string; audience?: string; expires?: string; key?: CryptoKey };
+type TokenOverrides = {
+  issuer?: string;
+  audience?: string;
+  expires?: string;
+  key?: CryptoKey;
+  email?: string;
+  metadata?: object;
+};
 
 export type TestApp = {
   app: INestApplication;
@@ -20,6 +27,7 @@ export async function startApp(): Promise<TestApp> {
   // Налаштування мають бути задані до завантаження AppModule.
   process.env.DATABASE_URL = inject('databaseUrl');
   process.env.SUPABASE_URL = SUPABASE_URL;
+  process.env.ADMIN_EMAIL = 'owner@example.com';
   process.env.LOG_LEVEL = process.env.TEST_LOG ?? 'silent';
   // Фонові задачі тести запускають самі.
   process.env.JOBS = 'off';
@@ -47,7 +55,10 @@ export async function startApp(): Promise<TestApp> {
     db: app.get(DB),
     token: (userId, overrides = {}) =>
       // Роль manager у токені навмисна: сервер не має їй вірити.
-      new SignJWT({ email: `${userId}@example.com`, user_metadata: { role: 'manager' } })
+      new SignJWT({
+        email: overrides.email ?? `${userId}@example.com`,
+        user_metadata: { role: 'manager', ...overrides.metadata },
+      })
         .setProtectedHeader({ alg: 'ES256', kid: 'test' })
         .setSubject(userId)
         .setIssuer(overrides.issuer ?? `${SUPABASE_URL}/auth/v1`)
