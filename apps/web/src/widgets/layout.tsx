@@ -92,6 +92,9 @@ export function Layout() {
         <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
           <p className="font-display text-4xl leading-none">Alterwear</p>
           <p className="mt-1 text-muted">Одяг для вашого другого «я»</p>
+          <Link to="/privacy" className="mt-2 inline-flex min-h-11 items-center text-muted underline hover:text-ink">
+            Політика конфіденційності
+          </Link>
         </div>
       </footer>
     </div>

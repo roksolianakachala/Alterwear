@@ -36,6 +36,7 @@ import { MeasurementsPage } from '@/pages/measurements-page';
 import { NewPasswordPage } from '@/pages/new-password-page';
 import { NotFoundPage } from '@/pages/not-found-page';
 import { NotificationsPage } from '@/pages/notifications-page';
+import { PrivacyPage } from '@/pages/privacy-page';
 import { ApiError } from '@/shared/api/http';
 import { AccountLayout } from '@/widgets/account-layout';
 import { Layout } from '@/widgets/layout';
@@ -63,6 +64,7 @@ const router = createBrowserRouter([
       { path: 'matching', element: <MatchingPage /> },
       { path: 'constructor', element: <ConstructorPage /> },
       { path: 'login', element: <LoginPage /> },
+      { path: 'privacy', element: <PrivacyPage /> },
       { path: 'new-password', element: <NewPasswordPage /> },
       {
         element: <RequireSession />,
