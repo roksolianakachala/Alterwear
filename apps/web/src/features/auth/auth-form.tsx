@@ -1,21 +1,13 @@
 import { zodResolver } from '@hookform/resolvers/zod';
+import { signInSchema, signUpSchema } from '@alterwear/shared';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { z } from 'zod';
+import type { z } from 'zod';
 import { supabase } from '@/shared/api/supabase';
 import { Button } from '@/shared/ui/button';
 import { Field } from '@/shared/ui/field';
-import { authErrorText, MIN_PASSWORD } from './auth-errors';
+import { authErrorText, PASSWORD_HINT } from './auth-errors';
 
-const signInSchema = z.object({
-  fullName: z.string(),
-  email: z.email('Вкажіть адресу на зразок name@example.com'),
-  password: z.string().min(1, 'Вкажіть пароль'),
-});
-const signUpSchema = signInSchema.extend({
-  fullName: z.string().trim().min(2, 'Вкажіть ім’я'),
-  password: z.string().min(MIN_PASSWORD, 'Щонайменше 8 символів'),
-});
 type Values = z.infer<typeof signInSchema>;
 
 export function AuthForm({ mode }: { mode: 'sign-in' | 'sign-up' }) {
@@ -23,6 +15,7 @@ export function AuthForm({ mode }: { mode: 'sign-in' | 'sign-up' }) {
   const [sentTo, setSentTo] = useState<string | null>(null);
   const { register, handleSubmit, setError, formState } = useForm<Values>({
     resolver: zodResolver(isSignUp ? signUpSchema : signInSchema),
+    mode: 'onTouched',
     defaultValues: { fullName: '', email: '', password: '' },
   });
   const { errors, isSubmitting } = formState;
@@ -68,7 +61,7 @@ export function AuthForm({ mode }: { mode: 'sign-in' | 'sign-up' }) {
         label="Пароль"
         type="password"
         autoComplete={isSignUp ? 'new-password' : 'current-password'}
-        hint={isSignUp ? 'Щонайменше 8 символів' : undefined}
+        hint={isSignUp ? PASSWORD_HINT : undefined}
         error={errors.password?.message}
         {...register('password')}
       />

@@ -1,4 +1,4 @@
-import { catalogQuerySchema } from '@alterwear/shared';
+import { catalogQuerySchema, kyivDate } from '@alterwear/shared';
 import { useSearchParams } from 'react-router';
 
 /**
@@ -22,7 +22,11 @@ export function useCatalogFilters() {
 
   return {
     params,
-    error: parsed.success ? null : (parsed.error.issues[0]?.message ?? 'Перевірте фільтри'),
+    error: !parsed.success
+      ? (parsed.error.issues[0]?.message ?? 'Перевірте фільтри')
+      : parsed.data.from && parsed.data.from < kyivDate()
+        ? 'Ця дата вже минула'
+        : null,
     update,
     reset: () => setParams({}),
   };

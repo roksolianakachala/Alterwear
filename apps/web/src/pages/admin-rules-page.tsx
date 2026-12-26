@@ -1,8 +1,9 @@
-import { rentalRulesSchema, type RentalRules } from '@alterwear/shared';
+import { numberFrom, rentalRulesSchema, type RentalRules } from '@alterwear/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { useAdminChange } from '@/entities/admin/admin-queries';
 import { rulesOptions } from '@/entities/rules/rules';
+import { useFormCheck } from '@/shared/lib/use-form-check';
 import { usePageTitle } from '@/shared/lib/use-page-title';
 import { Button } from '@/shared/ui/button';
 import { Field } from '@/shared/ui/field';
@@ -88,27 +89,24 @@ function RulesForm({ saved }: { saved: RentalRules }) {
         Object.entries(saved).map(([key, value]) => [key, typeof value === 'number' ? String(value) : value]),
       ) as Record<Key, string | boolean>,
   );
-  const [errors, setErrors] = useState<Partial<Record<string, string>>>({});
+  const check = useFormCheck(
+    rentalRulesSchema,
+    // Порожнє поле це помилка, а не значення за замовчуванням.
+    Object.fromEntries(
+      Object.entries(values).map(([key, value]) => [key, typeof value === 'boolean' ? value : (numberFrom(value) ?? NaN)]),
+    ),
+  );
   const save = useAdminChange();
   const change = (key: Key, value: string | boolean) => {
     setValues((current) => ({ ...current, [key]: value }));
     save.reset();
   };
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    const parsed = rentalRulesSchema.safeParse(
-      Object.fromEntries(
-        Object.entries(values).map(([key, value]) => [
-          key,
-          typeof value === 'boolean' ? value : value.trim() === '' ? NaN : Number(value),
-        ]),
-      ),
-    );
-    setErrors(Object.fromEntries(parsed.error?.issues.map(({ path, message }) => [String(path[0]), message]) ?? []));
-    if (parsed.success) save.mutate({ path: '/business-rules', method: 'PUT', body: parsed.data });
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    const body = check.submit(event);
+    if (body) save.mutate({ path: '/business-rules', method: 'PUT', body });
   };
   return (
-    <form onSubmit={submit} noValidate className="space-y-6">
+    <form onSubmit={submit} onBlur={check.onBlur} noValidate className="space-y-6">
       {groups.map(({ title, rows }) => (
         <fieldset key={title} className="panel p-5 sm:p-7">
           <legend className="float-left mb-4 w-full text-xl font-bold">{title}</legend>
@@ -133,10 +131,11 @@ function RulesForm({ saved }: { saved: RentalRules }) {
                   key={key}
                   label={label}
                   hint={hint}
-                  type="number"
+                  name={key}
                   inputMode="numeric"
+                  maxLength={6}
                   value={value}
-                  error={errors[key]}
+                  error={check.errors[key]}
                   onChange={(event) => change(key, event.target.value)}
                 />
               );
@@ -150,7 +149,7 @@ function RulesForm({ saved }: { saved: RentalRules }) {
         </Button>
         <p role="status" className={save.isSuccess ? 'text-muted' : 'text-accent'}>
           {save.error?.message ??
-            (Object.keys(errors).length > 0 ? 'Перевірте позначені поля' : save.isSuccess ? 'Збережено, правила вже діють' : '')}
+            (check.hasErrors ? 'Перевірте позначені поля' : save.isSuccess ? 'Збережено, правила вже діють' : '')}
         </p>
       </div>
     </form>

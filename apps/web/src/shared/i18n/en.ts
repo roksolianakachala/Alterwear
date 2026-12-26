@@ -927,7 +927,6 @@ const en: Record<string, string> = {
   'Вкажіть адресу на зразок name@example.com': 'Enter an address like name@example.com',
   'Вкажіть пароль': 'Enter a password',
   'Вкажіть ім’я': 'Enter your name',
-  'Щонайменше 8 символів': 'At least 8 characters',
   'Вхід ще не налаштовано. Впишіть адресу проєкту Supabase та ключ у файл':
     'Sign-in is not set up yet. Put the Supabase project address and key into the file',
   'Ми надіслали лист на': 'We have sent an email to',
@@ -1301,35 +1300,21 @@ const en: Record<string, string> = {
   сірий: 'grey',
 
   // packages/shared/account.ts
-  'Ім’я задовге': 'The name is too long',
-  'Номер на зразок +380 67 123 45 67': 'A number like +380 67 123 45 67',
 
   // packages/shared/admin.ts
-  '{0}: щонайменше 2 символи': '{0}: at least 2 characters',
   '{0}: не довше {1} символів': '{0}: no longer than {1} characters',
-  '{0}: вкажіть суму': '{0}: enter an amount',
-  '{0}: не менше нуля': '{0}: not less than zero',
   'Невідома картинка': 'Unknown picture',
   Ціна: 'Price',
-  'Ціна: щонайменше 1 грн': 'Price: at least 1 UAH',
   'Додайте хоча б одну обов’язкову річ': 'Add at least one required piece',
   'Річ додано двічі': 'The piece was added twice',
   'Невідома модель': 'Unknown model',
   Пояснення: 'Explanation',
   'Виберіть дві різні речі': 'Choose two different pieces',
-  'Вкажіть кількість діб': 'Enter the number of days',
-  'Щонайменше 2 доби': 'At least 2 days',
-  'Не більше {0} діб': 'No more than {0} days',
-  'Вкажіть відсоток': 'Enter a percentage',
-  'Щонайменше 1%': 'At least 1%',
-  'Не більше 90%': 'No more than 90%',
   'Для однієї тривалості може бути лише одна знижка': 'There can be only one discount for each length',
   'Виберіть розмір': 'Choose a size',
   'Виберіть вид речі': 'Choose a type of piece',
-  'Код: літери, цифри й дефіс, від 2 до 20': 'Code: letters, digits and hyphens, from 2 to 20',
 
   // packages/shared/automation.ts
-  'Напишіть, що ви зробили': 'Write what you did',
 
   // packages/shared/availability.ts
   'Дата має бути у форматі РРРР-ММ-ДД': 'The date must be in the YYYY-MM-DD format',
@@ -1348,10 +1333,8 @@ const en: Record<string, string> = {
   'Найбільша ціна менша за найменшу': 'The highest price is lower than the lowest',
 
   // packages/shared/client-requests.ts
-  'Коментар задовгий': 'The comment is too long',
   'Виберіть дату': 'Choose a date',
   'Виберіть річ': 'Choose a piece',
-  'Напишіть, що не так із річчю': 'Write what is wrong with the piece',
 
   // packages/shared/contacts.ts
   Львів: 'Lviv',
@@ -1363,10 +1346,7 @@ const en: Record<string, string> = {
   Неділя: 'Sunday',
 
   // packages/shared/customers.ts
-  '{0}: вкажіть число': '{0}: enter a number',
   '{0}: ціле число сантиметрів': '{0}: a whole number of centimetres',
-  '{0}: не менше {1} см': '{0}: not less than {1} cm',
-  '{0}: не більше {1} см': '{0}: not more than {1} cm',
 
   // packages/shared/looks.ts
   'Кожну деталь можна вибрати один раз': 'Each detail can be chosen once',
@@ -1384,21 +1364,14 @@ const en: Record<string, string> = {
   'Місяць у форматі 2027-03': 'Month in the 2027-03 format',
 
   // packages/shared/rental.ts
-  'Сума не може бути від’ємною': 'The amount cannot be negative',
-  'Опишіть пошкодження': 'Describe the damage',
   'За справну річ нічого не утримують': 'Nothing is kept for a piece in good condition',
   'Виберіть річ на заміну': 'Choose a replacement piece',
-  'Поясніть клієнту причину': 'Explain the reason to the client',
 
   // packages/shared/reviews.ts
   'Поставте оцінку': 'Give a rating',
-  'Не більше 1000 символів': 'No more than 1000 characters',
 
   // packages/shared/rules.ts
-  'Вкажіть число': 'Enter a number',
   'Лише цілі числа': 'Whole numbers only',
-  'Не менше {0}': 'Not less than {0}',
-  'Не більше {0}': 'Not more than {0}',
   'Найдовша оренда коротша за найменшу': 'The longest rental is shorter than the shortest one',
 
   // packages/shared/tailoring.ts
@@ -1421,16 +1394,9 @@ const en: Record<string, string> = {
   'Виберіть тканину': 'Choose a fabric',
   'Виберіть колір': 'Choose a colour',
   'Невідоме фото': 'Unknown photo',
-  'Назва: щонайменше 3 символи': 'Name: at least 3 characters',
-  'Назва: не довше 60 символів': 'Name: no longer than 60 characters',
   'Опишіть образ хоча б одним реченням': 'Describe the look in at least one sentence',
-  'Опис: не довше 1000 символів': 'Description: no longer than 1000 characters',
-  'Побажання: не довше 1000 символів': 'Wishes: no longer than 1000 characters',
   'Додайте хоча б одну річ': 'Add at least one piece',
-  'Не більше 8 речей': 'No more than 8 pieces',
   'Не більше {0} фото': 'No more than {0} photos',
-  'Вкажіть суму': 'Enter an amount',
-  'Не менше нуля': 'Not less than zero',
   'Поясніть клієнтові причину': 'Explain the reason to the client',
 
   // api/auth/auth.guard.ts
@@ -2378,6 +2344,63 @@ const en: Record<string, string> = {
   Насиченість: 'Saturation',
   'Код кольору': 'Colour code',
   'Код кольору: # і шість цифр або літер від a до f': 'Colour code: # and six digits or letters from a to f',
+
+  // packages/shared/input.ts
+  'Щонайменше 8 символів, серед них літера й цифра': 'At least 8 characters, including a letter and a digit',
+  'Утримати можна не більше за заставу: {0}': 'You cannot withhold more than the deposit: {0}',
+  'Можна додати не більше {0} фото, зайві пропущено': 'You can add up to {0} photos, the extra ones were skipped',
+  'Файл завеликий. Виберіть менший.': 'The file is too large. Choose a smaller one.',
+  'Забагато запитів за короткий час. Зачекайте хвилину й спробуйте ще раз.':
+    'Too many requests in a short time. Wait a minute and try again.',
+  'Сервер не зміг відповісти. Спробуйте ще раз за хвилину.': 'The server could not respond. Try again in a minute.',
+  'Код: літери, цифри й дефіс, від 2 до 20 символів': 'Code: letters, digits and hyphens, 2 to 20 characters',
+  'Введіть код із бирки': 'Enter the code from the tag',
+  'Код кольору: # і шість знаків, цифри або літери від a до f. Наприклад, #8a2be2.':
+    'Colour code: # and six characters, digits or letters from a to f. For example, #8a2be2.',
+  'Не більше 20 тематик': 'No more than 20 themes',
+  'Не більше 20 речей': 'No more than 20 pieces',
+  'Не більше 10 знижок': 'No more than 10 discounts',
+  'Напишіть, що ви зробили, хоча б одним словом': 'Write what you did, at least one word',
+  Причина: 'Reason',
+  'Ціна: вкажіть суму цифрами': 'Price: enter the amount in digits',
+  'Ціна не може бути від’ємною': 'The price cannot be negative',
+  Коментар: 'Comment',
+  'Напишіть словами, що не так із річчю': 'Describe in words what is wrong with the piece',
+  Відповідь: 'Answer',
+  '{0}: вкажіть число цифрами': '{0}: enter a number in digits',
+  '{0}: від {1} до {2} см': '{0}: from {1} to {2} cm',
+  '{0}: {1} см не буває при зрості {2} см. Перевірте обидва числа.':
+    '{0}: {1} cm is not possible at a height of {2} cm. Check both numbers.',
+  'Талія набагато більша за груди чи стегна. Перевірте числа.':
+    'The waist is much larger than the chest or hips. Check the numbers.',
+  'Груди й стегна надто різняться. Перевірте числа.': 'The chest and hips differ too much. Check the numbers.',
+  'Перевірте це значення': 'Check this value',
+  '{0}: заповніть поле': '{0}: fill in this field',
+  '{0}: щонайменше {1} символи': '{0}: at least {1} characters',
+  '{0}: потрібні слова, а не лише цифри чи знаки': '{0}: use words, not only digits or symbols',
+  'Не довше 300 символів': 'No longer than 300 characters',
+  'Поясніть клієнту причину словами': 'Explain the reason to the client in words',
+  'Пошук: не довше 80 символів': 'Search: no longer than 80 characters',
+  '{0}: від {1} до {2} грн': '{0}: from {1} to {2} UAH',
+  '{0}: вкажіть суму цифрами': '{0}: enter the amount in digits',
+  'Вкажіть число цифрами': 'Enter a number in digits',
+  'Від {0} до {1}': 'From {0} to {1}',
+  'Ім’я: щонайменше 2 літери': 'Name: at least 2 letters',
+  'Ім’я: не довше 80 символів': 'Name: no longer than 80 characters',
+  'Ім’я: лише літери, пробіл, дефіс і апостроф': 'Name: only letters, spaces, hyphens and apostrophes',
+  'Вкажіть пошту': 'Enter your email',
+  'Пошта: не довше 254 символів': 'Email: no longer than 254 characters',
+  'Пароль: щонайменше 8 символів': 'Password: at least 8 characters',
+  'Пароль задовгий. Вистачить 8–30 символів.': 'The password is too long. 8–30 characters is enough.',
+  'Пароль: потрібні щонайменше одна літера й одна цифра': 'Password: at least one letter and one digit are needed',
+  'Телефон: лише цифри, на зразок +380 67 123 45 67': 'Phone: digits only, like +380 67 123 45 67',
+  Бюджет: 'Budget',
+  'Код: не довше 20 символів': 'Code: no longer than 20 characters',
+  Сума: 'Amount',
+  'Опишіть пошкодження словами': 'Describe the damage in words',
+  Відгук: 'Review',
+  Доплата: 'Extra payment',
+  'Поставте позначку, що погоджуєтеся з умовами': 'Tick the box to agree to the terms',
 };
 
 export default en;

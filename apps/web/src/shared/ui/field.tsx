@@ -21,7 +21,11 @@ export function Field({ label, hint, error, ...props }: FieldProps) {
         {...props}
       />
       {note && (
-        <p id={`${id}-note`} className={`mt-1.5 text-sm ${error ? 'text-accent' : 'text-muted'}`}>
+        <p
+          id={`${id}-note`}
+          role={error ? 'alert' : undefined}
+          className={`mt-1.5 text-sm ${error ? 'text-accent' : 'text-muted'}`}
+        >
           {note}
         </p>
       )}
@@ -30,9 +34,11 @@ export function Field({ label, hint, error, ...props }: FieldProps) {
 }
 
 type TextAreaProps = {
+  name?: string;
   label: string;
   hint?: string;
   rows: number;
+  placeholder?: string;
   maxLength?: number;
   error?: string;
   value: string;
@@ -56,7 +62,11 @@ export function TextArea({ label, hint, error, onChange, ...props }: TextAreaPro
         {...props}
       />
       {note && (
-        <p id={`${id}-note`} className={`mt-1.5 text-sm ${error ? 'text-accent' : 'text-muted'}`}>
+        <p
+          id={`${id}-note`}
+          role={error ? 'alert' : undefined}
+          className={`mt-1.5 text-sm ${error ? 'text-accent' : 'text-muted'}`}
+        >
           {note}
         </p>
       )}
@@ -64,13 +74,31 @@ export function TextArea({ label, hint, error, onChange, ...props }: TextAreaPro
   );
 }
 
-type SelectFieldProps = { label: string; value: string; onChange: (value: string) => void; children: ReactNode };
+type SelectFieldProps = {
+  label: string;
+  name?: string;
+  error?: string;
+  value: string;
+  onChange: (value: string) => void;
+  children: ReactNode;
+};
 
-export const SelectField = ({ label, value, onChange, children }: SelectFieldProps) => (
+export const SelectField = ({ label, name, error, value, onChange, children }: SelectFieldProps) => (
   <label className="block">
     <span className="mb-1.5 block text-sm font-semibold">{label}</span>
-    <select className={inputClass} value={value} onChange={(event) => onChange(event.target.value)}>
+    <select
+      className={inputClass}
+      name={name}
+      aria-invalid={Boolean(error)}
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+    >
       {children}
     </select>
+    {error && (
+      <span role="alert" className="mt-1.5 block text-sm text-accent">
+        {error}
+      </span>
+    )}
   </label>
 );

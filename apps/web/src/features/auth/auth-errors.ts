@@ -11,4 +11,4 @@ const errorTexts: Record<string, string> = {
 
 export const authErrorText = (error: { code?: string }) => errorTexts[error.code ?? ''] ?? 'Щось пішло не так. Спробуйте ще раз.';
 
-export const MIN_PASSWORD = 8;
+export const PASSWORD_HINT = 'Щонайменше 8 символів, серед них літера й цифра';

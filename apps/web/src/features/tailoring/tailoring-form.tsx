@@ -24,10 +24,11 @@ import { useSession } from '@/entities/session/session';
 import { PaymentPlan } from '@/entities/tailoring/payment-plan';
 import { api } from '@/shared/api/http';
 import { formatDate, plural } from '@/shared/lib/format';
-import { fieldErrors } from '@/shared/lib/zod-errors';
+import { useFormCheck } from '@/shared/lib/use-form-check';
 import { AudienceChoice } from '@/shared/ui/audience-choice';
 import { Button } from '@/shared/ui/button';
 import { Field, SelectField, TextArea } from '@/shared/ui/field';
+import { NumberField } from '@/shared/ui/number-field';
 import { PartsField } from './parts-field';
 import { PhotoLook } from './photo-look';
 import { PhotosField } from './photos-field';
@@ -74,8 +75,10 @@ export function TailoringForm({ themes, terms, savedMeasurements }: Props) {
     const draft = readDraft() ?? empty;
     return { ...draft, measurements: { ...savedMeasurements[draft.audience], ...draft.measurements } };
   });
-  const [errors, setErrors] = useState<Record<string, string | undefined>>({});
+  const check = useFormCheck(tailoringRequestSchema, values);
+  const { errors } = check;
   const [hasAgreed, setHasAgreed] = useState(false);
+  const [isAgreementMissed, setIsAgreementMissed] = useState(false);
   useEffect(() => sessionStorage.setItem(DRAFT, JSON.stringify(values)), [values]);
 
   const send = useMutation({
@@ -91,7 +94,7 @@ export function TailoringForm({ themes, terms, savedMeasurements }: Props) {
   };
 
   const setAudience = (audience: Audience) => {
-    setErrors({});
+    check.reset();
     set({
       audience,
       // Мірки в дитини свої, а корсетів дітям не шиємо.
@@ -100,20 +103,15 @@ export function TailoringForm({ themes, terms, savedMeasurements }: Props) {
     });
   };
 
-  const submit = (event: FormEvent) => {
+  const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (status !== 'signed-in') {
       void navigate('/login?next=/tailoring');
       return;
     }
-    const parsed = tailoringRequestSchema.safeParse(values);
-    const measureErrors = Object.fromEntries(
-      (parsed.error?.issues ?? [])
-        .filter(({ path }) => path[0] === 'measurements')
-        .map(({ path, message }) => [path[1], message]),
-    );
-    setErrors({ ...fieldErrors(parsed.error), ...measureErrors });
-    if (parsed.success) send.mutate(parsed.data);
+    const request = check.submit(event);
+    setIsAgreementMissed(!hasAgreed);
+    if (request && hasAgreed) send.mutate(request);
   };
 
   const price = tailoringPrice(values.parts, rules, values.audience);
@@ -123,15 +121,15 @@ export function TailoringForm({ themes, terms, savedMeasurements }: Props) {
   const discount = discountPercentFor(days, terms.discounts);
   const rent = price.dailyPrice * days - Math.round((price.dailyPrice * days * discount) / 100);
   const isTight = values.from !== '' && values.from < terms.earliestDate;
-  const hasErrors = Object.values(errors).some(Boolean);
 
   return (
-    <form onSubmit={submit} noValidate className="grid items-start gap-10 lg:grid-cols-[1fr_22rem]">
+    <form onSubmit={submit} onBlur={check.onBlur} noValidate className="grid items-start gap-10 lg:grid-cols-[1fr_22rem]">
       <div className="space-y-10">
         <Section title="Який це образ">
           <AudienceChoice value={values.audience} onChange={setAudience} />
           <Field
             label="Назва"
+            name="title"
             placeholder="Мальвіна"
             maxLength={60}
             error={errors.title}
@@ -140,6 +138,7 @@ export function TailoringForm({ themes, terms, savedMeasurements }: Props) {
           />
           <TextArea
             label="Опис"
+            name="description"
             hint="Його побачать інші, коли костюм з’явиться в каталозі"
             rows={4}
             maxLength={1000}
@@ -180,21 +179,14 @@ export function TailoringForm({ themes, terms, savedMeasurements }: Props) {
           )}
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
             {measures.map(({ name, label }) => (
-              <Field
-                key={name}
+              <NumberField
+                // Для дорослого й дитини мірки різні, тому поле починає спочатку.
+                key={`${values.audience}-${name}`}
                 label={label}
-                type="number"
-                inputMode="numeric"
-                error={errors[name]}
-                value={values.measurements[name] ?? ''}
-                onChange={(event) =>
-                  set({
-                    measurements: {
-                      ...values.measurements,
-                      [name]: event.target.value === '' ? undefined : event.target.valueAsNumber,
-                    },
-                  })
-                }
+                name={`measurements.${name}`}
+                error={errors[`measurements.${name}`]}
+                value={values.measurements[name] ?? undefined}
+                onChange={(value) => set({ measurements: { ...values.measurements, [name]: value } })}
               />
             ))}
           </div>
@@ -204,6 +196,7 @@ export function TailoringForm({ themes, terms, savedMeasurements }: Props) {
           <div className="grid gap-4 sm:grid-cols-2">
             <Field
               label="Видача"
+              name="from"
               type="date"
               min={addDays(kyivDate(), 1)}
               error={errors.from}
@@ -212,6 +205,7 @@ export function TailoringForm({ themes, terms, savedMeasurements }: Props) {
             />
             <Field
               label="Повернення"
+              name="to"
               type="date"
               min={values.from || addDays(kyivDate(), 1)}
               error={errors.to}
@@ -229,6 +223,7 @@ export function TailoringForm({ themes, terms, savedMeasurements }: Props) {
         <Section title="Для майстра">
           <TextArea
             label="Побажання"
+            name="wishes"
             hint="Це бачите лише ви та працівники прокату"
             rows={3}
             maxLength={1000}
@@ -273,16 +268,25 @@ export function TailoringForm({ themes, terms, savedMeasurements }: Props) {
             type="checkbox"
             className="mt-1 size-5 shrink-0 accent-accent"
             checked={hasAgreed}
-            onChange={(event) => setHasAgreed(event.target.checked)}
+            aria-invalid={isAgreementMissed}
+            onChange={(event) => {
+              setHasAgreed(event.target.checked);
+              setIsAgreementMissed(false);
+            }}
           />
           <span>
             Погоджуюся, що костюм з’явиться в каталозі для інших, а доплату за пошиття не повертають, щойно почали шити.
           </span>
         </label>
-        <Button type="submit" className="mt-5 w-full" disabled={send.isPending || (status === 'signed-in' && !hasAgreed)}>
+        {isAgreementMissed && (
+          <p role="alert" className="mt-2 text-sm text-accent">
+            Поставте позначку, що погоджуєтеся з умовами
+          </p>
+        )}
+        <Button type="submit" className="mt-5 w-full" disabled={send.isPending}>
           {status === 'signed-in' ? (send.isPending ? 'Надсилаємо…' : 'Надіслати заявку') : 'Увійти й замовити'}
         </Button>
-        {(send.isError || hasErrors) && (
+        {(send.isError || check.hasErrors) && (
           <p role="alert" className="mt-3 text-accent">
             {send.error?.message ?? 'Перевірте позначені поля'}
           </p>

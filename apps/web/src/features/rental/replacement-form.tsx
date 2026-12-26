@@ -5,6 +5,7 @@ import { useState, type FormEvent } from 'react';
 import { describeItem } from '@/entities/booking/item-text';
 import { managerKey } from '@/entities/booking/manager-queries';
 import { api } from '@/shared/api/http';
+import { useFormCheck } from '@/shared/lib/use-form-check';
 import { Button } from '@/shared/ui/button';
 import { Field } from '@/shared/ui/field';
 import { priceDiffText } from './replacement-decision';
@@ -14,7 +15,8 @@ type Props = { bookingId: number; item: KitItem; onDone: (booking: ManagerBookin
 export function ReplacementForm({ bookingId, item, onDone, onCancel }: Props) {
   const [newItemId, setNewItemId] = useState<number>();
   const [reason, setReason] = useState('');
-  const [error, setError] = useState<string>();
+  const check = useFormCheck(replacementRequestSchema, { oldItemId: item.id, newItemId, reason });
+  const error = check.errors.newItemId;
   const options = useQuery({
     queryKey: [...managerKey, 'replacements', bookingId, item.id],
     queryFn: ({ signal }) => api<ReplacementOption[]>(`/bookings/${bookingId}/items/${item.id}/replacements`, { signal }),
@@ -26,15 +28,13 @@ export function ReplacementForm({ bookingId, item, onDone, onCancel }: Props) {
     onError: () => void options.refetch(),
   });
 
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    const parsed = replacementRequestSchema.safeParse({ oldItemId: item.id, newItemId, reason });
-    setError(parsed.error?.issues[0]?.message);
-    if (parsed.success) propose.mutate(parsed.data);
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    const body = check.submit(event);
+    if (body) propose.mutate(body);
   };
 
   return (
-    <form onSubmit={submit} className="mt-3 rounded-2xl bg-ground p-4">
+    <form onSubmit={submit} onBlur={check.onBlur} noValidate className="mt-3 rounded-2xl bg-ground p-4">
       <fieldset>
         <legend className="font-semibold">Вільні на ці дати</legend>
         {options.isPending && <p className="mt-2 text-muted">Шукаємо…</p>}
@@ -62,6 +62,8 @@ export function ReplacementForm({ bookingId, item, onDone, onCancel }: Props) {
         <Field
           label="Причина для клієнта"
           placeholder="Наприклад, річ у ремонті"
+          name="reason"
+          error={check.errors.reason}
           maxLength={300}
           value={reason}
           onChange={(event) => setReason(event.target.value)}

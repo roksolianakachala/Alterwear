@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { measurementsSchemaFor, type Audience, type Measurements } from '@alterwear/shared';
+import { measurementsSchemaFor, numberFrom, type Audience, type Measurements } from '@alterwear/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { measurementsPath, type MeasurementsResponse } from '@/entities/session/measurements';
@@ -21,6 +21,7 @@ export function MeasurementsForm({ audience, initial, queryKey }: Props) {
   const { register, handleSubmit, formState, reset } = useForm<Measurements>({
     resolver: zodResolver(measurementsSchemaFor(audience)),
     defaultValues: initial ?? undefined,
+    mode: 'onTouched',
   });
   const save = useMutation({
     mutationFn: (body: Measurements) => api<MeasurementsResponse>(measurementsPath(audience), { method: 'PUT', body }),
@@ -30,7 +31,7 @@ export function MeasurementsForm({ audience, initial, queryKey }: Props) {
   const remove = useMutation({
     mutationFn: () => api<void>(measurementsPath(audience), { method: 'DELETE' }),
     onSuccess: () => {
-      reset({ height: NaN, chest: NaN, waist: NaN, hips: NaN });
+      reset({ height: undefined, chest: undefined, waist: undefined, hips: undefined });
       save.reset();
       queryClient.setQueryData(queryKey, { measurements: null });
     },
@@ -45,10 +46,10 @@ export function MeasurementsForm({ audience, initial, queryKey }: Props) {
             key={name}
             label={label}
             hint={hint}
-            type="number"
             inputMode="numeric"
+            autoComplete="off"
             error={formState.errors[name]?.message}
-            {...register(name, { valueAsNumber: true })}
+            {...register(name, { setValueAs: (text) => numberFrom(String(text ?? '')) })}
           />
         ))}
       </div>

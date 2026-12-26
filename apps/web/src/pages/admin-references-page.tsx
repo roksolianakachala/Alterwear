@@ -5,9 +5,9 @@ import { referencesOptions, useAdminChange } from '@/entities/admin/admin-querie
 import { plural } from '@/shared/lib/format';
 import { translate } from '@/shared/i18n/translate';
 import { usePageTitle } from '@/shared/lib/use-page-title';
-import { fieldErrors } from '@/shared/lib/zod-errors';
+import { useFormCheck } from '@/shared/lib/use-form-check';
 import { Button } from '@/shared/ui/button';
-import { Field, inputClass } from '@/shared/ui/field';
+import { Field, SelectField } from '@/shared/ui/field';
 import { Loaded } from '@/shared/ui/loaded';
 
 export function AdminReferencesPage() {
@@ -58,26 +58,25 @@ function Themes({ themes }: { themes: References['themes'] }) {
 
 function ThemeForm({ theme, onClose }: { theme?: References['themes'][number]; onClose: () => void }) {
   const [values, setValues] = useState({ name: theme?.name ?? '', description: theme?.description ?? '' });
-  const [errors, setErrors] = useState<Record<string, string | undefined>>({});
+  const check = useFormCheck(themeInputSchema, values);
   const save = useAdminChange(onClose);
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    const parsed = themeInputSchema.safeParse(values);
-    setErrors(fieldErrors(parsed.error));
-    if (parsed.success)
-      save.mutate({ path: theme ? `/themes/${theme.id}` : '/themes', method: theme ? 'PUT' : 'POST', body: parsed.data });
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    const body = check.submit(event);
+    if (body) save.mutate({ path: theme ? `/themes/${theme.id}` : '/themes', method: theme ? 'PUT' : 'POST', body });
   };
   return (
-    <form onSubmit={submit} noValidate className={formClass}>
+    <form onSubmit={submit} onBlur={check.onBlur} noValidate className={formClass}>
       <Field
         label="Назва"
-        error={errors.name}
+        name="name"
+        error={check.errors.name}
         value={values.name}
         onChange={(event) => setValues({ ...values, name: event.target.value })}
       />
       <Field
         label="Опис"
-        error={errors.description}
+        name="description"
+        error={check.errors.description}
         value={values.description}
         onChange={(event) => setValues({ ...values, description: event.target.value })}
       />
@@ -115,26 +114,25 @@ function Components({ components }: { components: References['components'] }) {
 
 function ComponentForm({ component, onClose }: { component?: References['components'][number]; onClose: () => void }) {
   const [name, setName] = useState(component?.name ?? '');
-  const [error, setError] = useState<string>();
+  const check = useFormCheck(componentInputSchema, { name });
   const save = useAdminChange(onClose);
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    const parsed = componentInputSchema.safeParse({ name });
-    setError(parsed.error?.issues[0]?.message);
-    if (parsed.success) {
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    const body = check.submit(event);
+    if (body) {
       save.mutate({
         path: component ? `/components/${component.id}` : '/components',
         method: component ? 'PUT' : 'POST',
-        body: parsed.data,
+        body,
       });
     }
   };
   return (
-    <form onSubmit={submit} noValidate className={formClass}>
+    <form onSubmit={submit} onBlur={check.onBlur} noValidate className={formClass}>
       <Field
         label="Назва"
         placeholder="Наприклад, капелюх"
-        error={error}
+        name="name"
+        error={check.errors.name}
         value={name}
         onChange={(event) => setName(event.target.value)}
       />
@@ -166,64 +164,62 @@ function Rules({ references: { rules, components } }: { references: References }
 
 function RuleForm({ components, onClose }: { components: References['components']; onClose: () => void }) {
   const [values, setValues] = useState({ firstTypeId: 0, firstColor: '', secondTypeId: 0, secondColor: '', reason: '' });
-  const [errors, setErrors] = useState<Record<string, string | undefined>>({});
+  const check = useFormCheck(ruleInputSchema, {
+    ...values,
+    firstTypeId: values.firstTypeId || undefined,
+    secondTypeId: values.secondTypeId || undefined,
+    firstColor: values.firstColor || undefined,
+    secondColor: values.secondColor || undefined,
+  });
+  const { errors } = check;
   const save = useAdminChange(onClose);
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    const parsed = ruleInputSchema.safeParse(values);
-    setErrors(fieldErrors(parsed.error));
-    if (parsed.success) save.mutate({ path: '/rules', method: 'POST', body: parsed.data });
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    const body = check.submit(event);
+    if (body) save.mutate({ path: '/rules', method: 'POST', body });
   };
   const choice = (label: string, typeKey: 'firstTypeId' | 'secondTypeId', colorKey: 'firstColor' | 'secondColor') => {
     const component = components.find(({ id }) => id === values[typeKey]);
-    const hasError = errors[typeKey] ?? errors[colorKey];
     return (
       <div className="grid gap-3 sm:grid-cols-2">
-        <label>
-          <span className="mb-1.5 block text-sm font-semibold">{label}</span>
-          <select
-            className={inputClass}
-            value={values[typeKey]}
-            onChange={(event) => setValues({ ...values, [typeKey]: Number(event.target.value), [colorKey]: '' })}
-          >
-            <option value={0}>Виберіть</option>
-            {components
-              .filter(({ colors }) => colors.length > 0)
-              .map(({ id, name }) => (
-                <option key={id} value={id}>
-                  {name}
-                </option>
-              ))}
-          </select>
-        </label>
-        <label>
-          <span className="mb-1.5 block text-sm font-semibold">Колір</span>
-          <select
-            className={inputClass}
-            value={values[colorKey]}
-            onChange={(event) => setValues({ ...values, [colorKey]: event.target.value })}
-          >
-            <option value="">Виберіть</option>
-            {component?.colors.map((color) => (
-              <option key={color}>{color}</option>
+        <SelectField
+          label={label}
+          name={typeKey}
+          error={errors[typeKey]}
+          value={String(values[typeKey])}
+          onChange={(id) => setValues({ ...values, [typeKey]: Number(id), [colorKey]: '' })}
+        >
+          <option value={0}>Виберіть</option>
+          {components
+            .filter(({ colors }) => colors.length > 0)
+            .map(({ id, name }) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
             ))}
-          </select>
-        </label>
-        {hasError && (
-          <p className="text-sm text-accent sm:col-span-2">
-            {errors.secondTypeId?.includes('різні') ? errors.secondTypeId : 'Виберіть річ і колір'}
-          </p>
-        )}
+        </SelectField>
+        <SelectField
+          label="Колір"
+          name={colorKey}
+          error={errors[colorKey] && 'Виберіть колір'}
+          value={values[colorKey]}
+          onChange={(color) => setValues({ ...values, [colorKey]: color })}
+        >
+          <option value="">Виберіть</option>
+          {component?.colors.map((color) => (
+            <option key={color}>{color}</option>
+          ))}
+        </SelectField>
       </div>
     );
   };
   return (
-    <form onSubmit={submit} noValidate className={formClass}>
+    <form onSubmit={submit} onBlur={check.onBlur} noValidate className={formClass}>
       {choice('Перша річ', 'firstTypeId', 'firstColor')}
       {choice('Друга річ', 'secondTypeId', 'secondColor')}
       <Field
         label="Пояснення для клієнта"
         placeholder="Наприклад, срібло губиться поруч із золотом"
+        name="reason"
         error={errors.reason}
         value={values.reason}
         onChange={(event) => setValues({ ...values, reason: event.target.value })}

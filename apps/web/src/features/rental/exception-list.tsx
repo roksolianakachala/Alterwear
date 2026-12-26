@@ -6,6 +6,7 @@ import { Checks } from '@/entities/booking/checks';
 import { managerKey } from '@/entities/booking/manager-queries';
 import { api } from '@/shared/api/http';
 import { formatDate, formatDateTime } from '@/shared/lib/format';
+import { useFormCheck } from '@/shared/lib/use-form-check';
 import { Button } from '@/shared/ui/button';
 import { Field } from '@/shared/ui/field';
 
@@ -67,25 +68,24 @@ function ExceptionCard({ item }: { item: RentalException }) {
 function ResolveForm({ id, onClose }: { id: number; onClose: () => void }) {
   const queryClient = useQueryClient();
   const [resolution, setResolution] = useState('');
-  const [error, setError] = useState<string>();
+  const check = useFormCheck(resolutionSchema, { resolution });
   const resolve = useMutation({
     mutationFn: (body: object) => api<void>(`/manager/exceptions/${id}/resolve`, { method: 'POST', body }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: managerKey }),
   });
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    const parsed = resolutionSchema.safeParse({ resolution });
-    setError(parsed.error?.issues[0]?.message);
-    if (parsed.success) resolve.mutate(parsed.data);
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    const body = check.submit(event);
+    if (body) resolve.mutate(body);
   };
   return (
-    <form onSubmit={submit} className="mt-4 max-w-xl space-y-3">
+    <form onSubmit={submit} onBlur={check.onBlur} noValidate className="mt-4 max-w-xl space-y-3">
       <Field
         label="Що ви зробили"
         hint="Пояснення збережеться в журналі"
         maxLength={300}
         value={resolution}
-        error={error ?? resolve.error?.message}
+        name="resolution"
+        error={check.errors.resolution ?? resolve.error?.message}
         onChange={(event) => setResolution(event.target.value)}
       />
       <div className="flex flex-wrap gap-3">

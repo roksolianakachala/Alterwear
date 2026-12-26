@@ -1,4 +1,5 @@
 import {
+  numberFrom,
   returnRequestSchema,
   type KitItem,
   type ManagerBookingDetails,
@@ -11,6 +12,7 @@ import { describeItem } from '@/entities/booking/item-text';
 import { MethodSelect } from '@/entities/booking/payment-text';
 import { api } from '@/shared/api/http';
 import { formatPrice, plural } from '@/shared/lib/format';
+import { useFormCheck } from '@/shared/lib/use-form-check';
 import { Button } from '@/shared/ui/button';
 import { CodeScanner } from '@/shared/ui/code-scanner';
 import { Field, inputClass } from '@/shared/ui/field';
@@ -18,7 +20,8 @@ import { Field, inputClass } from '@/shared/ui/field';
 /** Порожній стан: річ ще не оглянули. */
 type Report = { state: '' | 'ok' | 'damaged' | 'lost'; note: string; charge: string };
 const UNCHECKED: Report = { state: '', note: '', charge: '' };
-const toKopecks = (hryvnias: string) => Math.round(Number(hryvnias || 0) * 100);
+/** Порожнє поле: нічого не утримуємо. NaN: ввели не суму. */
+const toKopecks = (hryvnias: string) => Math.round((numberFrom(hryvnias) ?? 0) * 100);
 
 type Props = { booking: ManagerBookingDetails; onDone: (booking: ManagerBookingDetails) => void };
 
@@ -51,7 +54,12 @@ export function ReturnForm({ booking, onDone }: Props) {
     setError(item ? undefined : `Річ ${code} не з цієї броні`);
     if (item && reportOf(item).state === '') change(item, { state: 'ok' });
   };
-  const withheld = request.items.reduce((sum, item) => sum + (item.charge ?? 0), request.lateFee);
+  const check = useFormCheck(returnRequestSchema, request);
+  // Поки в полі помилка, його суму не рахуємо.
+  const withheld = [request.lateFee, ...request.items.map((item) => item.charge ?? 0)].reduce(
+    (sum, amount) => (amount > 0 ? sum + amount : sum),
+    0,
+  );
   const refund = deposit - withheld;
   /** Із доплатою за продовження, якщо її ще не взяли. Від'ємне: гроші бере прокат. */
   const total = refund - rentDue;
@@ -60,17 +68,18 @@ export function ReturnForm({ booking, onDone }: Props) {
     mutationFn: (body: ReturnRequest) => api<ManagerBookingDetails>(`/bookings/${id}/return`, { method: 'POST', body }),
     onSuccess: onDone,
   });
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    const parsed = returnRequestSchema.safeParse(request);
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    const body = check.submit(event);
     const message =
       unchecked.length > 0
         ? `Ще не перевірено: ${unchecked.map(({ name }) => name).join(', ')}`
         : refund < 0
-          ? 'Утримати можна не більше за заставу'
-          : parsed.error?.issues[0]?.message;
+          ? `Утримати можна не більше за заставу: ${formatPrice(deposit)}`
+          : body
+            ? undefined
+            : 'Перевірте позначені поля';
     setError(message);
-    if (parsed.success && !message) accept.mutate(parsed.data);
+    if (body && !message) accept.mutate(body);
   };
 
   return (
@@ -80,9 +89,9 @@ export function ReturnForm({ booking, onDone }: Props) {
       <div className="mt-4">
         <CodeScanner onCode={scan} />
       </div>
-      <form onSubmit={submit} noValidate>
+      <form onSubmit={submit} onBlur={check.onBlur} noValidate>
         <ul className="mt-4 divide-y divide-line border-y border-line">
-          {items.map((item) => {
+          {items.map((item, index) => {
             const report = reportOf(item);
             return (
               <li key={item.id} className="py-4">
@@ -107,15 +116,19 @@ export function ReturnForm({ booking, onDone }: Props) {
                   <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_10rem]">
                     <Field
                       label={report.state === 'lost' ? 'Примітка' : 'Що пошкоджено'}
+                      name={`items.${index}.note`}
+                      error={check.errors[`items.${index}.note`]}
                       maxLength={300}
                       value={report.note}
                       onChange={(event) => change(item, { note: event.target.value })}
                     />
                     <Field
                       label="Утримати, грн"
-                      type="number"
+                      name={`items.${index}.charge`}
+                      error={check.errors[`items.${index}.charge`]}
                       inputMode="decimal"
-                      min={0}
+                      autoComplete="off"
+                      maxLength={12}
                       value={report.charge}
                       onChange={(event) => change(item, { charge: event.target.value })}
                     />
@@ -130,9 +143,11 @@ export function ReturnForm({ booking, onDone }: Props) {
             <Field
               label={`Запізнення на ${plural(daysOverdue, 'день', 'дні', 'днів')}, грн`}
               hint="Пораховано за правилами прокату, можна змінити"
-              type="number"
+              name="lateFee"
+              error={check.errors.lateFee}
               inputMode="decimal"
-              min={0}
+              autoComplete="off"
+              maxLength={12}
               value={lateFee}
               onChange={(event) => setLateFee(event.target.value)}
             />

@@ -1,4 +1,5 @@
-import { useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
+import { useId, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
+import { inputClass } from './field';
 
 /** Межі світлоти в палітрі, у відсотках. На самих краях відтінку вже не видно. */
 const LIGHTEST = 92;
@@ -54,6 +55,8 @@ export function ColorCurtain({ value, valueText, onDraft, onChange, isPrecise = 
   // Код не пам'ятає відтінку сірого кольору, тому останнє вибране місце тримаємо окремо.
   const [last, setLast] = useState<{ spot: Spot; hex: string }>();
   const [text, setText] = useState<string>();
+  const [codeError, setCodeError] = useState(false);
+  const errorId = useId();
 
   const spot = draft ?? (last?.hex === value ? last.spot : value ? toSpot(value) : undefined);
   const shown = draft ? toHex(draft) : value;
@@ -64,6 +67,8 @@ export function ColorCurtain({ value, valueText, onDraft, onChange, isPrecise = 
     return next;
   };
   const commit = (next: Spot) => {
+    setText(undefined);
+    setCodeError(false);
     const hex = toHex(next);
     setLast({ spot: next, hex });
     setDraft(undefined);
@@ -184,8 +189,8 @@ export function ColorCurtain({ value, valueText, onDraft, onChange, isPrecise = 
           <label className="block text-sm">
             <span className="mb-1.5 block font-semibold">Код кольору</span>
             <input
-              className="plaque min-h-11 w-full px-3.5 text-base"
-              maxLength={7}
+              className={inputClass}
+              maxLength={9}
               spellCheck={false}
               autoComplete="off"
               placeholder="#8a2be2"
@@ -193,11 +198,25 @@ export function ColorCurtain({ value, valueText, onDraft, onChange, isPrecise = 
               onChange={(event) => {
                 const typed = event.target.value.trim().toLowerCase();
                 setText(typed);
-                if (/^#?[0-9a-f]{6}$/.test(typed)) onChange(typed.startsWith('#') ? typed : `#${typed}`);
+                const isCode = /^#?[0-9a-f]{6}$/.test(typed);
+                if (isCode || typed === '') setCodeError(false);
+                if (isCode) onChange(typed.startsWith('#') ? typed : `#${typed}`);
               }}
-              onBlur={() => setText(undefined)}
+              aria-invalid={codeError}
+              aria-describedby={codeError ? errorId : undefined}
+              // Неправильний код лишається в полі, щоб його можна було виправити.
+              onBlur={() => {
+                const isWrong = Boolean(text) && !/^#?[0-9a-f]{6}$/.test(text ?? '');
+                setCodeError(isWrong);
+                if (!isWrong) setText(undefined);
+              }}
             />
           </label>
+          {codeError && (
+            <p id={errorId} role="alert" className="col-span-2 text-sm text-accent">
+              Код кольору: # і шість знаків, цифри або літери від a до f. Наприклад, #8a2be2.
+            </p>
+          )}
         </div>
       )}
     </div>

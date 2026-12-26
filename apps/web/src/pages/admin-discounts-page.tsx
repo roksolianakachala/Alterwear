@@ -1,7 +1,8 @@
-import { discountsSchema, type Discount } from '@alterwear/shared';
+import { discountsSchema, numberFrom, type Discount } from '@alterwear/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { referencesOptions, useAdminChange } from '@/entities/admin/admin-queries';
+import { useFormCheck } from '@/shared/lib/use-form-check';
 import { usePageTitle } from '@/shared/lib/use-page-title';
 import { Button } from '@/shared/ui/button';
 import { Field } from '@/shared/ui/field';
@@ -27,7 +28,10 @@ const toRows = (discounts: Discount[]): Row[] =>
 
 function DiscountsForm({ saved }: { saved: Discount[] }) {
   const [rows, setRows] = useState(() => toRows(saved));
-  const [error, setError] = useState<string>();
+  const check = useFormCheck(
+    discountsSchema,
+    rows.map(({ fromDays, percent }) => ({ fromDays: numberFrom(fromDays), percent: numberFrom(percent) })),
+  );
   const save = useAdminChange();
   const change = (next: Row[]) => {
     setRows(next);
@@ -35,36 +39,37 @@ function DiscountsForm({ saved }: { saved: Discount[] }) {
   };
   const update = (key: number, changes: Partial<Row>) =>
     change(rows.map((row) => (row.key === key ? { ...row, ...changes } : row)));
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    const numberOf = (text: string) => (text.trim() === '' ? NaN : Number(text));
-    const parsed = discountsSchema.safeParse(
-      rows.map(({ fromDays, percent }) => ({ fromDays: numberOf(fromDays), percent: numberOf(percent) })),
-    );
-    setError(parsed.error?.issues[0]?.message);
-    if (parsed.success) save.mutate({ path: '/discounts', method: 'PUT', body: parsed.data });
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    const body = check.submit(event);
+    if (body) save.mutate({ path: '/discounts', method: 'PUT', body });
   };
-  const message = error ?? save.error?.message;
+  const message = check.errors.form ?? save.error?.message ?? (check.hasErrors ? 'Перевірте позначені поля' : undefined);
   return (
-    <form onSubmit={submit} noValidate className="space-y-4">
+    <form onSubmit={submit} onBlur={check.onBlur} noValidate className="space-y-4">
       {rows.length === 0 && <p>Знижок немає, ціна за кожну добу однакова.</p>}
-      {rows.map((row) => (
-        <div key={row.key} className="grid grid-cols-[1fr_1fr_auto] items-end gap-3">
+      {rows.map((row, index) => (
+        <div key={row.key} className="grid grid-cols-[1fr_1fr_auto] items-start gap-3">
           <Field
             label="Від скількох діб"
-            type="number"
+            name={`${index}.fromDays`}
+            inputMode="numeric"
+            maxLength={3}
+            error={check.errors[`${index}.fromDays`]}
             value={row.fromDays}
             onChange={(event) => update(row.key, { fromDays: event.target.value })}
           />
           <Field
             label="Знижка, %"
-            type="number"
+            name={`${index}.percent`}
+            inputMode="numeric"
+            maxLength={3}
+            error={check.errors[`${index}.percent`]}
             value={row.percent}
             onChange={(event) => update(row.key, { percent: event.target.value })}
           />
           <button
             type="button"
-            className="min-h-11 font-semibold text-accent hover:underline"
+            className="mt-6.5 min-h-11 font-semibold text-accent hover:underline"
             onClick={() => change(rows.filter(({ key }) => key !== row.key))}
           >
             Прибрати

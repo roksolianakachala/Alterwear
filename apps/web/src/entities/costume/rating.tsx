@@ -38,7 +38,9 @@ export function RatingLine({ rating, count }: { rating: number | null; count: nu
   );
 }
 
-export function StarPicker({ value, onChange }: { value: number; onChange: (value: number) => void }) {
+type PickerProps = { value: number; error?: string; onChange: (value: number) => void };
+
+export function StarPicker({ value, error, onChange }: PickerProps) {
   return (
     <fieldset>
       <legend className="mb-1 text-sm font-semibold">Оцінка</legend>
@@ -48,7 +50,14 @@ export function StarPicker({ value, onChange }: { value: number; onChange: (valu
             key={star}
             className="grid size-11 cursor-pointer place-items-center rounded-full text-accent has-focus-visible:outline-2"
           >
-            <input type="radio" name="rating" className="sr-only" checked={value === star} onChange={() => onChange(star)} />
+            <input
+              type="radio"
+              name="rating"
+              className="sr-only"
+              aria-invalid={Boolean(error)}
+              checked={value === star}
+              onChange={() => onChange(star)}
+            />
             <span className="sr-only">{star} з 5</span>
             <svg
               viewBox="0 0 24 24"
@@ -63,6 +72,11 @@ export function StarPicker({ value, onChange }: { value: number; onChange: (valu
           </label>
         ))}
       </div>
+      {error && (
+        <p role="alert" className="text-sm text-accent">
+          {error}
+        </p>
+      )}
     </fieldset>
   );
 }

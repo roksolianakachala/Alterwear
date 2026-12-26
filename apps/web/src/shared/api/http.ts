@@ -45,9 +45,18 @@ async function request<T>(path: string, init: RequestOptions, body?: BodyInit, c
   }
   if (!response.ok) {
     const details = (await response.json().catch(() => null)) as Record<string, unknown> | null;
-    const message = response.status < 500 && typeof details?.message === 'string' ? details.message : null;
-    throw new ApiError(response.status, message ?? 'Сервер не зміг відповісти. Спробуйте ще раз за хвилину.', details ?? {});
+    throw new ApiError(response.status, errorText(response.status, details), details ?? {});
   }
   // 204: сервер виконав дію, і відповідати йому нічим.
   return (response.status === 204 ? undefined : await response.json()) as T;
+}
+
+/** Пояснення для людини. Технічні повідомлення сервера англійською не показуємо. */
+function errorText(status: number, details: Record<string, unknown> | null): string {
+  if (status === 413) return 'Файл завеликий. Виберіть менший.';
+  if (status === 429) return 'Забагато запитів за короткий час. Зачекайте хвилину й спробуйте ще раз.';
+  if (status >= 500) return 'Сервер не зміг відповісти. Спробуйте ще раз за хвилину.';
+  const issue = Array.isArray(details?.issues) ? (details.issues[0] as { message?: unknown } | undefined)?.message : undefined;
+  const message = issue ?? details?.message;
+  return typeof message === 'string' && /[а-яіїєґ]/i.test(message) ? message : 'Перевірте введені дані';
 }

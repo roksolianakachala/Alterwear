@@ -40,6 +40,7 @@ export function BookingPage() {
   const options = bookingOptions(userId, id);
   const { data: booking, error, refetch } = useQuery(options);
   const [hasAgreed, setHasAgreed] = useState(false);
+  const [isAgreementMissed, setIsAgreementMissed] = useState(false);
   usePageTitle(`Бронь №${id}`);
 
   const showUpdated = (updated: Booking) => {
@@ -112,7 +113,7 @@ export function BookingPage() {
             <p className="text-muted">Комплект тримаємо для вас ще</p>
             <HoldCountdown key={booking.id} secondsLeft={booking.holdSecondsLeft} onExpire={reload} />
           </div>
-          <Button disabled={action.isPending || !hasAgreed} onClick={() => action.mutate('confirm')}>
+          <Button disabled={action.isPending} onClick={() => (hasAgreed ? action.mutate('confirm') : setIsAgreementMissed(true))}>
             {action.isPending && action.variables === 'confirm' ? 'Перевіряємо речі…' : 'Підтвердити бронь'}
           </Button>
           <label className="flex w-full cursor-pointer items-start gap-3 border-t border-line pt-5">
@@ -120,11 +121,20 @@ export function BookingPage() {
               type="checkbox"
               className="mt-1 size-5 shrink-0 accent-accent"
               checked={hasAgreed}
-              onChange={(event) => setHasAgreed(event.target.checked)}
+              aria-invalid={isAgreementMissed}
+              onChange={(event) => {
+                setHasAgreed(event.target.checked);
+                setIsAgreementMissed(false);
+              }}
             />
             <span>
               Погоджуюся з умовами: застава {formatPrice(booking.deposit)} повертається після огляду, за пошкодження й запізнення
               прокат може утримати її частину. {cancelTermsText(booking.cancelTerms)}
+              {isAgreementMissed && (
+                <span role="alert" className="mt-1 block text-sm text-accent">
+                  Поставте позначку, що погоджуєтеся з умовами
+                </span>
+              )}
             </span>
           </label>
         </section>

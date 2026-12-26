@@ -1,4 +1,5 @@
 import { useMutation } from '@tanstack/react-query';
+import { useState } from 'react';
 import { fileUrl } from '@/entities/costume/models';
 import { uploadImage } from '@/shared/lib/upload-image';
 
@@ -9,7 +10,8 @@ export function PhotosField({ photos, max, path, error, onChange }: Props) {
     mutationFn: (files: File[]) => Promise.all(files.map((file) => uploadImage(file, path))),
     onSuccess: (urls) => onChange([...photos, ...urls]),
   });
-  const message = error ?? upload.error?.message;
+  const [isOver, setIsOver] = useState(false);
+  const message = error ?? upload.error?.message ?? (isOver ? `Можна додати не більше ${max} фото, зайві пропущено` : undefined);
   return (
     <>
       <ul className="mb-3 flex flex-wrap gap-4 empty:hidden">
@@ -36,7 +38,9 @@ export function PhotosField({ photos, max, path, error, onChange }: Props) {
             className="sr-only"
             disabled={upload.isPending}
             onChange={(event) => {
-              const files = [...(event.target.files ?? [])].slice(0, max - photos.length);
+              const chosen = [...(event.target.files ?? [])];
+              const files = chosen.slice(0, max - photos.length);
+              setIsOver(files.length < chosen.length);
               event.target.value = '';
               if (files.length > 0) upload.mutate(files);
             }}

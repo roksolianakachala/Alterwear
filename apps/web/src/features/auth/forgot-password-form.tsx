@@ -1,5 +1,7 @@
+import { forgotPasswordSchema } from '@alterwear/shared';
 import { useState, type FormEvent } from 'react';
 import { supabase } from '@/shared/api/supabase';
+import { useFormCheck } from '@/shared/lib/use-form-check';
 import { Button } from '@/shared/ui/button';
 import { Field } from '@/shared/ui/field';
 import { authErrorText } from './auth-errors';
@@ -9,11 +11,13 @@ export function ForgotPasswordForm() {
   const [state, setState] = useState<'idle' | 'sending' | 'sent'>('idle');
   const [error, setError] = useState<string>();
 
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
+  const check = useFormCheck(forgotPasswordSchema, { email });
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    const values = check.submit(event);
+    if (!values) return;
     if (!supabase) return setError('Вхід ще не налаштовано.');
     setState('sending');
-    const result = await supabase.auth.resetPasswordForEmail(email.trim(), {
+    const result = await supabase.auth.resetPasswordForEmail(values.email, {
       redirectTo: `${window.location.origin}/new-password`,
     });
     setError(result.error ? authErrorText(result.error) : undefined);
@@ -29,15 +33,18 @@ export function ForgotPasswordForm() {
     );
   }
   return (
-    <form onSubmit={submit} className="space-y-5">
+    <form onSubmit={submit} onBlur={check.onBlur} noValidate className="space-y-5">
       <Field
         label="Пошта"
         type="email"
         autoComplete="email"
-        required
-        error={error}
+        name="email"
+        error={check.errors.email ?? error}
         value={email}
-        onChange={(event) => setEmail(event.target.value)}
+        onChange={(event) => {
+          setEmail(event.target.value);
+          setError(undefined);
+        }}
       />
       <Button type="submit" disabled={state === 'sending'} className="w-full">
         Надіслати лист

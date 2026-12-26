@@ -1,10 +1,11 @@
-import type { Booking } from '@alterwear/shared';
+import { reviewRequestSchema, type Booking } from '@alterwear/shared';
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Stars, StarPicker } from '@/entities/costume/rating';
 import { api } from '@/shared/api/http';
+import { useFormCheck } from '@/shared/lib/use-form-check';
 import { Button } from '@/shared/ui/button';
-import { inputClass } from '@/shared/ui/field';
+import { TextArea } from '@/shared/ui/field';
 
 const states = {
   pending: 'Дякуємо! Відгук з’явиться на сторінці костюма після перевірки.',
@@ -17,6 +18,7 @@ export function ReviewForm({ booking, onSaved }: { booking: Booking; onSaved: (b
   const [isEditing, setIsEditing] = useState(review === null);
   const [rating, setRating] = useState(review?.rating ?? 0);
   const [text, setText] = useState(review?.text ?? '');
+  const check = useFormCheck(reviewRequestSchema, { rating, text });
   const save = useMutation({
     mutationFn: () => api<Booking>(`/bookings/${booking.id}/review`, { method: 'PUT', body: { rating, text } }),
     onSuccess: (updated) => {
@@ -31,29 +33,28 @@ export function ReviewForm({ booking, onSaved }: { booking: Booking; onSaved: (b
       {isEditing ? (
         <form
           className="mt-4 space-y-4"
+          noValidate
           onSubmit={(event) => {
-            event.preventDefault();
-            save.mutate();
+            if (check.submit(event)) save.mutate();
           }}
         >
-          <StarPicker value={rating} onChange={setRating} />
-          <label className="block">
-            <span className="mb-1.5 block text-sm font-semibold">Відгук, за бажанням</span>
-            <textarea
-              rows={4}
-              maxLength={1000}
-              className={`${inputClass} py-2.5`}
-              placeholder="Як сидів костюм, що сподобалося"
-              value={text}
-              onChange={(event) => setText(event.target.value)}
-            />
-          </label>
+          <StarPicker value={rating} error={check.errors.rating} onChange={setRating} />
+          <TextArea
+            label="Відгук, за бажанням"
+            name="text"
+            rows={4}
+            maxLength={1000}
+            placeholder="Як сидів костюм, що сподобалося"
+            error={check.errors.text}
+            value={text}
+            onChange={setText}
+          />
           {save.isError && (
             <p role="alert" className="text-accent">
               {save.error.message}
             </p>
           )}
-          <Button type="submit" disabled={rating === 0 || save.isPending}>
+          <Button type="submit" disabled={save.isPending}>
             Надіслати відгук
           </Button>
         </form>

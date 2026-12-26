@@ -14,7 +14,7 @@ export function SaveLook({ look, title }: { look: Omit<SavedLookRequest, 'name'>
   const queryClient = useQueryClient();
   const [name, setName] = useState('');
   const save = useMutation({
-    mutationFn: () => api<void>('/me/looks', { method: 'POST', body: { ...look, name: name.trim() || title } }),
+    mutationFn: () => api<void>('/me/looks', { method: 'POST', body: { ...look, name: name.trim() || title.slice(0, 60) } }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: looksOptions(userId).queryKey }),
   });
 
@@ -56,7 +56,7 @@ export function SaveLook({ look, title }: { look: Omit<SavedLookRequest, 'name'>
         </Button>
       </div>
       <p role="status" className={`mt-2 text-sm ${save.isError ? 'text-accent' : 'text-muted'}`}>
-        {save.isError && save.error.message}
+        {save.error?.message}
         {save.isSuccess && (
           <>
             Збережено.{' '}

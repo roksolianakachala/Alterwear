@@ -5,7 +5,7 @@ import { Link, useNavigate } from 'react-router';
 import { useAdminChange } from '@/entities/admin/admin-queries';
 import { modelOf, usePictureOf } from '@/entities/costume/models';
 import { uploadImage } from '@/shared/lib/upload-image';
-import { fieldErrors } from '@/shared/lib/zod-errors';
+import { useFormCheck } from '@/shared/lib/use-form-check';
 import { Button } from '@/shared/ui/button';
 import { Field, inputClass, SelectField, TextArea } from '@/shared/ui/field';
 import { MoneyField } from '@/shared/ui/money-field';
@@ -34,7 +34,8 @@ export function CostumeForm({ references, costume }: Props) {
   const pictureOf = usePictureOf();
   const navigate = useNavigate();
   const [values, setValues] = useState<CostumeInput>(costume ?? empty);
-  const [errors, setErrors] = useState<Record<string, string | undefined>>({});
+  const check = useFormCheck(costumeInputSchema, values);
+  const { errors } = check;
   const save = useAdminChange<{ id: number } | undefined>((created) => {
     if (created) void navigate(`/manager/costumes/${created.id}`, { replace: true });
   });
@@ -50,22 +51,25 @@ export function CostumeForm({ references, costume }: Props) {
     setValues({ ...values, ...changes });
     save.reset();
   };
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    const parsed = costumeInputSchema.safeParse(values);
-    setErrors(fieldErrors(parsed.error));
-    if (!parsed.success) return;
-    save.mutate({ path: costume ? `/costumes/${costume.id}` : '/costumes', method: costume ? 'PUT' : 'POST', body: parsed.data });
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    const body = check.submit(event);
+    if (body) save.mutate({ path: costume ? `/costumes/${costume.id}` : '/costumes', method: costume ? 'PUT' : 'POST', body });
   };
 
   const unused = references.components.filter(({ id }) => !values.components.some((item) => item.componentTypeId === id));
   const moveFirst = (url: string) => set({ images: [url, ...values.images.filter((item) => item !== url)] });
 
   return (
-    <form onSubmit={submit} noValidate className="mt-3 space-y-8">
+    <form onSubmit={submit} onBlur={check.onBlur} noValidate className="mt-3 space-y-8">
       <h1 className="text-5xl">{costume ? values.title || 'Костюм' : 'Новий костюм'}</h1>
       <div className="space-y-5">
-        <Field label="Назва" error={errors.title} value={values.title} onChange={(event) => set({ title: event.target.value })} />
+        <Field
+          label="Назва"
+          name="title"
+          error={errors.title}
+          value={values.title}
+          onChange={(event) => set({ title: event.target.value })}
+        />
         <SelectField label="Для кого" value={values.audience} onChange={(audience) => set({ audience: audience as Audience })}>
           <option value="adult">Для дорослого</option>
           <option value="child">Для дитини</option>
@@ -73,6 +77,7 @@ export function CostumeForm({ references, costume }: Props) {
         <TextArea
           label="Опис"
           rows={4}
+          name="description"
           error={errors.description}
           value={values.description}
           onChange={(description) => set({ description })}
@@ -81,12 +86,14 @@ export function CostumeForm({ references, costume }: Props) {
           <MoneyField
             label="Ціна за добу, грн"
             hint="Базова. Дорожчі варіанти речей додають різницю самі."
+            name="dailyPrice"
             error={errors.dailyPrice}
             value={values.dailyPrice}
             onChange={(dailyPrice) => set({ dailyPrice })}
           />
           <MoneyField
             label="Застава, грн"
+            name="deposit"
             error={errors.deposit}
             value={values.deposit}
             onChange={(deposit) => set({ deposit })}
@@ -95,6 +102,7 @@ export function CostumeForm({ references, costume }: Props) {
         <TextArea
           label="Умови прокату"
           rows={3}
+          name="rentalTerms"
           error={errors.rentalTerms}
           value={values.rentalTerms}
           onChange={(rentalTerms) => set({ rentalTerms })}
@@ -261,9 +269,8 @@ export function CostumeForm({ references, costume }: Props) {
         <Button type="submit" disabled={save.isPending || upload.isPending || model.isPending}>
           {costume ? 'Зберегти зміни' : 'Створити костюм'}
         </Button>
-        <p role="status" className={save.isError || Object.keys(errors).length > 0 ? 'text-accent' : 'text-muted'}>
-          {save.error?.message ??
-            (Object.keys(errors).length > 0 ? 'Перевірте позначені поля' : save.isSuccess ? 'Збережено' : '')}
+        <p role="status" className={save.isError || check.hasErrors ? 'text-accent' : 'text-muted'}>
+          {save.error?.message ?? (check.hasErrors ? 'Перевірте позначені поля' : save.isSuccess ? 'Збережено' : '')}
         </p>
       </div>
     </form>

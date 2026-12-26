@@ -3,6 +3,7 @@ import {
   ageOf,
   kyivDate,
   matchingRequestSchema,
+  numberFrom,
   sizesFor,
   type Audience,
   type MatchingRequest,
@@ -26,7 +27,7 @@ const measurementFields = [
 /** Найходовіший розмір, з якого починає список. */
 const USUAL = { adult: 'M', child: '116-122' } as const;
 
-const emptyMeasurements = { height: NaN, chest: NaN, waist: NaN, hips: NaN } satisfies Measurements;
+const emptyMeasurements = {} as Measurements;
 
 const labelClass = 'mb-1.5 block text-sm font-semibold';
 const checkboxClass = 'flex min-h-11 cursor-pointer items-center gap-3';
@@ -44,11 +45,12 @@ type Props = {
 
 /** Порожнє поле означає «не важливо», а не нуль. */
 const optionalText = { setValueAs: (value: string) => value || undefined };
-const optionalNumber = { setValueAs: (value: string | number | undefined) => (value ? Number(value) : undefined) };
+const number = { setValueAs: (text: string | number | undefined) => numberFrom(String(text ?? '')) };
 
 export function MatchingForm({ initial, savedMeasurements, themes, colors, isPending, onSubmit }: Props) {
   const { register, handleSubmit, formState, control, setValue, getValues } = useForm<FormValues, unknown, MatchingRequest>({
     resolver: zodResolver(matchingRequestSchema),
+    mode: 'onTouched',
     // Поля вибраного способу (мірки або розмір) зникають разом зі своїми значеннями.
     shouldUnregister: true,
     defaultValues: {
@@ -132,10 +134,10 @@ export function MatchingForm({ initial, savedMeasurements, themes, colors, isPen
               <Field
                 key={name}
                 label={label}
-                type="number"
                 inputMode="numeric"
+                autoComplete="off"
                 error={errors.measurements?.[name]?.message}
-                {...register(`measurements.${name}`, { valueAsNumber: true })}
+                {...register(`measurements.${name}`, number)}
               />
             ))}
           </div>
@@ -179,11 +181,10 @@ export function MatchingForm({ initial, savedMeasurements, themes, colors, isPen
           <Field
             label="Бюджет, грн"
             hint="За весь строк, без застави. Можна не вказувати."
-            type="number"
             inputMode="numeric"
-            min={1}
+            autoComplete="off"
             error={errors.budget?.message}
-            {...register('budget', optionalNumber)}
+            {...register('budget', number)}
           />
         </div>
         <div className="mt-3">

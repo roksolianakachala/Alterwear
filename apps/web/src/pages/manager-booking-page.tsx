@@ -1,4 +1,4 @@
-import { kyivDate, type BookingStatus, type KitItem, type ManagerBookingDetails } from '@alterwear/shared';
+import { clientReasonSchema, kyivDate, type BookingStatus, type KitItem, type ManagerBookingDetails } from '@alterwear/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
@@ -16,6 +16,7 @@ import { ReturnForm } from '@/features/rental/return-form';
 import { api } from '@/shared/api/http';
 import { formatDate, formatDateTime, formatPeriod, formatPrice, plural } from '@/shared/lib/format';
 import { usePageTitle } from '@/shared/lib/use-page-title';
+import { useFormCheck } from '@/shared/lib/use-form-check';
 import { Button } from '@/shared/ui/button';
 import { Field } from '@/shared/ui/field';
 import { Message } from '@/shared/ui/message';
@@ -281,24 +282,28 @@ export function ManagerBookingPage() {
 /** Клієнт побачить цю причину, а журнал її збереже. */
 function ReasonForm({ action, isPending, onSubmit, onClose }: ReasonFormProps) {
   const [reason, setReason] = useState('');
-  const isShort = reason.trim().length < 3;
+  const check = useFormCheck(clientReasonSchema, { reason });
   return (
     <form
       className="mt-5 max-w-xl space-y-3 panel p-5"
+      noValidate
+      onBlur={check.onBlur}
       onSubmit={(event) => {
-        event.preventDefault();
-        onSubmit(reason);
+        const body = check.submit(event);
+        if (body) onSubmit(body.reason);
       }}
     >
       <Field
         label="Причина для клієнта"
+        name="reason"
+        error={check.errors.reason}
         hint="Речі одразу стануть вільними, плату за скасування не беремо"
         maxLength={300}
         value={reason}
         onChange={(event) => setReason(event.target.value)}
       />
       <div className="flex flex-wrap gap-3">
-        <Button type="submit" disabled={isPending || isShort}>
+        <Button type="submit" disabled={isPending}>
           {action}
         </Button>
         <Button variant="secondary" onClick={onClose}>

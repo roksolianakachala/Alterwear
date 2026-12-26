@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { ITEM_CODE } from '@alterwear/shared';
+import { useEffect, useId, useRef, useState } from 'react';
 import { codeFrom } from '@/shared/lib/item-code';
 import { Button } from './button';
 import { inputClass } from './field';
@@ -9,6 +10,8 @@ type Props = { onCode: (code: string) => void };
 export function CodeScanner({ onCode }: Props) {
   const [text, setText] = useState('');
   const [isOpen, setIsOpen] = useState(false);
+  const [error, setError] = useState<string>();
+  const id = useId();
   return (
     <div>
       <form
@@ -16,7 +19,10 @@ export function CodeScanner({ onCode }: Props) {
         onSubmit={(event) => {
           event.preventDefault();
           const code = codeFrom(text);
-          if (code) onCode(code);
+          const isCode = ITEM_CODE.test(code);
+          setError(isCode ? undefined : code ? 'Код: літери, цифри й дефіс, від 2 до 20 символів' : 'Введіть код із бирки');
+          if (!isCode) return;
+          onCode(code);
           setText('');
         }}
       >
@@ -25,9 +31,14 @@ export function CodeScanner({ onCode }: Props) {
           placeholder="Код із бирки"
           autoCapitalize="characters"
           autoComplete="off"
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? id : undefined}
           className={`${inputClass} min-w-0 flex-1 basis-40`}
           value={text}
-          onChange={(event) => setText(event.target.value)}
+          onChange={(event) => {
+            setText(event.target.value);
+            setError(undefined);
+          }}
         />
         <Button type="submit" variant="secondary">
           Додати
@@ -36,6 +47,11 @@ export function CodeScanner({ onCode }: Props) {
           {isOpen ? 'Закрити камеру' : 'Сканувати камерою'}
         </Button>
       </form>
+      {error && (
+        <p id={id} role="alert" className="mt-1.5 text-sm text-accent">
+          {error}
+        </p>
+      )}
       {isOpen && <Camera onCode={onCode} />}
     </div>
   );

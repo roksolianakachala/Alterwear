@@ -13,8 +13,9 @@ import { describeItem } from '@/entities/booking/item-text';
 import { useSession } from '@/entities/session/session';
 import { api } from '@/shared/api/http';
 import { formatDate, formatPrice, plural } from '@/shared/lib/format';
+import { useFormCheck } from '@/shared/lib/use-form-check';
 import { Button } from '@/shared/ui/button';
-import { Field, inputClass } from '@/shared/ui/field';
+import { Field, SelectField } from '@/shared/ui/field';
 import { priceDiffText } from './replacement-decision';
 
 type Props = { booking: Booking; onUpdated: (booking: Booking) => void };
@@ -101,19 +102,17 @@ export function ClientRequests({ booking, onUpdated }: Props) {
 
 type FormProps = { booking: Booking; onDone: (booking: Booking) => void; onClose: () => void };
 
-function useSend(bookingId: number, onDone: FormProps['onDone']) {
-  const [invalid, setInvalid] = useState<string>();
+function useSend(bookingId: number, onDone: FormProps['onDone'], body: object) {
+  const check = useFormCheck(newClientRequestSchema, body);
   const send = useMutation({
     mutationFn: (body: object) => api<Booking>(`/bookings/${bookingId}/requests`, { method: 'POST', body }),
     onSuccess: onDone,
   });
-  const submit = (body: object) => (event: FormEvent) => {
-    event.preventDefault();
-    const parsed = newClientRequestSchema.safeParse(body);
-    setInvalid(parsed.error?.issues[0]?.message);
-    if (parsed.success) send.mutate(parsed.data);
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    const request = check.submit(event);
+    if (request) send.mutate(request);
   };
-  return { submit, isPending: send.isPending, error: invalid ?? send.error?.message };
+  return { submit, onBlur: check.onBlur, errors: check.errors, isPending: send.isPending, error: send.error?.message };
 }
 
 function FormFooter({
@@ -152,7 +151,7 @@ function ExtensionForm({ booking, onDone, onClose }: FormProps) {
   const { userId } = useSession();
   const { autoExtendDays } = useRules();
   const [endDate, setEndDate] = useState('');
-  const { submit, isPending, error } = useSend(booking.id, onDone);
+  const { submit, onBlur, errors, isPending, error } = useSend(booking.id, onDone, { kind: 'extension', endDate });
   const options = useQuery({
     queryKey: ['me', userId, 'bookings', String(booking.id), 'extension'],
     queryFn: ({ signal }) => api<ExtensionOptions>(`/bookings/${booking.id}/extension`, { signal }),
@@ -172,23 +171,20 @@ function ExtensionForm({ booking, onDone, onClose }: FormProps) {
     );
   }
   return (
-    <form className={formClass} onSubmit={submit({ kind: 'extension', endDate })}>
-      <label className="block">
-        <span className="mb-1.5 block text-sm font-semibold">Повернути до</span>
-        <select className={inputClass} value={endDate} onChange={(event) => setEndDate(event.target.value)}>
-          <option value="">Виберіть день</option>
-          {options.data.map((option) => (
-            <option key={option.endDate} value={option.endDate}>
-              {formatDate(option.endDate)}, доплата {formatPrice(option.extraPrice)}
-            </option>
-          ))}
-        </select>
-        {options.data.length > autoExtendDays && (
-          <span className="mt-1.5 block text-sm text-muted">
-            До {plural(autoExtendDays, 'доби', 'діб', 'діб')} погоджуємо одразу, довше розглядає працівник прокату.
-          </span>
-        )}
-      </label>
+    <form className={formClass} onSubmit={submit} onBlur={onBlur} noValidate>
+      <SelectField label="Повернути до" name="endDate" error={errors.endDate} value={endDate} onChange={setEndDate}>
+        <option value="">Виберіть день</option>
+        {options.data.map((option) => (
+          <option key={option.endDate} value={option.endDate}>
+            {formatDate(option.endDate)}, доплата {formatPrice(option.extraPrice)}
+          </option>
+        ))}
+      </SelectField>
+      {options.data.length > autoExtendDays && (
+        <p className="text-sm text-muted">
+          До {plural(autoExtendDays, 'доби', 'діб', 'діб')} погоджуємо одразу, довше розглядає працівник прокату.
+        </p>
+      )}
       <FormFooter action="Продовжити" error={error} isPending={isPending} onClose={onClose} />
     </form>
   );
@@ -200,7 +196,6 @@ function ReplacementRequestForm({ booking, onDone, onClose }: FormProps) {
   const [itemId, setItemId] = useState<number>();
   const [newItemId, setNewItemId] = useState<number>();
   const [comment, setComment] = useState('');
-  const { submit, isPending, error } = useSend(booking.id, onDone);
   const options = useQuery({
     queryKey: ['me', userId, 'bookings', String(booking.id), 'replacements', itemId],
     queryFn: ({ signal }) => api<ReplacementOption[]>(`/bookings/${booking.id}/items/${itemId}/replacements`, { signal }),
@@ -208,8 +203,14 @@ function ReplacementRequestForm({ booking, onDone, onClose }: FormProps) {
     staleTime: 0,
   });
   const chosen = options.data?.find(({ id }) => id === newItemId);
+  const { submit, onBlur, errors, isPending, error } = useSend(booking.id, onDone, {
+    kind: 'replacement',
+    itemId,
+    newItemId: chosen?.id,
+    comment,
+  });
   return (
-    <form className={formClass} onSubmit={submit({ kind: 'replacement', itemId, newItemId: chosen?.id, comment })}>
+    <form className={formClass} onSubmit={submit} onBlur={onBlur} noValidate>
       <fieldset>
         <legend className="mb-1 text-sm font-semibold">Що замінити</legend>
         {booking.items.map((item) => (
@@ -249,10 +250,17 @@ function ReplacementRequestForm({ booking, onDone, onClose }: FormProps) {
         <Field
           label="Що не так або чого хочеться"
           placeholder="Наприклад, інший колір чи більший розмір"
+          name="comment"
+          error={errors.comment}
           maxLength={300}
           value={comment}
           onChange={(event) => setComment(event.target.value)}
         />
+      )}
+      {errors.itemId && (
+        <p role="alert" className="text-sm text-accent">
+          {errors.itemId}
+        </p>
       )}
       <FormFooter action={chosen ? 'Замінити' : 'Надіслати прохання'} error={error} isPending={isPending} onClose={onClose} />
     </form>
