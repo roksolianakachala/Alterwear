@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { currentTheme, useTheme } from '@/shared/lib/theme';
 import { ModelViewer } from './model-viewer';
 import { loadModel, withColors, type Look, type Model } from './models';
 import { createStage, type Stage } from './stage';
@@ -21,6 +22,7 @@ export default function CostumeModel({ source, colors, children }: Props) {
   const look = model && (colors ? withColors(model, colors) : (ownLook ?? model.look));
   const lookKey = JSON.stringify(look);
   const [zoom, setZoom] = useState(0);
+  const theme = useTheme();
   const [isReady, setIsReady] = useState(false);
 
   useEffect(() => {
@@ -41,7 +43,12 @@ export default function CostumeModel({ source, colors, children }: Props) {
     const isStill = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let created: Stage<Look>;
     try {
-      created = createStage(element, model.create(), { isStill, view: 'viewer', onReady: () => setIsReady(true) });
+      created = createStage(element, model.create(), {
+        isStill,
+        theme: currentTheme(),
+        view: 'viewer',
+        onReady: () => setIsReady(true),
+      });
     } catch {
       // Немає WebGL: лишається знімок костюма.
       return;
@@ -57,6 +64,7 @@ export default function CostumeModel({ source, colors, children }: Props) {
     if (lookKey) stage.current?.setLook(JSON.parse(lookKey) as Look);
   }, [lookKey, model]);
   useEffect(() => stage.current?.setZoom(zoom), [zoom]);
+  useEffect(() => stage.current?.setTheme(theme), [theme]);
 
   return (
     <div inert={!isReady}>

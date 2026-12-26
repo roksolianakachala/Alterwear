@@ -1,12 +1,13 @@
-import type { CostumeCard as Costume } from '@alterwear/shared';
+import { colorHex, type CostumeCard as Costume } from '@alterwear/shared';
 import { Link } from 'react-router';
 import { formatPrice } from '@/shared/lib/format';
 import { FavoriteButton } from './favorite-button';
-import { pictureOf } from './models';
+import { usePictureOf } from './models';
 import { NoPhoto } from './no-photo';
 import { RatingLine } from './rating';
 
 export function CostumeCard({ costume }: { costume: Costume }) {
+  const pictureOf = usePictureOf();
   return (
     <article className="tilt-area group relative">
       <div className="tilt relative">
@@ -33,6 +34,20 @@ export function CostumeCard({ costume }: { costume: Costume }) {
           {costume.title}
         </Link>
       </h3>
+      {costume.colors.length > 0 && (
+        <ul aria-label="Кольори" className="mt-2 flex flex-wrap gap-1.5">
+          {costume.colors.map((color) => (
+            <li
+              key={color}
+              title={color}
+              className="size-3.5 rounded-full border border-ink/25"
+              style={{ background: colorHex(color) }}
+            >
+              <span className="sr-only">{color}</span>
+            </li>
+          ))}
+        </ul>
+      )}
       <RatingLine rating={costume.rating} count={costume.reviewCount} />
       <p className="mt-0.5 text-sm text-muted">
         {costume.sizes.length > 0 ? `Розміри: ${costume.sizes.join(', ')}` : 'Зараз немає повного комплекту'}

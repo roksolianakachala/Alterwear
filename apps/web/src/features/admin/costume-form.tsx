@@ -3,7 +3,7 @@ import { useMutation } from '@tanstack/react-query';
 import { lazy, Suspense, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useAdminChange } from '@/entities/admin/admin-queries';
-import { modelOf, pictureOf } from '@/entities/costume/models';
+import { modelOf, usePictureOf } from '@/entities/costume/models';
 import { uploadImage } from '@/shared/lib/upload-image';
 import { fieldErrors } from '@/shared/lib/zod-errors';
 import { Button } from '@/shared/ui/button';
@@ -30,6 +30,7 @@ const empty: CostumeInput = {
 type Props = { references: References; costume?: AdminCostume };
 
 export function CostumeForm({ references, costume }: Props) {
+  const pictureOf = usePictureOf();
   const navigate = useNavigate();
   const [values, setValues] = useState<CostumeInput>(costume ?? empty);
   const [errors, setErrors] = useState<Record<string, string | undefined>>({});
@@ -136,9 +137,9 @@ export function CostumeForm({ references, costume }: Props) {
         </p>
         {values.modelUrl && (
           <div className="mb-4 max-w-sm">
-            <Suspense fallback={<div data-theme="dark" className="aspect-5/6 rounded-3xl bg-ground" />}>
+            <Suspense fallback={<div className="aspect-5/6 rounded-3xl bg-ground" />}>
               <CostumeModel key={values.modelUrl} source={values.modelUrl}>
-                <div data-theme="dark" className="aspect-5/6 rounded-3xl bg-ground" />
+                <div className="aspect-5/6 rounded-3xl bg-ground" />
               </CostumeModel>
             </Suspense>
             <SmallButton onClick={() => set({ modelUrl: null })}>Прибрати модель</SmallButton>

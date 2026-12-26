@@ -4,7 +4,7 @@ import { useCallback, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { cancelQuestion, cancelTermsText } from '@/entities/booking/cancel-terms';
 import { describeItem } from '@/entities/booking/item-text';
-import { pictureOf } from '@/entities/costume/models';
+import { usePictureOf } from '@/entities/costume/models';
 import { bookingOptions, bookingsOptions } from '@/entities/booking/queries';
 import { SettlementSummary } from '@/entities/booking/settlement-summary';
 import { StatusBadge } from '@/entities/booking/status-badge';
@@ -33,6 +33,7 @@ function rentStatus({ status, rentDue }: Booking) {
 }
 
 export function BookingPage() {
+  const pictureOf = usePictureOf();
   const { id = '' } = useParams();
   const { userId } = useSession();
   const queryClient = useQueryClient();

@@ -13,7 +13,7 @@ import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { AvailabilityCalendar, lastDayOf, monthOf } from '@/entities/booking/availability-calendar';
 import { availabilityOptions, periodCheckOptions } from '@/entities/booking/queries';
-import { pictureOf } from '@/entities/costume/models';
+import { usePictureOf } from '@/entities/costume/models';
 import { useRules } from '@/entities/rules/rules';
 import { formatDate, formatPeriod, formatPrice, plural } from '@/shared/lib/format';
 
@@ -150,6 +150,7 @@ type ResultProps = {
 };
 
 function PeriodResult({ size, result, period, onMove, onVariant }: ResultProps) {
+  const pictureOf = usePictureOf();
   const { status, parts, reasons, nearest, variants, costumes } = result;
   const length = rentalDays(period.from, period.to);
   const isExplained = parts.some((part) => part.status === status);

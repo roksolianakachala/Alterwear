@@ -56,7 +56,6 @@ export function Layout() {
       </a>
       <header
         // На головній шапка лежить просто на темній сцені.
-        data-theme={pathname === '/' ? 'dark' : undefined}
         className="relative z-10 mx-auto w-full max-w-7xl px-2 pt-3 pb-1.5 sm:px-4 print:hidden"
       >
         <div className="flex items-center justify-between gap-x-4 rounded-full border border-line/70 bg-surface/65 py-1.5 pr-2 pl-3 shadow-[0_1rem_2rem_-1.5rem_#000a] backdrop-blur-lg sm:px-4">

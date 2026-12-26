@@ -3,6 +3,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router';
 import { CostumeGrid, CostumeGridSkeleton } from '@/entities/costume/costume-grid';
 import { catalogOptions, themesOptions } from '@/entities/costume/queries';
+import { useTheme } from '@/shared/lib/theme';
 import { usePageTitle } from '@/shared/lib/use-page-title';
 import { buttonClass } from '@/shared/ui/button';
 import { Handwriting } from '@/shared/ui/handwriting';
@@ -54,6 +55,7 @@ const facts = [
 function Hero() {
   // Код сцени вантажимо одразу, щоб він був готовий вчасно.
   useEffect(() => void loadShowroom(), []);
+  const suffix = useTheme() === 'light' ? '-light' : '';
   const track = useRef<HTMLElement>(null);
   const [cloak, setCloak] = useState<CloakColor>('бордовий');
   const [mask, setMask] = useState<MaskColor>('золотий');
@@ -66,29 +68,29 @@ function Hero() {
   }, []);
 
   return (
-    <section ref={track} data-theme="dark" className="relative bg-ground -mt-(--header) ml-[calc(50%-50cqw)] w-[100cqw]">
+    <section ref={track} className="relative bg-ground -mt-(--header) ml-[calc(50%-50cqw)] w-[100cqw]">
       <div className="sticky top-0 h-svh overflow-hidden">
         {/* Готовий кадр тієї самої сцени: його видно одразу, поки жива тканина готується. */}
         <picture>
-          <source media="(min-aspect-ratio: 1/1) and (min-width: 40rem)" srcSet="/showroom/cloak-wide.webp" />
+          <source media="(min-aspect-ratio: 1/1) and (min-width: 40rem)" srcSet={`/showroom/cloak-wide${suffix}.webp`} />
           <img
-            src="/showroom/cloak-tall.webp"
+            src={`/showroom/cloak-tall${suffix}.webp`}
             alt=""
             fetchPriority="high"
             className="absolute top-0 left-1/2 h-full max-w-none -translate-x-1/2 wide:left-[70%]"
           />
         </picture>
         <Suspense fallback={null}>{isWritten && <Showroom cloak={cloak} mask={mask} track={track} />}</Suspense>
-        {['left-0 origin-left', 'right-0 origin-right'].map((side) => (
+        <div className="absolute inset-y-0 left-0 hidden w-3/5 bg-linear-to-r from-ground/75 to-transparent wide:block in-data-[theme=light]:from-ground/20" />
+        {['left-0 origin-left wide:[--gathered:0.03]', 'right-0 origin-right wide:[--gathered:0.05]'].map((side) => (
           <div
             key={side}
             aria-hidden="true"
             style={isOpening ? undefined : { animation: 'none' }}
-            className={`curtain curtain-half [--gathered:0] wide:[--gathered:0.07] ${side}`}
+            className={`curtain curtain-half [--gathered:0] ${side}`}
           />
         ))}
-        <div className="absolute inset-x-0 bottom-0 h-3/5 bg-linear-to-t from-ground via-ground/80 to-transparent wide:h-32 wide:via-transparent" />
-        <div className="absolute inset-y-0 left-0 hidden w-3/5 bg-linear-to-r from-ground/75 to-transparent wide:block" />
+        <div className="absolute inset-x-0 bottom-0 h-3/5 bg-linear-to-t from-ground via-ground/85 to-transparent wide:h-32 wide:via-transparent" />
       </div>
 
       <div className="relative -mt-[100svh]">

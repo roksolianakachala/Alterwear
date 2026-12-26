@@ -1,12 +1,13 @@
 import type { Match } from '@alterwear/shared';
 import { Link } from 'react-router';
 import { PriceSummary } from '@/features/booking/price-summary';
-import { pictureOf } from '@/entities/costume/models';
+import { usePictureOf } from '@/entities/costume/models';
 import { Button } from '@/shared/ui/button';
 
 type Props = { match: Match; action: string; isDisabled: boolean; error?: string; onBook: () => void };
 
 export function MatchCard({ match, action, isDisabled, error, onBook }: Props) {
+  const pictureOf = usePictureOf();
   const { costume, items, price, reasons, warnings } = match;
   return (
     <article className="grid gap-6 panel p-5 sm:grid-cols-[11rem_1fr] sm:p-7">

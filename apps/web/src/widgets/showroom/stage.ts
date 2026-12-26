@@ -2,147 +2,45 @@ import {
   ACESFilmicToneMapping,
   AdditiveBlending,
   BackSide,
-  BoxGeometry,
   BufferAttribute,
   BufferGeometry,
-  CanvasTexture,
   CircleGeometry,
   Color,
-  CylinderGeometry,
   DirectionalLight,
-  DoubleSide,
   Fog,
   Group,
   HemisphereLight,
   Mesh,
-  MeshBasicMaterial,
   MeshStandardMaterial,
   PCFShadowMap,
   PerspectiveCamera,
-  PlaneGeometry,
   PMREMGenerator,
   Points,
   PointsMaterial,
   Scene,
-  ShaderMaterial,
   SpotLight,
   Vector3,
   WebGLRenderer,
+  type WebGLRenderTarget,
   type Material,
   type Object3D,
   type Texture,
 } from 'three';
+import type { Theme } from '@/shared/lib/theme';
 import type { Pose, Vec } from './cloth';
 import type { Outfit } from './outfit';
+import { createBeam, createScenery, gradientTexture, SCENERY } from './scenery';
 
-const GROUND = '#0b0a0a';
-const AMBER = '#ff8a2a';
 const NECK_Y = 1.5;
 const SETTLE_STEPS = 130;
 const MAX_TURN = 0.055;
-
-function gradientTexture(draw: (context: CanvasRenderingContext2D) => void) {
-  const element = document.createElement('canvas');
-  element.width = 128;
-  element.height = 128;
-  draw(element.getContext('2d')!);
-  return new CanvasTexture(element);
-}
-
-/** Темна зала з тонкими лініями світла. */
-function createRoom() {
-  const room = new Group();
-  const glow = gradientTexture((context) => {
-    // Світло згасає і вбік від лінії, і на її кінцях.
-    const image = context.createImageData(128, 128);
-    for (let y = 0; y < 128; y += 1) {
-      for (let x = 0; x < 128; x += 1) {
-        const across = 1 - Math.abs(y - 63.5) / 63.5;
-        const along = Math.min(1, (63.5 - Math.abs(x - 63.5)) / 22);
-        const shade = 255 * across ** 2.6 * along;
-        image.data.set([shade, shade, shade, 255], (y * 128 + x) * 4);
-      }
-    }
-    context.putImageData(image, 0, 0);
-  });
-  const strip = (from: Vec, to: Vec, color: string, power: number, halo = 0.5) => {
-    const a = new Vector3(...from);
-    const b = new Vector3(...to);
-    const length = a.distanceTo(b);
-    const line = new Group();
-    line.position.copy(a).lerp(b, 0.5);
-    line.lookAt(b);
-    line.add(
-      new Mesh(new BoxGeometry(0.022, 0.022, length), new MeshBasicMaterial({ color: new Color(color).multiplyScalar(power) })),
-    );
-    for (const turn of [0, Math.PI / 2]) {
-      const plane = new Mesh(
-        new PlaneGeometry(length, halo),
-        new MeshBasicMaterial({
-          color,
-          map: glow,
-          transparent: true,
-          opacity: 0.3 * power,
-          blending: AdditiveBlending,
-          depthWrite: false,
-          side: DoubleSide,
-        }),
-      );
-      plane.rotation.set(turn, Math.PI / 2, 0, 'YXZ');
-      line.add(plane);
-    }
-    room.add(line);
-  };
-  const white = '#fff1e0';
-  for (const side of [-1, 1]) {
-    strip([side * 2.1, 3.3, 1], [side * 2.1, 3.3, -8], white, 1.1);
-    strip([side * 3.9, 2.7, 0], [side * 3.9, 2.7, -8], white, 0.6);
-    strip([side * 3.9, 0.02, 0], [side * 3.9, 0.02, -8], AMBER, 1, 0.9);
-    strip([side * 3.2, 0.02, -8], [side * 3.2, 3.4, -8], AMBER, 1.1, 0.8);
-  }
-  for (const [y, z] of [
-    [3.05, -3],
-    [2.75, -5.5],
-  ] as const) {
-    strip([-1.5, y, z], [1.5, y, z], white, 0.8);
-  }
-  strip([-3.2, 0.02, -8], [3.2, 0.02, -8], AMBER, 1.1, 1);
-  strip([-3.9, 1.35, -1.5], [-3.9, 1.35, -6], AMBER, 1.2, 1);
-  strip([-3.9, 0.75, -2], [-3.9, 0.75, -6], AMBER, 0.8, 0.8);
-  return room;
-}
-
-/** Промінь прожектора: конус, прозоріший до країв і донизу. */
-function createBeam() {
-  const material = new ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    side: DoubleSide,
-    blending: AdditiveBlending,
-    vertexShader: `
-      varying vec2 vUv; varying vec3 vNormal2; varying vec3 vView;
-      void main() {
-        vUv = uv; vNormal2 = normalize(normalMatrix * normal);
-        vec4 p = modelViewMatrix * vec4(position, 1.0); vView = normalize(-p.xyz);
-        gl_Position = projectionMatrix * p;
-      }`,
-    fragmentShader: `
-      varying vec2 vUv; varying vec3 vNormal2; varying vec3 vView;
-      void main() {
-        float edge = pow(abs(dot(vNormal2, vView)), 2.4);
-        float fade = pow(vUv.y, 1.7) * smoothstep(1.0, 0.9, vUv.y);
-        gl_FragColor = vec4(vec3(1.0, 0.9, 0.78) * edge * fade * 0.17, 1.0);
-      }`,
-  });
-  const beam = new Mesh(new CylinderGeometry(0.14, 1.05, 3.9, 64, 1, true), material);
-  beam.position.y = 1.95;
-  return beam;
-}
 
 export type Stage<Look> = {
   /** Перевдягає манекен. Старий костюм видно, доки тканина нового вляжеться. */
   wear: (outfit: Outfit<Look>) => void;
   setLook: (look: Look) => void;
+  /** Темна тема це вечірня сцена, світла це денна гримерка. */
+  setTheme: (theme: Theme) => void;
   /** 0 на початку сторінки, 1 після прокручування сцени. */
   setProgress: (progress: number) => void;
   /** Повертає костюм на кут у радіанах. */
@@ -192,6 +90,7 @@ const smooth = (value: number) => value * value * (3 - 2 * value);
 
 type StageOptions = {
   isStill: boolean;
+  theme: Theme;
   /** page: сцена за текстом, костюм повертає прокручування. viewer: костюм посередині, його крутять рукою. */
   view: 'page' | 'viewer';
   /** Як костюм стоїть до глядача, у радіанах. */
@@ -203,7 +102,7 @@ type StageOptions = {
 export function createStage<Look>(
   canvas: HTMLCanvasElement,
   first: Outfit<Look>,
-  { isStill, view, angle = -0.35, onReady = () => {} }: StageOptions,
+  { isStill, view, theme: firstTheme, angle = -0.35, onReady = () => {} }: StageOptions,
 ): Stage<Look> {
   const isViewer = view === 'viewer';
   const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -212,21 +111,11 @@ export function createStage<Look>(
   // Перевірка помилок шейдерів зупиняє сторінку, поки відеокарта їх збирає.
   renderer.debug.checkShaderErrors = false;
   renderer.toneMapping = ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.1;
 
   const scene = new Scene();
-  scene.background = new Color(GROUND);
-  scene.fog = new Fog(GROUND, 6, 14);
   const camera = new PerspectiveCamera(30, 1, 0.1, 30);
 
-  const room = createRoom();
-  scene.add(room);
-  const pmrem = new PMREMGenerator(renderer);
-  const environment = pmrem.fromScene(scene, 0.01, 0.1, 30, { position: new Vector3(0, 1.4, 1.5) });
-  scene.environment = environment.texture;
-  pmrem.dispose();
-
-  const key = new SpotLight('#fff0dc', 95, 9, 0.36, 0.7, 1.7);
+  const key = new SpotLight('#fff', 1, 9, 0.36, 0.7, 1.7);
   key.position.set(0.7, 4.3, 2.3);
   key.target.position.set(0, 0.7, 0);
   key.castShadow = true;
@@ -235,46 +124,26 @@ export function createStage<Look>(
   key.shadow.normalBias = 0.012;
   key.shadow.radius = 5;
   key.shadow.camera.near = 1;
-  const amberRim = new SpotLight(AMBER, 90, 9, 0.6, 0.8, 1.6);
-  amberRim.position.set(-2.6, 1.9, -1.6);
-  amberRim.target.position.set(0, 1, 0);
-  const coldRim = new SpotLight('#ffe9d2', 46, 9, 0.6, 0.8, 1.6);
-  coldRim.position.set(2.5, 2.8, -1.8);
-  coldRim.target.position.set(0, 1.1, 0);
-  const front = new DirectionalLight('#ffd9b8', 0.35);
+  const leftRim = new SpotLight('#fff', 1, 9, 0.6, 0.8, 1.6);
+  leftRim.position.set(-2.6, 1.9, -1.6);
+  leftRim.target.position.set(0, 1, 0);
+  const rightRim = new SpotLight('#fff', 1, 9, 0.6, 0.8, 1.6);
+  rightRim.position.set(2.5, 2.8, -1.8);
+  rightRim.target.position.set(0, 1.1, 0);
+  const front = new DirectionalLight('#fff', 1);
   front.position.set(-1.5, 1.4, 4);
-  scene.add(
-    key,
-    key.target,
-    amberRim,
-    amberRim.target,
-    coldRim,
-    coldRim.target,
-    front,
-    new HemisphereLight('#3a2c24', '#0b0a0a', 1),
-  );
+  const sky = new HemisphereLight('#fff', '#fff', 1);
+  scene.add(key, key.target, leftRim, leftRim.target, rightRim, rightRim.target, front, sky);
 
-  const floor = new Mesh(
-    new CircleGeometry(12, 64),
-    new MeshStandardMaterial({
-      color: '#171412',
-      roughness: 0.55,
-      metalness: 0.1,
-      transparent: true,
-      opacity: 0.9,
-      envMapIntensity: 0.3,
-    }),
-  );
+  const floorMaterial = new MeshStandardMaterial({ roughness: 0.55, metalness: 0.1, transparent: true, envMapIntensity: 0.3 });
+  const floor = new Mesh(new CircleGeometry(12, 64), floorMaterial);
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
   scene.add(floor);
 
   let worn = hang(first);
-  const roomReflection = room.clone();
-  roomReflection.scale.y = -1;
-  scene.add(worn.garment, worn.reflection, roomReflection);
-
-  scene.add(createBeam());
+  scene.add(worn.garment, worn.reflection);
+  const beam = createBeam();
   const dustPositions = new Float32Array(260 * 3).map((_, index) =>
     index % 3 === 1 ? Math.random() * 3.6 : (Math.random() - 0.5) * 3.4,
   );
@@ -299,7 +168,53 @@ export function createStage<Look>(
       blending: AdditiveBlending,
     }),
   );
-  scene.add(dust);
+  scene.add(beam, dust);
+
+  // Обидві обстановки однаково влаштовані, тож тему можна змінити на ходу. Другу будуємо, лише коли вона знадобиться.
+  const built = new Map<Theme, { set: Group; environment: WebGLRenderTarget }>();
+  const build = (name: Theme) => {
+    const { room, surroundings } = createScenery(name);
+    const pmrem = new PMREMGenerator(renderer);
+    const environment = pmrem.fromScene(surroundings, 0.01, 0.1, 30, { position: new Vector3(0, 1.4, 1.5) });
+    pmrem.dispose();
+    const mirrored = room.clone();
+    mirrored.scale.y = -1;
+    const set = new Group();
+    set.add(room, mirrored);
+    scene.add(set);
+    const made = { set, environment };
+    built.set(name, made);
+    return made;
+  };
+  let theme: Theme | undefined;
+  const light = (name: Theme) => {
+    theme = name;
+    const { ground, fog, exposure, shine, floor: ofFloor, sky: ofSky, ...lamps } = SCENERY[name];
+    const { environment } = built.get(name) ?? build(name);
+    for (const [key, { set }] of built) set.visible = key === name;
+    beam.visible = name === 'dark';
+    dust.visible = name === 'dark';
+    scene.background = new Color(ground);
+    scene.fog = new Fog(ground, ...fog);
+    scene.environment = environment.texture;
+    scene.environmentIntensity = shine;
+    renderer.toneMappingExposure = exposure;
+    floorMaterial.color.set(ofFloor.color);
+    floorMaterial.opacity = ofFloor.opacity;
+    sky.color.set(ofSky.color);
+    sky.groundColor.set(ofSky.ground);
+    sky.intensity = ofSky.power;
+    for (const [lamp, { color, power }] of [
+      [key, lamps.key],
+      [leftRim, lamps.leftRim],
+      [rightRim, lamps.rightRim],
+      [front, lamps.front],
+    ] as const) {
+      lamp.color.set(color);
+      lamp.intensity = power;
+    }
+  };
+  light(firstTheme);
 
   // Рух
   const pose: Pose = { angle, lift: 0 };
@@ -526,6 +441,11 @@ export function createStage<Look>(
       if (frame) spin += 0.035;
       if (isStill && isReady) draw();
     },
+    setTheme: (name) => {
+      if (name === theme) return;
+      light(name);
+      if (isReady) draw();
+    },
     setProgress: (value) => {
       progress = value;
       if (isStill) {
@@ -550,7 +470,7 @@ export function createStage<Look>(
       window.removeEventListener('pointermove', onPointerMove);
       if (next) release(next.garment);
       release(scene);
-      environment.dispose();
+      for (const { environment } of built.values()) environment.dispose();
       renderer.dispose();
     },
   };

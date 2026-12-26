@@ -1,3 +1,5 @@
+import { useTheme } from '@/shared/lib/theme';
+
 /** Костюми, які вже мають 3D-модель. Назва збігається з назвою файлу картинки. */
 export const MODELS = [
   'royal-gown',
@@ -20,10 +22,13 @@ export function modelOf(imageUrl: string | null | undefined): ModelName | undefi
   return MODELS.find((model) => model === name);
 }
 
-/** Для костюма з моделлю показуємо її знімок замість малюнка. Завантажені фото віддає сервер. */
-export function pictureOf(imageUrl: string): string {
-  const model = modelOf(imageUrl);
-  return model ? `/costumes/${model}.webp` : fileUrl(imageUrl);
+/** Для костюма з моделлю показуємо її знімок, у світлій темі денний. Завантажені фото віддає сервер. */
+export function usePictureOf(): (imageUrl: string) => string {
+  const folder = useTheme() === 'light' ? '/costumes/light' : '/costumes';
+  return (imageUrl) => {
+    const model = modelOf(imageUrl);
+    return model ? `${folder}/${model}.webp` : fileUrl(imageUrl);
+  };
 }
 
 /** Повна адреса завантаженого файлу. */

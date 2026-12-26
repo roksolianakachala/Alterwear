@@ -3,13 +3,14 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { managerKey } from '@/entities/booking/manager-queries';
-import { pictureOf } from '@/entities/costume/models';
+import { usePictureOf } from '@/entities/costume/models';
 import { api } from '@/shared/api/http';
 import { formatPrice } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/button';
 
 /** Костюми на заміну всьому комплекту: клієнт отримає сповіщення з готовими датами й розміром. */
 export function Alternatives({ bookingId }: { bookingId: number }) {
+  const pictureOf = usePictureOf();
   const [isOpen, setIsOpen] = useState(false);
   const path = `/bookings/${bookingId}/alternatives`;
   const { data, error } = useQuery({

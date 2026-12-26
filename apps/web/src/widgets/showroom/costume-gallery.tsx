@@ -1,12 +1,13 @@
 import type { CostumeDetails } from '@alterwear/shared';
 import { lazy, Suspense, useState, type ReactNode } from 'react';
-import { modelOf, pictureOf } from '@/entities/costume/models';
+import { modelOf, usePictureOf } from '@/entities/costume/models';
 import { NoPhoto } from '@/entities/costume/no-photo';
 
 const CostumeModel = lazy(() => import('./costume-model'));
 
 /** Костюм у 3D і на фото. Перемикач з'являється, коли є з чого вибирати. */
 export function CostumeGallery({ images, modelUrl }: Pick<CostumeDetails, 'images' | 'modelUrl'>) {
+  const pictureOf = usePictureOf();
   const modelImage = images.find(({ url }) => modelOf(url));
   /** Завантажена адміністратором модель важливіша за готову. */
   const source = modelUrl ?? modelOf(modelImage?.url);
@@ -17,7 +18,6 @@ export function CostumeGallery({ images, modelUrl }: Pick<CostumeDetails, 'image
 
   const picture = (
     <div
-      data-theme="dark"
       className={`relative aspect-5/6 max-h-[78svh] w-full overflow-hidden rounded-3xl ${image && !modelOf(image.url) ? 'stage' : 'bg-ground'}`}
     >
       {image && (

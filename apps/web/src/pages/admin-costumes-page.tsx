@@ -1,13 +1,14 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { adminCostumesOptions } from '@/entities/admin/admin-queries';
-import { pictureOf } from '@/entities/costume/models';
+import { usePictureOf } from '@/entities/costume/models';
 import { formatPrice } from '@/shared/lib/format';
 import { usePageTitle } from '@/shared/lib/use-page-title';
 import { buttonClass } from '@/shared/ui/button';
 import { Loaded } from '@/shared/ui/loaded';
 
 export function AdminCostumesPage() {
+  const pictureOf = usePictureOf();
   usePageTitle('Адмін: костюми');
   const query = useQuery(adminCostumesOptions);
   return (

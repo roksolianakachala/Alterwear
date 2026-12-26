@@ -2,7 +2,7 @@ import { lookRequestSchema, SIZES, type LookChoice, type LookResult } from '@alt
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { lazy, Suspense } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
-import { modelOf, pictureOf } from '@/entities/costume/models';
+import { modelOf, usePictureOf } from '@/entities/costume/models';
 import { catalogOptions } from '@/entities/costume/queries';
 import { decodeChoices, encodeChoices } from '@/entities/look/looks';
 import { useRules } from '@/entities/rules/rules';
@@ -24,6 +24,7 @@ const labelClass = 'mb-1.5 block text-sm font-semibold';
 
 /** Весь вибір живе в адресі: образ можна надіслати посиланням, і він не губиться під час входу. */
 export function ConstructorPage() {
+  const pictureOf = usePictureOf();
   usePageTitle('Конструктор образів');
   const [params, setParams] = useSearchParams();
   const { status } = useSession();
@@ -108,10 +109,7 @@ export function ConstructorPage() {
 
   const model = modelOf(costume.imageUrl);
   const picture = costume.imageUrl && (
-    <div
-      data-theme="dark"
-      className={`relative aspect-5/6 max-h-[70svh] w-full overflow-hidden rounded-3xl ${model ? 'bg-ground' : 'stage'}`}
-    >
+    <div className={`relative aspect-5/6 max-h-[70svh] w-full overflow-hidden rounded-3xl ${model ? 'bg-ground' : 'stage'}`}>
       <img
         src={pictureOf(costume.imageUrl)}
         alt={costume.title}

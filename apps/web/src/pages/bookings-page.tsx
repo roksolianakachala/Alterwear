@@ -2,7 +2,7 @@ import type { Booking } from '@alterwear/shared';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { bookingsOptions } from '@/entities/booking/queries';
-import { pictureOf } from '@/entities/costume/models';
+import { usePictureOf } from '@/entities/costume/models';
 import { StatusBadge } from '@/entities/booking/status-badge';
 import { useSession } from '@/entities/session/session';
 import { OrderList } from '@/entities/tailoring/order-list';
@@ -66,6 +66,7 @@ export function BookingsPage() {
 }
 
 function BookingList({ title, bookings, empty }: { title: string; bookings: Booking[]; empty?: string }) {
+  const pictureOf = usePictureOf();
   if (bookings.length === 0 && !empty) return null;
   return (
     <section className="mb-10">

@@ -1,7 +1,7 @@
 import type { CostumeCard, Theme } from '@alterwear/shared';
 import { useRef, type PointerEvent } from 'react';
 import { Link } from 'react-router';
-import { pictureOf } from '@/entities/costume/models';
+import { usePictureOf } from '@/entities/costume/models';
 import { plural } from '@/shared/lib/format';
 
 /** Скільки разів повторити стрічку, щоб вона була довшою за екран. */
@@ -9,6 +9,7 @@ const REPEATS = 4;
 
 /** Тематики. Під курсором рядок вкриває оксамитова стрічка з костюмами, вона заходить з того боку, що й курсор. */
 export function ThemeList({ themes, costumes }: { themes: Theme[]; costumes: CostumeCard[] }) {
+  const pictureOf = usePictureOf();
   return (
     <ul className="mt-8 border-b border-line">
       {themes.map((theme) => (

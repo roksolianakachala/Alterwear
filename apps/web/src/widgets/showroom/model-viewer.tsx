@@ -18,7 +18,7 @@ type Props = {
 /** Рамка об'ємної моделі: полотно, наближення та поворот. */
 export function ModelViewer({ canvas, label, isReady, zoom, onZoom, onTurn, children }: Props) {
   return (
-    <div data-theme="dark" className="relative" inert={!isReady}>
+    <div className="relative" inert={!isReady}>
       {children}
       <canvas
         ref={canvas}
@@ -51,9 +51,7 @@ export function ModelViewer({ canvas, label, isReady, zoom, onZoom, onTurn, chil
           −
         </button>
       </div>
-      <p className="pointer-events-none absolute inset-x-0 bottom-3 text-center text-sm text-ink/70 text-shadow-sm">
-        Потягніть, щоб повернути
-      </p>
+      <p className="pointer-events-none absolute inset-x-0 bottom-3 text-center text-sm text-ink/70">Потягніть, щоб повернути</p>
     </div>
   );
 }

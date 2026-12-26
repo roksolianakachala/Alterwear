@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router';
-import { pictureOf } from '@/entities/costume/models';
+import { usePictureOf } from '@/entities/costume/models';
 import { lookLink, looksOptions } from '@/entities/look/looks';
 import { useSession } from '@/entities/session/session';
 import { api } from '@/shared/api/http';
@@ -9,6 +9,7 @@ import { Button, buttonClass } from '@/shared/ui/button';
 import { Message } from '@/shared/ui/message';
 
 export function LooksPage() {
+  const pictureOf = usePictureOf();
   usePageTitle('Мої образи');
   const { userId } = useSession();
   const queryClient = useQueryClient();

@@ -1,5 +1,6 @@
 import type { TailoringPart } from '@alterwear/shared';
 import { useEffect, useRef, useState } from 'react';
+import { currentTheme, useTheme } from '@/shared/lib/theme';
 import { ModelViewer } from './model-viewer';
 import { createCustom, type CustomLook } from './outfits/custom';
 import { createStage, type Stage } from './stage';
@@ -10,6 +11,7 @@ export default function CustomModel({ parts, className }: { parts: TailoringPart
   const stage = useRef<Stage<CustomLook>>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [zoom, setZoom] = useState(0);
+  const theme = useTheme();
   const cut = JSON.stringify(parts.map(({ garment, style, fabric }) => ({ garment, style, fabric })));
   const colors = JSON.stringify(parts.map(({ color }) => color));
 
@@ -23,6 +25,7 @@ export default function CustomModel({ parts, className }: { parts: TailoringPart
     try {
       stage.current = createStage(canvas.current!, outfit, {
         isStill: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+        theme: currentTheme(),
         view: 'viewer',
         onReady: () => setState('ready'),
       });
@@ -33,6 +36,7 @@ export default function CustomModel({ parts, className }: { parts: TailoringPart
   }, [cut]);
   useEffect(() => stage.current?.setLook(JSON.parse(colors) as CustomLook), [colors, cut]);
   useEffect(() => stage.current?.setZoom(zoom), [zoom]);
+  useEffect(() => stage.current?.setTheme(theme), [theme]);
   useEffect(
     () => () => {
       stage.current?.dispose();

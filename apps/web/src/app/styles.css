@@ -137,10 +137,13 @@
   }
 }
 
-/* Тло під костюмом: темна сцена з плямою світла за ним. */
+/* Тло під костюмом: темна сцена з плямою світла за ним, а вдень світла стіна гримерки. */
 @utility stage {
   background: radial-gradient(ellipse 62% 48% at 50% 52%, #6b4a33, #2c211b 62%, #1a1614);
-  color: #f6efe6;
+  color: var(--color-ink);
+  [data-theme='light'] & {
+    background: radial-gradient(ellipse 62% 48% at 50% 52%, #fffaf6, #f0dcd6 70%, #e7cbc4);
+  }
 }
 
 /* Де курсор над елементом. Значення ставить useSpotlight. */
@@ -252,6 +255,76 @@
   }
 }
 
+/* Палітра як відріз атласу: відтінки вбік, світлота вниз, поверх ледь видно складки. */
+@utility palette {
+  background:
+    repeating-linear-gradient(90deg, #0000 0 0.9rem, #0000001a 1.5rem, #ffffff24 1.9rem, #0000 2.5rem),
+    linear-gradient(#ffffffd6, #fff0 51.2%, #0000 51.2%, #000c),
+    linear-gradient(
+      90deg,
+      hsl(0 72% 50%),
+      hsl(60 72% 50%),
+      hsl(120 72% 50%),
+      hsl(180 72% 50%),
+      hsl(240 72% 50%),
+      hsl(300 72% 50%),
+      hsl(360 72% 50%)
+    );
+  box-shadow: inset 0 0.5rem 0.6rem -0.4rem #0006;
+}
+@utility palette-grey {
+  background: linear-gradient(90deg, #0000001a, #ffffff24 45%, #0000001a), linear-gradient(#ebebeb, #1a1a1a);
+  box-shadow: inset 0 0.5rem 0.6rem -0.4rem #0006;
+}
+
+/* Клаптик тканини з відблиском. Напис на темнішій смузі знизу, щоб читався на будь-якому кольорі. */
+@utility cloth {
+  border-radius: 0.8rem;
+  color: #fff;
+  text-shadow: 0 1px 3px #000a;
+  background:
+    linear-gradient(#0000 20%, #0009), linear-gradient(112deg, #0003, #ffffff45 28%, #0000 46%, #0003 66%, #ffffff2e 84%, #0002),
+    var(--cloth);
+  transition:
+    box-shadow 0.25s,
+    translate 0.25s;
+  &:hover {
+    translate: 0 -2px;
+    box-shadow: 0 0.6rem 1rem -0.6rem var(--shade);
+  }
+  &[aria-pressed='true'] {
+    box-shadow:
+      0 0 0 2px var(--color-surface),
+      0 0 0 4px var(--color-accent);
+  }
+}
+
+/* Повзунок: золотий шнур, а на ньому оксамитова намистина. */
+@utility rail {
+  display: block;
+  width: 100%;
+  height: 2.75rem;
+  appearance: none;
+  background: linear-gradient(90deg, var(--color-accent) var(--done), var(--color-line) var(--done)) center / 100% 4px no-repeat;
+  cursor: pointer;
+  &::-webkit-slider-thumb {
+    appearance: none;
+    width: 1.6rem;
+    height: 1.6rem;
+    border: 3px solid #e5b256;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #c23a55, var(--color-velvet) 60%);
+    box-shadow: 0 0.2rem 0.6rem #0006;
+  }
+  &::-moz-range-thumb {
+    width: 1.3rem;
+    height: 1.3rem;
+    border: 3px solid #e5b256;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #c23a55, var(--color-velvet) 60%);
+  }
+}
+
 /* Кругла або довга кнопка вибору. Вибране вкрите оксамитом. */
 @utility chip {
   border: 1px solid var(--color-line);
@@ -331,6 +404,10 @@
   padding: 0.3rem 0.8rem 0.3rem 1.65rem;
   color: #2c161a;
   background: #f4e4cf;
+  [data-theme='light'] & {
+    color: var(--color-cream);
+    background: var(--color-accent);
+  }
   clip-path: polygon(0.7rem 0, 100% 0, 100% 100%, 0.7rem 100%, 0 70%, 0 30%);
   mask: radial-gradient(circle at 0.9rem 50%, transparent 0.21rem, #000 calc(0.21rem + 0.5px));
 }

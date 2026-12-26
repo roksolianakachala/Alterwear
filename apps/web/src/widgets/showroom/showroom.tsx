@@ -1,4 +1,5 @@
 import { useEffect, useRef, type RefObject } from 'react';
+import { currentTheme, useTheme } from '@/shared/lib/theme';
 import type { CloakColor, MaskColor } from './looks';
 import { createHoodedCloak } from './outfits/hooded-cloak';
 import { createStage, type Stage } from './stage';
@@ -11,6 +12,7 @@ type Props = { cloak: CloakColor; mask: MaskColor; track: RefObject<HTMLElement 
 export default function Showroom({ cloak, mask, track }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const scene = useRef<Scene3d>(null);
+  const theme = useTheme();
 
   useEffect(() => {
     const element = canvas.current;
@@ -20,6 +22,7 @@ export default function Showroom({ cloak, mask, track }: Props) {
     try {
       showroom = createStage(element, createHoodedCloak(), {
         isStill,
+        theme: currentTheme(),
         view: 'page',
         onReady: () => {
           element.dataset.ready = '';
@@ -48,6 +51,7 @@ export default function Showroom({ cloak, mask, track }: Props) {
   }, [track]);
 
   useEffect(() => scene.current?.setLook({ cloak, mask }), [cloak, mask]);
+  useEffect(() => scene.current?.setTheme(theme), [theme]);
 
   return (
     <canvas
