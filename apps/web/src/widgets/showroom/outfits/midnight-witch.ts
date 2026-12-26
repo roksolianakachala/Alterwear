@@ -14,7 +14,7 @@ import {
   skirt,
   staff,
 } from '../garments';
-import { CLOTHS, type FeltColor } from '../looks';
+import { CLOTHS, FELTS, type FeltColor } from '../looks';
 import { armPath, createMannequin, sleeve, torso } from '../mannequin';
 import { createLace, createVelvet } from '../materials';
 import type { Outfit } from '../outfit';
@@ -203,7 +203,7 @@ export function createMidnightWitch(): Outfit<WitchLook> {
     ],
     wearer,
     paint: (look) => {
-      paintHat(look.hat);
+      paintHat(FELTS[look.hat]);
       wand.visible = look.staff === 'коричневий';
     },
   };

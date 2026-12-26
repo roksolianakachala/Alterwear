@@ -30,6 +30,7 @@ export const CLOTHS = {
   зелений: { velvet: '#0f3d20', sheen: '#3a7a4c', lining: '#07190d', swatch: '#2f6b3c' },
   сірий: { velvet: '#4c4f56', sheen: '#8a8d95', lining: '#1b1c20', swatch: '#7d7f85' },
 } satisfies Record<string, VelvetLook>;
+export type FeltLook = { felt: string; sheen: string };
 /** Капелюхи. */
 export const FELTS = {
   чорний: { felt: '#0d0c0e', sheen: '#4a4550', swatch: '#1d1b20' },

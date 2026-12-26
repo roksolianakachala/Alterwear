@@ -10,7 +10,7 @@ import {
   type Material,
 } from 'three';
 import { Cloth, type Ellipsoid, type Vec } from './cloth';
-import { FELTS, type FeltColor } from './looks';
+import type { FeltLook } from './looks';
 import { sleeve } from './mannequin';
 import { canvas, GOLD } from './materials';
 import { cord, ring, solid, surface } from './shapes';
@@ -181,11 +181,10 @@ export function boots(material: Material, { top, hasCuff = false, curl = 0 }: Bo
 }
 
 /** Шабля в піхвах при лівому боці. */
-export function sabre() {
+export function sabre(sheath: Material = leather('#1a0f0b')) {
   const group = new Group();
   const steel = new MeshStandardMaterial({ color: '#cfd2d6', metalness: 1, roughness: 0.24, envMapIntensity: 1.6 });
   const gold = goldMetal();
-  const sheath = leather('#1a0f0b');
   const curve = (t: number): Vec => [0.25 + t * 0.12, 1.0 - t * 0.62, 0.14 - t * 0.3 - 0.09 * Math.sin(t * Math.PI)];
   const blade = (from: number, to: number, wide: number, material: Material) =>
     solid(
@@ -242,8 +241,11 @@ export function capeLine(angle: number, grow = 0.012): Vec {
 }
 
 /** Плащ на плечах, відкритий спереду. */
-export function createCape(line: (angle: number) => Vec = capeLine) {
-  const fan = 3.5;
+export function createCape(
+  line: (angle: number) => Vec = capeLine,
+  skirt: Ellipsoid = { center: [0, 0.1, -0.06], radius: [0.43, 0.8, 0.26] },
+  fan = 3.5,
+) {
   return new Cloth({
     columns: 72,
     rows: 27,
@@ -255,7 +257,7 @@ export function createCape(line: (angle: number) => Vec = capeLine) {
         { center: [side * 0.225, 1.21, -0.012], radius: [0.09, 0.2, 0.09] },
         { center: [side * 0.272, 0.97, 0.045], radius: [0.08, 0.24, 0.11] },
       ]),
-      { center: [0, 0.1, -0.06], radius: [0.43, 0.8, 0.26] },
+      skirt,
     ],
     bendStiffness: 0.3,
     puff: (u, v) => 0.16 * Math.min(1, v * 4) * (0.5 + 0.5 * Math.sin(u * Math.PI * 24 + Math.sin(u * 15) * 1.2)),
@@ -299,13 +301,12 @@ export const raisedArm = (side: number) =>
   ]);
 
 /** Посох проходить крізь долоню відведеної руки. */
-export function staff(side: number) {
+export function staff(side: number, glow = { color: '#ffb45a', emissive: '#ff8a2a' }) {
   const group = new Group();
   const wood = new MeshStandardMaterial({ color: '#4a2c17', roughness: 0.75, envMapIntensity: 0.6 });
   const gold = goldMetal();
   const crystal = new MeshPhysicalMaterial({
-    color: '#ffb45a',
-    emissive: '#ff8a2a',
+    ...glow,
     emissiveIntensity: 0.7,
     roughness: 0.08,
     clearcoat: 1,
@@ -437,9 +438,9 @@ export function createPointedHat() {
   for (let index = 0; index < 4; index += 1) hat.add(cord([buckle[index]!, buckle[(index + 1) % 4]!], 0.0042, gold));
   hat.position.set(0, 1.713, 0.004);
   hat.rotation.x = -0.1;
-  const paint = (color: FeltColor) => {
-    felt.color.set(FELTS[color].felt);
-    felt.sheenColor.set(FELTS[color].sheen);
+  const paint = (look: FeltLook) => {
+    felt.color.set(look.felt);
+    felt.sheenColor.set(look.sheen);
   };
   return { hat, paint };
 }

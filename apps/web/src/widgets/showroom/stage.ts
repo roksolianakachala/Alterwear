@@ -29,6 +29,7 @@ import {
   Vector3,
   WebGLRenderer,
   type Material,
+  type Object3D,
   type Texture,
 } from 'three';
 import type { Pose, Vec } from './cloth';
@@ -38,6 +39,7 @@ const GROUND = '#0b0a0a';
 const AMBER = '#ff8a2a';
 const NECK_Y = 1.5;
 const SETTLE_STEPS = 130;
+const MAX_TURN = 0.055;
 
 function gradientTexture(draw: (context: CanvasRenderingContext2D) => void) {
   const element = document.createElement('canvas');
@@ -138,6 +140,8 @@ function createBeam() {
 }
 
 export type Stage<Look> = {
+  /** Перевдягає манекен. Старий костюм видно, доки тканина нового вляжеться. */
+  wear: (outfit: Outfit<Look>) => void;
   setLook: (look: Look) => void;
   /** 0 на початку сторінки, 1 після прокручування сцени. */
   setProgress: (progress: number) => void;
@@ -147,6 +151,41 @@ export type Stage<Look> = {
   setZoom: (zoom: number) => void;
   dispose: () => void;
 };
+
+/** Розвішує костюм: тканину, речі на тілі та відбиття в підлозі. */
+function hang<Look>(outfit: Outfit<Look>) {
+  const garment = new Group();
+  for (const { cloth, materials } of outfit.fabrics) {
+    for (const material of materials) {
+      const mesh = new Mesh(cloth.geometry, material);
+      mesh.frustumCulled = false;
+      mesh.castShadow = material.side !== BackSide;
+      mesh.receiveShadow = true;
+      garment.add(mesh);
+    }
+  }
+  garment.add(outfit.wearer);
+  // Відбиття в підлозі: ті самі речі догори дриґом під напівпрозорою підлогою.
+  const reflection = garment.clone();
+  reflection.scale.y = -1;
+  reflection.traverse((item) => {
+    item.castShadow = false;
+    item.receiveShadow = false;
+  });
+  return { outfit, garment, reflection, wearers: [outfit.wearer, reflection.children.at(-1)!] };
+}
+
+function release(root: Object3D) {
+  root.traverse((item) => {
+    if (!(item instanceof Mesh || item instanceof Points)) return;
+    (item.geometry as BufferGeometry).dispose();
+    const material = item.material as Material & Record<string, unknown>;
+    for (const value of Object.values(material)) {
+      if (value && typeof value === 'object' && 'isTexture' in value) (value as Texture).dispose();
+    }
+    material.dispose();
+  });
+}
 
 const mix = (from: number, to: number, amount: number) => from + (to - from) * amount;
 const smooth = (value: number) => value * value * (3 - 2 * value);
@@ -163,7 +202,7 @@ type StageOptions = {
 
 export function createStage<Look>(
   canvas: HTMLCanvasElement,
-  outfit: Outfit<Look>,
+  first: Outfit<Look>,
   { isStill, view, angle = -0.35, onReady = () => {} }: StageOptions,
 ): Stage<Look> {
   const isViewer = view === 'viewer';
@@ -230,31 +269,10 @@ export function createStage<Look>(
   floor.receiveShadow = true;
   scene.add(floor);
 
-  const garment = new Group();
-  for (const { cloth, materials } of outfit.fabrics) {
-    for (const material of materials) {
-      const mesh = new Mesh(cloth.geometry, material);
-      mesh.frustumCulled = false;
-      mesh.castShadow = material.side !== BackSide;
-      mesh.receiveShadow = true;
-      garment.add(mesh);
-    }
-  }
-  const { wearer } = outfit;
-  garment.add(wearer);
-  scene.add(garment);
-
-  // Відбиття в підлозі: ті самі речі догори дриґом під напівпрозорою підлогою.
-  const reflection = garment.clone();
-  reflection.scale.y = -1;
-  reflection.traverse((item) => {
-    item.castShadow = false;
-    item.receiveShadow = false;
-  });
+  let worn = hang(first);
   const roomReflection = room.clone();
   roomReflection.scale.y = -1;
-  scene.add(reflection, roomReflection);
-  const reflectedWearer = reflection.children.at(-1)!;
+  scene.add(worn.garment, worn.reflection, roomReflection);
 
   scene.add(createBeam());
   const dustPositions = new Float32Array(260 * 3).map((_, index) =>
@@ -313,6 +331,13 @@ export function createStage<Look>(
     out[2] -= Math.hypot(pointer.pushX, pointer.pushY) * near * 0.45;
   };
 
+  const sway = ({ fabrics }: Outfit<Look>) => {
+    for (const { cloth, wind } of fabrics) {
+      windPower = wind;
+      cloth.step(pose, blow);
+    }
+  };
+
   const simulate = () => {
     time += 1 / 60;
     shown += (progress - shown) * 0.07;
@@ -320,14 +345,12 @@ export function createStage<Look>(
     drag += spin;
     spin *= 0.94;
     const target = angle + shown * (Math.PI * 2 + 0.7) + pointer.x * 0.3 + Math.sin(time * 0.35) * 0.12 + drag;
-    pose.angle += (target - pose.angle) * 0.045;
+    // Надто різкий поворот заплутав би тканину.
+    pose.angle += Math.max(-MAX_TURN, Math.min(MAX_TURN, (target - pose.angle) * 0.045));
     pose.lift = 0.05 + Math.sin(time * 0.8) * 0.018;
     backX = -Math.sin(pose.angle + angle);
     backZ = -Math.cos(pose.angle + angle);
-    for (const { cloth, wind } of outfit.fabrics) {
-      windPower = wind;
-      cloth.step(pose, blow);
-    }
+    sway(worn.outfit);
     pointer.pushX *= 0.9;
     pointer.pushY *= 0.9;
     for (let index = 1; index < dustPositions.length; index += 3) {
@@ -338,8 +361,8 @@ export function createStage<Look>(
   let width = 0;
   let height = 0;
   const draw = () => {
-    for (const { cloth } of outfit.fabrics) cloth.updateGeometry();
-    for (const group of [wearer, reflectedWearer]) {
+    for (const { cloth } of worn.outfit.fabrics) cloth.updateGeometry();
+    for (const group of worn.wearers) {
       group.rotation.y = pose.angle;
       group.position.y = pose.lift;
     }
@@ -399,17 +422,21 @@ export function createStage<Look>(
   // Тканина спершу має лягти складками. Рахуємо це частинами, щоб сторінка не завмирала.
   let isReady = false;
   let isDisposed = false;
-  const settle = async () => {
+  const settle = async ({ fabrics }: Outfit<Look>, step: () => void, isStale: () => boolean) => {
     const pause = () => new Promise((resolve) => setTimeout(resolve));
     let started = performance.now();
-    for (const { cloth } of outfit.fabrics) cloth.place(pose);
+    for (const { cloth } of fabrics) cloth.place(pose);
     for (let index = 0; index < SETTLE_STEPS; index += 1) {
-      simulate();
+      step();
       if (performance.now() - started < 12) continue;
       await pause();
-      if (isDisposed) return;
+      if (isStale()) return;
       started = performance.now();
     }
+  };
+  const open = async () => {
+    await settle(first, simulate, () => isDisposed);
+    if (isDisposed) return;
     await renderer.compileAsync(scene, camera);
     if (isDisposed) return;
     isReady = true;
@@ -417,6 +444,26 @@ export function createStage<Look>(
     draw();
     onReady();
     if (isVisible) start();
+    if (next) void change(next);
+  };
+
+  let next: ReturnType<typeof hang<Look>> | undefined;
+  const drop = ({ garment, reflection }: ReturnType<typeof hang<Look>>) => {
+    scene.remove(garment, reflection);
+    release(garment);
+  };
+  const change = async (chosen: ReturnType<typeof hang<Look>>) => {
+    const isStale = () => isDisposed || next !== chosen;
+    await settle(chosen.outfit, () => sway(chosen.outfit), isStale);
+    if (isStale()) return;
+    for (const { cloth } of chosen.outfit.fabrics) cloth.updateGeometry();
+    await renderer.compileAsync(chosen.garment, camera, scene);
+    if (isStale()) return;
+    drop(worn);
+    worn = chosen;
+    next = undefined;
+    scene.add(worn.garment, worn.reflection);
+    draw();
   };
 
   let frame = 0;
@@ -465,11 +512,16 @@ export function createStage<Look>(
   visibility.observe(canvas);
   if (!isStill) window.addEventListener('pointermove', onPointerMove, { passive: true });
   resize();
-  void settle();
+  void open();
 
   return {
+    wear: (outfit) => {
+      if (next) release(next.garment);
+      next = hang(outfit);
+      if (isReady) void change(next);
+    },
     setLook: (look) => {
-      outfit.paint(look);
+      (next ?? worn).outfit.paint(look);
       // Зміна кольору це теж рух: костюм злегка обертається.
       if (frame) spin += 0.035;
       if (isStill && isReady) draw();
@@ -496,15 +548,8 @@ export function createStage<Look>(
       sizeWatcher.disconnect();
       visibility.disconnect();
       window.removeEventListener('pointermove', onPointerMove);
-      scene.traverse((item) => {
-        if (!(item instanceof Mesh || item instanceof Points)) return;
-        (item.geometry as BufferGeometry).dispose();
-        const material = item.material as Material & Record<string, unknown>;
-        for (const value of Object.values(material)) {
-          if (value && typeof value === 'object' && 'isTexture' in value) (value as Texture).dispose();
-        }
-        material.dispose();
-      });
+      if (next) release(next.garment);
+      release(scene);
       environment.dispose();
       renderer.dispose();
     },

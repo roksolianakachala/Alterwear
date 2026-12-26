@@ -17,7 +17,7 @@ const legs: Ellipsoid[] = [
 ];
 
 /** Плащ тримається на плечах сукні. */
-const elfLine = (angle: number): Vec => torso(angle, 1.41 + 0.008 * (1 - Math.cos(angle)), 0.014);
+export const elfLine = (angle: number): Vec => torso(angle, 1.41 + 0.008 * (1 - Math.cos(angle)), 0.014);
 
 /** Листок: вигнута пластинка від основи до кінчика. */
 function leaf(material: MeshPhysicalMaterial, length: number, wide: number) {
@@ -31,7 +31,7 @@ function leaf(material: MeshPhysicalMaterial, length: number, wide: number) {
   );
 }
 
-function createDiadem() {
+export function createDiadem() {
   const diadem = new Group();
   const metal = new MeshPhysicalMaterial({ metalness: 1, roughness: 0.24, envMapIntensity: 1.8, side: DoubleSide });
   const line = (angle: number): Vec =>
@@ -57,7 +57,7 @@ function createDiadem() {
   const [, y, z] = line(0);
   stone.position.set(0, y - 0.004, z + 0.005);
   diadem.add(stone);
-  return { diadem, paint: (color: CrownColor) => metal.color.set(CROWNS[color].metal) };
+  return { diadem, paint: (color: string) => metal.color.set(color) };
 }
 
 export function createForestElf(): Outfit<{ diadem: CrownColor; cloak: CloakColor | 'немає' }> {
@@ -196,7 +196,7 @@ export function createForestElf(): Outfit<{ diadem: CrownColor; cloak: CloakColo
     ],
     wearer,
     paint: (look) => {
-      paint(look.diadem);
+      paint(CROWNS[look.diadem].metal);
       for (const material of [cloak.outside, cloak.lining]) material.visible = look.cloak !== 'немає';
       if (look.cloak !== 'немає') cloak.paint(CLOAKS[look.cloak]);
     },

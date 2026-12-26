@@ -1,7 +1,7 @@
 import { DoubleSide, Group, MeshPhysicalMaterial } from 'three';
 import type { Vec } from '../cloth';
 import { band, boots, button, goldMetal, leather, sabre, sash, sashEnd, skirt } from '../garments';
-import { CLOTHS, FELTS, type FeltColor } from '../looks';
+import { CLOTHS, FELTS, type FeltLook } from '../looks';
 import { createMannequin, sleeve } from '../mannequin';
 import { createLace, createVelvet } from '../materials';
 import type { Outfit } from '../outfit';
@@ -66,9 +66,9 @@ export function createTricorn() {
   hat.add(cockade);
   hat.position.set(0, 1.71, 0.004);
   hat.rotation.x = -0.06;
-  const paint = (color: FeltColor) => {
-    felt.color.set(FELTS[color].felt);
-    felt.sheenColor.set(FELTS[color].sheen);
+  const paint = (look: FeltLook) => {
+    felt.color.set(look.felt);
+    felt.sheenColor.set(look.sheen);
   };
   return { hat, paint };
 }
@@ -273,7 +273,7 @@ export function createPirateCaptain(): Outfit<PirateLook> {
     paint: (look) => {
       plain.paint(CLOTHS[look.coat]);
       trimmed.paint(CLOTHS[look.coat]);
-      paintHat(look.hat);
+      paintHat(FELTS[look.hat]);
       blade.visible = look.sabre === 'срібний';
     },
   };

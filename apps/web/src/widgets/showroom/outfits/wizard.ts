@@ -16,7 +16,7 @@ import {
   skirt,
   staff,
 } from '../garments';
-import { CLOTHS, type FeltColor } from '../looks';
+import { CLOTHS, FELTS, type FeltColor } from '../looks';
 import { createMannequin, sleeve } from '../mannequin';
 import { createBrocade, createVelvet } from '../materials';
 import type { Outfit } from '../outfit';
@@ -155,7 +155,7 @@ export function createWizard(): Outfit<WizardLook> {
     ],
     wearer,
     paint: (look) => {
-      paintHat(look.hat);
+      paintHat(FELTS[look.hat]);
       wood.visible = look.staff === 'коричневий';
     },
   };

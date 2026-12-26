@@ -1,11 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { ModelViewer } from './model-viewer';
 import { loadModel, withColors, type Look, type Model } from './models';
 import { createStage, type Stage } from './stage';
 import { Swatches } from './swatches';
-
-const buttonClass =
-  'grid size-11 place-items-center rounded-full border border-ink/25 bg-ground/60 text-2xl not-italic transition hover:border-ink disabled:opacity-35';
-const ZOOM_STEP = 0.5;
 
 type Props = {
   /** Назва готової моделі або адреса завантаженого файлу. */
@@ -63,43 +60,16 @@ export default function CostumeModel({ source, colors, children }: Props) {
 
   return (
     <div inert={!isReady}>
-      <div data-theme="dark" className="relative">
+      <ModelViewer
+        canvas={canvas}
+        label="Об'ємна модель костюма"
+        isReady={isReady}
+        zoom={zoom}
+        onZoom={setZoom}
+        onTurn={(angle) => stage.current?.turn(angle)}
+      >
         {children}
-        <canvas
-          ref={canvas}
-          tabIndex={0}
-          role="img"
-          aria-label="Об'ємна модель костюма. Стрілки вліво та вправо повертають її."
-          className={`absolute inset-0 size-full cursor-grab touch-pan-y rounded-3xl transition-opacity duration-700 active:cursor-grabbing ${isReady ? '' : 'opacity-0'}`}
-          onKeyDown={(event) => {
-            if (event.key === 'ArrowLeft') stage.current?.turn(-0.4);
-            if (event.key === 'ArrowRight') stage.current?.turn(0.4);
-          }}
-        />
-        <div className="absolute top-3 right-3 flex flex-col gap-2">
-          <button
-            type="button"
-            aria-label="Наблизити"
-            disabled={zoom === 1}
-            onClick={() => setZoom(zoom + ZOOM_STEP)}
-            className={buttonClass}
-          >
-            +
-          </button>
-          <button
-            type="button"
-            aria-label="Віддалити"
-            disabled={zoom === 0}
-            onClick={() => setZoom(zoom - ZOOM_STEP)}
-            className={buttonClass}
-          >
-            −
-          </button>
-        </div>
-        <p className="pointer-events-none absolute inset-x-0 bottom-3 text-center text-sm text-ink/70">
-          Потягніть, щоб повернути
-        </p>
-      </div>
+      </ModelViewer>
       {!colors && look && (
         <div className="mt-3 flex flex-wrap gap-x-7 gap-y-2">
           {Object.entries(model.parts).map(([part, { label, options }]) => (

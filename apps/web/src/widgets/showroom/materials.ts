@@ -94,7 +94,7 @@ function drawBorder(context: Context) {
 }
 
 /** Дрібний шум ворсу, щоб оксамит не здавався пластиком. */
-function pileTexture() {
+export function pileTexture() {
   const context = canvas(256, 256);
   const image = context.createImageData(256, 256);
   for (let i = 0; i < image.data.length; i += 4) {

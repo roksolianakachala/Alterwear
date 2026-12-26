@@ -72,29 +72,60 @@ export function hand(side: number, material: Material) {
   return group;
 }
 
-/** Штани зі стрілкою спереду й ззаду. */
-export function trousers(material: Material, hem = 0.065) {
+/** Переріз холоші: центр по x і z та половини ширини й глибини для кута й висоти. */
+type Leg = (angle: number, y: number) => { x: number; z: number; wide: number; deep: number };
+
+/** Пряма холоша зі стрілкою спереду й ззаду. */
+const straight =
+  (hem: number): Leg =>
+  (angle, y) => {
+    const v = Math.max(0, (0.94 - y) / (0.94 - hem));
+    const wide = 0.062 + 0.036 * (1 - v) ** 1.5;
+    const crease = 0.009 * Math.abs(Math.cos(angle)) ** 14;
+    // Над черевиком тканина лягає невеликим заломом.
+    const pleat = 0.004 * Math.sin(v * 46) * Math.max(0, v - 0.84) * 6;
+    return { x: 0.078 + 0.034 * v, z: 0.01 * v, wide: wide + pleat, deep: wide * 1.12 + crease + pleat };
+  };
+
+/** Шаровари: широкі, зібрані над халявою. */
+export const baggy: Leg = (angle, y) => {
+  const v = Math.max(0, (0.98 - y) / 0.71);
+  const full = Math.sin(Math.min(1, 0.22 + v * 0.8) * Math.PI) ** 0.7;
+  const reach = 0.062 + 0.07 * full + 0.006 * full * Math.sin(angle * 11 + Math.sin(v * 5));
+  return { x: 0.09 + 0.022 * v + 0.012 * full, z: 0, wide: reach, deep: reach * 1.05 };
+};
+
+/** Штани: від пояса одна форма, від кроку вона плавно розходиться на дві холоші. */
+export function trousers(
+  material: Material,
+  hem = 0.065,
+  waist: Shell = (angle, y, grow = 0) => jacket(angle, y, grow - 0.014),
+  leg: Leg = straight(hem),
+) {
   const group = new Group();
+  // Донизу стегна заходять усередину холош, тому краю не видно.
   group.add(
     solid(
-      surface(80, 20, (u, v) => jacket(u * TURN, 1.09 - v * 0.24, -0.014)),
+      surface(96, 24, (u, v) => waist(u * TURN, 1.09 - v * 0.19, 0.003 - 0.014 * v ** 3)),
       material,
     ),
   );
   for (const side of [1, -1]) {
     group.add(
       solid(
-        surface(72, 70, (u, v) => {
-          const angle = u * TURN;
-          const y = 0.94 - v * (0.94 - hem);
-          const wide = 0.062 + 0.036 * (1 - v) ** 1.5;
-          const crease = 0.009 * Math.abs(Math.cos(angle)) ** 14;
-          // Над черевиком тканина лягає невеликим заломом.
-          const pleat = 0.004 * Math.sin(v * 46) * Math.max(0, v - 0.84) * 6;
+        surface(96, 90, (u, v) => {
+          // Обхід у різні боки, щоб обидві холоші дивилися лицем назовні.
+          const angle = side * u * TURN;
+          const y = 1.08 - v * (1.08 - hem);
+          const { x, z, wide, deep } = leg(angle, y);
+          const part = Math.min(1, Math.max(0, (0.9 - y) / 0.15));
+          const split = part * part * (3 - 2 * part);
+          const hip = waist(angle, y);
+          const outer = Math.max(0, hip[0]);
           return [
-            side * (0.078 + 0.034 * v) + Math.sin(angle) * (wide + pleat),
+            side * Math.max(0, outer + (x + Math.sin(angle) * wide - outer) * split),
             y,
-            Math.cos(angle) * (wide * 1.12 + crease + pleat) + 0.01 * v,
+            hip[2] + (z + Math.cos(angle) * deep - hip[2]) * split,
           ];
         }),
         material,

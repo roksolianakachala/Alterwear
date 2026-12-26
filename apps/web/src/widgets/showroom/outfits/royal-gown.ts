@@ -77,16 +77,16 @@ function pointOf(angle: number) {
   const front = Math.max(0, Math.cos(angle));
   return WAIST - 0.018 - 0.13 * front ** 14;
 }
-function corset(angle: number, v: number, grow = 0.007): Vec {
+export function corset(angle: number, v: number, grow = 0.007, bustSize = 1): Vec {
   const top = neckline(angle);
   const y = top + (pointOf(angle) - top) * v;
-  const [x, , z] = torso(angle, Math.max(y, 1.06), grow);
+  const [x, , z] = torso(angle, Math.max(y, 1.06), grow, bustSize);
   // Нижче талії мис лежить поверх спідниці.
   const below = Math.max(0, 1.06 - y);
   return [x, y, z + below * 0.5];
 }
 
-function createCrown() {
+export function createCrown() {
   const crown = new Group();
   const metal = new MeshStandardMaterial({ metalness: 1, roughness: 0.22, envMapIntensity: 1.8 });
   const jewel = new MeshPhysicalMaterial({ color: '#a30f2d', roughness: 0.05, clearcoat: 1, envMapIntensity: 2.2 });

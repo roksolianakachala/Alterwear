@@ -39,6 +39,8 @@ const FRICTION = 0.45;
 
 export class Cloth {
   readonly geometry = new BufferGeometry();
+  /** Поворот тіла на попередньому кроці. */
+  private angle = 0;
   private readonly count: number;
   private readonly position: Float32Array;
   private readonly previous: Float32Array;
@@ -137,6 +139,7 @@ export class Cloth {
 
   /** Ставить тканину поруч із тілом до першого кроку. */
   place({ angle, lift }: Pose) {
+    this.angle = angle;
     const { position, home } = this;
     for (let i = 0; i < position.length; i += 3) {
       position[i] = home[i]! * Math.cos(angle) + home[i + 2]! * Math.sin(angle);
@@ -177,7 +180,8 @@ export class Cloth {
     for (let iteration = 0; iteration < ITERATIONS; iteration += 1) {
       this.satisfyLinks(iteration % SOFT_EVERY === 0 ? this.lengths.length : this.threads);
     }
-    this.collide(cos, sin, pose.lift);
+    this.collide(cos, sin, pose.lift, pose.angle - this.angle);
+    this.angle = pose.angle;
   }
 
   private satisfyLinks(limit: number) {
@@ -206,7 +210,7 @@ export class Cloth {
   }
 
   /** Невидиме тіло з еліпсоїдів виштовхує тканину назовні. */
-  private collide(cos: number, sin: number, lift: number) {
+  private collide(cos: number, sin: number, lift: number, turn: number) {
     const { position, previous, pinned, count } = this;
     for (let index = 0; index < count; index += 1) {
       if (pinned[index]) continue;
@@ -229,6 +233,9 @@ export class Cloth {
         for (let axis = i; axis < i + 3; axis += 1) {
           previous[axis] = previous[axis]! + (position[axis]! - previous[axis]!) * FRICTION;
         }
+        // Тіло повертається й тягне за собою тканину, що на ньому лежить. Інакше вона закручувалась би.
+        previous[i] = previous[i]! - position[i + 2]! * turn * FRICTION;
+        previous[i + 2] = previous[i + 2]! + position[i]! * turn * FRICTION;
       }
     }
   }

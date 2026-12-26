@@ -56,7 +56,7 @@ function hoodRim(u: number): Vec {
   return [wide, 1.66 + Math.cos(angle) * 0.188, 0.08 + 0.05 * Math.sin(top * Math.PI * 0.62)];
 }
 
-function createHood() {
+export function createHood() {
   const columns = 36;
   const rows = 14;
   const seams: [number, number][] = [];

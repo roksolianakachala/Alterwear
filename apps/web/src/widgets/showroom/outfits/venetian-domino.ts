@@ -1,4 +1,4 @@
-import type { MaskColor } from '../looks';
+import { FELTS, type MaskColor } from '../looks';
 import type { Outfit } from '../outfit';
 import { createHoodedCloak } from './hooded-cloak';
 import { createTricorn } from './pirate-captain';
@@ -17,7 +17,7 @@ export function createVenetianDomino(): Outfit<{ mask: MaskColor; hat: 'чорн
     paint: (look) => {
       paint({ cloak: 'чорний', mask: look.mask });
       hat.visible = look.hat !== 'немає';
-      if (look.hat !== 'немає') paintHat(look.hat);
+      if (look.hat !== 'немає') paintHat(FELTS[look.hat]);
     },
   };
 }
