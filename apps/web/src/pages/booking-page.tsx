@@ -1,4 +1,4 @@
-import type { Booking } from '@alterwear/shared';
+import { kyivDate, rentalDays, type Booking } from '@alterwear/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useState } from 'react';
 import { Link, useParams } from 'react-router';
@@ -14,10 +14,21 @@ import { ClientRequests } from '@/features/rental/client-requests';
 import { ReplacementDecision } from '@/features/rental/replacement-decision';
 import { ReviewForm } from '@/features/reviews/review-form';
 import { api, ApiError } from '@/shared/api/http';
-import { formatDate, formatPeriod, formatPrice } from '@/shared/lib/format';
+import { formatDate, formatPeriod, formatPrice, plural } from '@/shared/lib/format';
 import { usePageTitle } from '@/shared/lib/use-page-title';
 import { Button, buttonClass } from '@/shared/ui/button';
 import { Message } from '@/shared/ui/message';
+
+/** Що з оплатою: клієнт бачить те саме, що й каса. */
+function rentStatus({ status, rentDue }: Booking) {
+  if (rentDue < 0) return `прокат поверне ${formatPrice(-rentDue)}`;
+  if (rentDue > 0)
+    return status === 'pending' || status === 'confirmed'
+      ? `до сплати під час видачі ${formatPrice(rentDue)}`
+      : `до сплати ${formatPrice(rentDue)}`;
+  if (status === 'hold') return 'оплата під час видачі';
+  return ['confirmed', 'issued', 'returned'].includes(status) ? 'сплачено' : null;
+}
 
 export function BookingPage() {
   const { id = '' } = useParams();
@@ -75,6 +86,8 @@ export function BookingPage() {
   const reasons = action.error instanceof ApiError ? action.error.details.reasons : undefined;
   const isRefused = Array.isArray(reasons);
   const hasQuestion = booking.replacements.some(({ status }) => status === 'pending');
+  const rentText = rentStatus(booking);
+  const daysLate = booking.status === 'issued' ? rentalDays(booking.endDate, kyivDate()) - 1 : 0;
   const canCancel = ['hold', 'pending', 'confirmed'].includes(booking.status);
   const cancel = () => {
     if (window.confirm(cancelQuestion(booking.cancelFee))) action.mutate('cancel');
@@ -120,6 +133,13 @@ export function BookingPage() {
       {booking.status === 'confirmed' && !hasQuestion && (
         <p className="mt-6 rounded-2xl bg-emerald-400/15 p-4">
           Усе перевірено, комплект чекає на вас {formatDate(booking.startDate)}. {cancelTermsText(booking.cancelTerms)}
+        </p>
+      )}
+      {booking.status === 'issued' && (
+        <p className={`mt-6 rounded-2xl p-4 ${daysLate > 0 ? 'bg-accent/15' : 'bg-emerald-400/15'}`}>
+          {daysLate > 0
+            ? `Костюм мали повернути ${formatDate(booking.endDate)}. Запізнення: ${plural(daysLate, 'день', 'дні', 'днів')}. Поверніть його якнайшвидше, щоб утримали менше із застави.`
+            : `Костюм у вас. Поверніть його до ${formatDate(booking.endDate)} включно.`}
         </p>
       )}
       {(booking.status === 'cancelled' || booking.status === 'rejected') && (booking.statusReason || booking.cancelFee > 0) && (
@@ -192,8 +212,9 @@ export function BookingPage() {
           </ul>
           <dl className="mt-5 flex flex-wrap gap-x-12 gap-y-3">
             <div>
-              <dt className="text-sm text-muted">До сплати</dt>
+              <dt className="text-sm text-muted">Оренда</dt>
               <dd className="text-2xl font-bold">{formatPrice(booking.totalPrice)}</dd>
+              {rentText && <dd className="text-sm text-muted">{rentText}</dd>}
             </div>
             <div>
               <dt className="text-sm text-muted">Застава</dt>

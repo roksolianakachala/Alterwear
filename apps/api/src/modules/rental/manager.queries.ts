@@ -21,7 +21,7 @@ import type { Database } from '../../db/client.js';
 import { DB } from '../../db/database.module.js';
 import { audit, journal, journalColumns } from '../admin/audit.js';
 import { bookingColumns, currentStatus } from '../booking/infrastructure/postgres-booking.store.js';
-import { itemIsOverdue } from '../inventory/infrastructure/availability.sql.js';
+import { itemIsOverdue, itemState } from '../inventory/infrastructure/availability.sql.js';
 import { loadRules } from '../rules/rules.store.js';
 import { rentDue } from './payments.js';
 
@@ -48,20 +48,6 @@ const listOf = (values: readonly string[]) =>
   );
 /** Символи % та _ у пошуку мають означати самі себе. */
 const contains = (text: string) => `%${text.replace(/[\\%_]/g, '\\$&')}%`;
-
-const itemState = sql`case
-  when i.condition <> 'available' then i.condition::text
-  when ${itemIsOverdue} then 'overdue'
-  when exists (
-    select 1 from inventory_allocations a join bookings b on b.id = a.booking_id
-    where a.inventory_item_id = i.id and b.status = 'issued'
-  ) then 'rented'
-  when exists (
-    select 1 from inventory_allocations a join bookings b on b.id = a.booking_id
-    where a.inventory_item_id = i.id and b.status = 'returned' and a.occupied_period @> now()
-  ) then 'cleaning'
-  else 'free'
-end`;
 
 const itemColumns = sql`
   i.id::int as "id", i.code as "code", i.name as "name", i.color as "color", i.size as "size",
@@ -113,7 +99,6 @@ export class ManagerQueries {
     const rules = await loadRules(this.db);
     const { rows } = await this.db.execute<ManagerBookingDetails>(sql`
       select ${managerColumns},
-        ${rentDue} as "rentDue",
         case when b.status = 'issued' then least(b.deposit, round(
           greatest(0, ${today} - b.end_date) * b.total_price::numeric / (b.end_date - b.start_date + 1) * ${rules.lateFeePercent}::int / 100
         ))::int else 0 end as "lateFee",

@@ -21,6 +21,21 @@ export const itemIsOverdue: SQL = sql`exists (
     and lb.end_date < (now() at time zone 'Europe/Kyiv')::date
 )`;
 
+/** Що зараз із річчю i. Після повернення вона чиститься, поки не мине строк чищення. */
+export const itemState = sql`case
+  when i.condition <> 'available' then i.condition::text
+  when ${itemIsOverdue} then 'overdue'
+  when exists (
+    select 1 from inventory_allocations a join bookings b on b.id = a.booking_id
+    where a.inventory_item_id = i.id and b.status = 'issued'
+  ) then 'rented'
+  when exists (
+    select 1 from inventory_allocations a join bookings b on b.id = a.booking_id
+    where a.inventory_item_id = i.id and b.status = 'returned' and a.occupied_period @> now()
+  ) then 'cleaning'
+  else 'free'
+end`;
+
 /**
  * Річ із псевдонімом i вільна. Резерв, строк якого минув, уже не заважає.
  * Псевдоніми busy і holder особливі, щоб не перекрити таблицю, з якої беруть period.

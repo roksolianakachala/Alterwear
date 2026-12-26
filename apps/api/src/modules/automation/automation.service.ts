@@ -4,7 +4,7 @@ import { sql } from 'drizzle-orm';
 import type { Database } from '../../db/client.js';
 import { DB } from '../../db/database.module.js';
 import { audit, journal, journalColumns } from '../admin/audit.js';
-import { itemIsOverdue } from '../inventory/infrastructure/availability.sql.js';
+import { itemIsOverdue, itemState } from '../inventory/infrastructure/availability.sql.js';
 
 const PAGE_SIZE = 20;
 const today = sql`(now() at time zone 'Europe/Kyiv')::date`;
@@ -22,7 +22,7 @@ export class AutomationService {
         select count(*) filter (where status = 'confirmed' and ${today} between start_date and end_date)::int as "toIssue",
           count(*) filter (where status = 'issued' and end_date = ${today})::int as "toReturn",
           count(*) filter (where status = 'issued' and end_date < ${today})::int as "overdue",
-          (select count(*)::int from inventory_items where condition = 'cleaning') as "cleaning",
+          (select count(*)::int from inventory_items i where ${itemState} = 'cleaning') as "cleaning",
           (select count(*)::int from inventory_items where condition = 'repair') as "repair"
         from bookings`),
       this.db.execute<Overview['automation']>(sql`

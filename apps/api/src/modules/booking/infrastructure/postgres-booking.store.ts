@@ -9,6 +9,7 @@ import { replaceAutomatically } from '../../compatibility/replacements.js';
 import { itemIsOverdue } from '../../inventory/infrastructure/availability.sql.js';
 import { loadConflictReasons } from '../../inventory/infrastructure/kit-candidates.js';
 import { PostgresInventory } from '../../inventory/infrastructure/postgres-inventory.js';
+import { rentDue } from '../../rental/payments.js';
 import { discountsJson } from './discounts.sql.js';
 import { loadRules } from '../../rules/rules.store.js';
 import type { BookingState, BookingStore, BookingTransaction, KitState, StatusChange, Tariff } from '../application/booking.ports.js';
@@ -70,6 +71,7 @@ export const bookingColumns = sql`
   to_char(b.end_date, 'YYYY-MM-DD') as "endDate",
   b.total_price as "totalPrice",
   b.deposit as "deposit",
+  ${rentDue} as "rentDue",
   case when b.status = 'hold' and b.hold_expires_at > now()
     then ceil(extract(epoch from b.hold_expires_at - now()))::int
   end as "holdSecondsLeft",

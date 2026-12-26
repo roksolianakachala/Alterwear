@@ -24,7 +24,7 @@ type Props = { booking: ManagerBookingDetails; onDone: (booking: ManagerBookingD
 
 /** Менеджер оглядає кожну річ, а сума до повернення рахується одразу. */
 export function ReturnForm({ booking, onDone }: Props) {
-  const { id, items, daysOverdue, deposit } = booking;
+  const { id, items, daysOverdue, deposit, rentDue } = booking;
   const [reports, setReports] = useState<Record<number, Report>>({});
   const [lateFee, setLateFee] = useState(String(booking.lateFee / 100));
   const [method, setMethod] = useState<PaymentMethod>('cash');
@@ -42,6 +42,7 @@ export function ReturnForm({ booking, onDone }: Props) {
         : { itemId: item.id, state, note, charge: toKopecks(charge) };
     }),
     lateFee: daysOverdue > 0 ? toKopecks(lateFee) : 0,
+    rentDue,
     method,
   };
   const unchecked = items.filter((item) => reportOf(item).state === '');
@@ -52,6 +53,8 @@ export function ReturnForm({ booking, onDone }: Props) {
   };
   const withheld = request.items.reduce((sum, item) => sum + (item.charge ?? 0), request.lateFee);
   const refund = deposit - withheld;
+  /** Із доплатою за продовження, якщо її ще не взяли. Від'ємне: гроші бере прокат. */
+  const total = refund - rentDue;
 
   const accept = useMutation({
     mutationFn: (body: ReturnRequest) => api<ManagerBookingDetails>(`/bookings/${id}/return`, { method: 'POST', body }),
@@ -146,9 +149,18 @@ export function ReturnForm({ booking, onDone }: Props) {
               <dd>−{formatPrice(withheld)}</dd>
             </div>
           )}
+          {rentDue !== 0 && (
+            <div className="flex justify-between gap-4 text-muted">
+              <dt>{rentDue > 0 ? 'Доплата за оренду' : 'Зайва оплата оренди'}</dt>
+              <dd>
+                {rentDue > 0 ? '−' : '+'}
+                {formatPrice(Math.abs(rentDue))}
+              </dd>
+            </div>
+          )}
           <div className="flex justify-between gap-4 text-xl font-bold">
-            <dt>Віддати клієнту</dt>
-            <dd>{formatPrice(Math.max(0, refund))}</dd>
+            <dt>{total < 0 ? 'Узяти з клієнта' : 'Віддати клієнту'}</dt>
+            <dd>{formatPrice(Math.abs(total))}</dd>
           </div>
         </dl>
         {(error ?? accept.error?.message) && (

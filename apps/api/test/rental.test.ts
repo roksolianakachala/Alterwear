@@ -395,6 +395,32 @@ describe('гроші', () => {
     });
   });
 
+  it('доплату за продовження бере разом із поверненням, а журнал бачить усі гроші', async () => {
+    const { client, id, items } = await booked();
+    await issue(id);
+    expect((await client.get(`/bookings/${id}`)).body.rentDue).toBe(0);
+    await client.post(`/bookings/${id}/requests`, { kind: 'extension', endDate: addDays(today, 1) }).expect(200);
+    const { rentDue, totalPrice, deposit } = await details(id);
+    expect(rentDue).toBeGreaterThan(0);
+    expect((await client.get(`/bookings/${id}`)).body.rentDue).toBe(rentDue);
+
+    // Працівник відкрив сторінку ще до продовження, тому бачив іншу суму.
+    await manager.post(`/bookings/${id}/return`, { items: allOk(items), rentDue: 0 }).expect(409);
+    const { body } = await manager.post(`/bookings/${id}/return`, { items: allOk(items), rentDue }).expect(200);
+    const { payments, decisions, rentDue: left } = body as ManagerBookingDetails;
+    expect(left).toBe(0);
+    expect(payments.map(({ kind, amount }) => [kind, amount])).toEqual([
+      ['rent', totalPrice - rentDue],
+      ['deposit', deposit],
+      ['rent', rentDue],
+      ['deposit', -deposit],
+    ]);
+    const money = decisions.filter(({ text }) => /прийнято|повернуто/.test(text));
+    expect(money).toHaveLength(4);
+    const { body: overview } = await manager.get('/manager/overview').expect(200);
+    expect(overview.today.cleaning).toBe(items.length);
+  });
+
   it('за скасовану сплачену бронь показує, скільки повернути', async () => {
     const { id } = await booked(addDays(today, 5), addDays(today, 5));
     const { totalPrice } = await details(id);

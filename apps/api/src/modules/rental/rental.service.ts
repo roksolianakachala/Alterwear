@@ -24,7 +24,8 @@ import {
 import { audit } from '../admin/audit.js';
 import { raiseException, resolveExceptions } from '../automation/exceptions.js';
 import { findReplacements, swapItem } from '../compatibility/replacements.js';
-import { recordPayment, settleRent } from './payments.js';
+import { moneyText } from '../notifications/messages.js';
+import { loadRentDue, recordPayment, settleRent } from './payments.js';
 import { recordEvent } from '../notifications/outbox.js';
 
 type RentedItem = { id: number; code: string; name: string; isUsable: boolean };
@@ -75,6 +76,10 @@ export class RentalService {
         throw new BadRequestException('Зазначте стан кожної речі комплекту');
       }
 
+      if (request.rentDue !== undefined && request.rentDue !== (await loadRentDue(tx, bookingId))) {
+        throw new ConflictException('Сума за оренду щойно змінилася. Перевірте її та прийміть костюм ще раз.');
+      }
+
       const today = kyivDate();
       const lateDays = Math.max(0, rentalDays(booking.endDate, today) - 1);
       if (request.lateFee > 0 && lateDays === 0) throw new BadRequestException('Костюм повернули вчасно');
@@ -91,14 +96,19 @@ export class RentalService {
           sql`, `,
         )}`);
       // Пошкоджена річ одразу зникає з каталогу й підбору.
-      for (const { itemId, state } of request.items) {
-        if (state !== 'ok') {
-          await tx.execute(sql`
-            update inventory_items set condition = ${state === 'damaged' ? 'repair' : 'retired'} where id = ${itemId}`);
-        }
+      for (const { itemId, state, note, charge } of request.items) {
+        if (state === 'ok') continue;
+        await tx.execute(sql`
+          update inventory_items set condition = ${state === 'damaged' ? 'repair' : 'retired'} where id = ${itemId}`);
+        const { code, name } = items.find(({ id }) => id === itemId)!;
+        const text = `Бронь №${bookingId}: ${name}, ${code}, ${state === 'damaged' ? 'пошкоджено, у ремонті' : 'втрачено, списано'}`;
+        const details = [note, charge > 0 && `Утримано ${moneyText(charge)}`].filter(Boolean).join('. ');
+        await audit(tx, manager, details ? `${text}. ${details}` : text, `/manager/bookings/${bookingId}`, { bookingId });
       }
       await this.closeOccupancy(tx, bookingId, today);
       await new PostgresBookingTransaction(tx).changeStatus(bookingId, 'returned', { changedBy: manager.id });
+      // Продовження могли оформити вже після видачі: доплату беремо разом із поверненням.
+      await settleRent(tx, manager, bookingId, request.method);
       await recordPayment(tx, manager, {
         bookingId,
         kind: 'deposit',

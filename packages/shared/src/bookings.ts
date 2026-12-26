@@ -127,6 +127,8 @@ export const bookingSchema = z.object({
   endDate: z.string(),
   totalPrice: z.number().int(),
   deposit: z.number().int(),
+  /** Скільки оренди ще не сплачено. Від'ємне: стільки треба повернути. */
+  rentDue: z.number().int(),
   /** Рахує сервер, тому неправильний годинник на комп'ютері клієнта не заважає. */
   holdSecondsLeft: z.number().int().nullable(),
   items: z.array(kitItemSchema),

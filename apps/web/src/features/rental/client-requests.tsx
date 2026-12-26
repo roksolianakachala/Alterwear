@@ -1,4 +1,5 @@
 import {
+  kyivDate,
   newClientRequestSchema,
   type Booking,
   type ClientRequest,
@@ -38,7 +39,7 @@ export function ClientRequests({ booking, onUpdated }: Props) {
   });
   const { status, requests } = booking;
   const isWaiting = (kind: ClientRequest['kind']) => requests.some((item) => item.kind === kind && item.status === 'pending');
-  const canExtend = (status === 'confirmed' || status === 'issued') && !isWaiting('extension');
+  const canExtend = (status === 'confirmed' || status === 'issued') && booking.endDate >= kyivDate() && !isWaiting('extension');
   const canReplace = (status === 'pending' || status === 'confirmed') && !isWaiting('replacement');
   if (requests.length === 0 && !canExtend && !canReplace) return null;
   const done = (updated: Booking) => {

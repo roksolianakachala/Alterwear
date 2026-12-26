@@ -32,8 +32,6 @@ export const managerBookingSchema = bookingSchema.extend({
 
 export const managerBookingDetailsSchema = managerBookingSchema.extend({
   payments: z.array(paymentSchema),
-  /** Скільки оренди ще не сплачено. Від'ємне: стільки треба повернути. */
-  rentDue: z.number().int(),
   /** Плата за запізнення за правилами прокату. Працівник може її змінити. */
   lateFee: z.number().int(),
   measurements: measurementsSchema.nullable(),
@@ -78,7 +76,9 @@ export const returnRequestSchema = z.object({
     .min(1)
     .max(20),
   lateFee: z.number().int().nonnegative('Сума не може бути від’ємною').default(0),
-  /** Як віддали заставу. */
+  /** Доплата за оренду, яку бачив працівник. Якщо вона вже інша, сервер попросить перевірити ще раз. */
+  rentDue: z.number().int().optional(),
+  /** Як розрахувалися. */
   method: z.enum(PAYMENT_METHODS).default('cash'),
 });
 

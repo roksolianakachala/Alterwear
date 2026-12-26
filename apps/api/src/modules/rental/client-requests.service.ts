@@ -25,6 +25,7 @@ import { loadBookingPricing } from '../booking/infrastructure/booking-price.js';
 import { findReplacements, swapItem } from '../compatibility/replacements.js';
 import { occupiedPeriod } from '../inventory/infrastructure/availability.sql.js';
 import { PostgresInventory } from '../inventory/infrastructure/postgres-inventory.js';
+import { dayText } from '../notifications/messages.js';
 import { recordEvent } from '../notifications/outbox.js';
 import { extensionPolicy } from '../rules/domain/policies.js';
 import { evaluate } from '../rules/domain/rule-engine.js';
@@ -91,10 +92,10 @@ export class ClientRequestsService {
       )`);
     if (isAccepted) {
       const free = { text: 'Усі речі комплекту вільні до нової дати', passed: true };
-      await auditDecision(tx, booking.id, `оренду продовжено до ${option.endDate}`, [free, ...checks]);
+      await auditDecision(tx, booking.id, `оренду продовжено до ${dayText(option.endDate)}`, [free, ...checks]);
       await recordEvent(tx, 'request.decided', { bookingId: booking.id, kind: 'extension', status: 'accepted' });
     } else {
-      const text = `Клієнт просить продовжити до ${option.endDate}. ${reasons.join('. ')}`;
+      const text = `Клієнт просить продовжити до ${dayText(option.endDate)}. ${reasons.join('. ')}`;
       await raiseException(tx, { kind: 'extension', bookingId: booking.id, text, details: checks });
     }
   }
@@ -136,7 +137,12 @@ export class ClientRequestsService {
     await tx.execute(sql`
       insert into client_requests (booking_id, kind, item_id, comment)
       values (${booking.id}, 'replacement', ${itemId}, ${text})`);
-    await raiseException(tx, { kind: 'replacement', bookingId: booking.id, itemId, text: `${name}: клієнт просить заміну. ${text}` });
+    await raiseException(tx, {
+      kind: 'replacement',
+      bookingId: booking.id,
+      itemId,
+      text: `${name}: клієнт просить заміну. ${text}`,
+    });
   }
 
   /** Повертає номер броні. */
