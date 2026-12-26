@@ -14,6 +14,8 @@
   --color-surface: #1b1212;
   --color-accent: #ff9440;
   --color-accent-light: #ffb072;
+  /* Тонкі облямівки. */
+  --color-gold: #a97a37;
   /* Оксамит завіси. Однаковий удень і ввечері, текст на ньому завжди кремовий. */
   --color-velvet: #7b1528;
   --color-cream: #fbefe2;
@@ -54,6 +56,7 @@
     --color-surface: #1b1212;
     --color-accent: #ff9440;
     --color-accent-light: #ffb072;
+    --color-gold: #a97a37;
     --color-good: #4bd8a4;
     --color-warn: #f6e08a;
     --color-bad: #ffb0a8;
@@ -70,6 +73,7 @@
     --color-surface: #fffbfa;
     --color-accent: #96203a;
     --color-accent-light: #7b1528;
+    --color-gold: #b07c2c;
     --color-good: #0b6b4a;
     --color-warn: #7a5200;
     --color-bad: #a3241c;
@@ -101,6 +105,11 @@
   }
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-accent;
+  }
+  html {
+    /* Шапка лишається вгорі, тому прокручуємо з запасом. */
+    scroll-padding-top: var(--header);
+    scrollbar-color: var(--color-gold) var(--color-ground);
   }
   button:not(:disabled) {
     @apply cursor-pointer;
@@ -231,8 +240,7 @@
 /* Оксамит заливає кнопку від місця, де торкнувся курсор. */
 @utility ticket-secondary {
   &::before {
-    background: var(--color-muted);
-    opacity: 0.6;
+    background: var(--color-gold);
   }
   &::after {
     --fill: 0%;
@@ -325,34 +333,92 @@
   }
 }
 
-/* Кругла або довга кнопка вибору. Вибране вкрите оксамитом. */
+/* Табличка з увігнутими кутами й золотою облямівкою, як на дверях театральної ложі. Спільна для полів і кнопок вибору. */
+@utility plaque {
+  --cut: 0.5rem;
+  --edge: var(--color-gold);
+  --face: var(--color-surface);
+  --corner: #0000 calc(var(--cut) - 0.5px), #000 var(--cut);
+  --bend: #0000 var(--cut), var(--edge) calc(var(--cut) + 0.4px) calc(var(--cut) + 1px), #0000 calc(var(--cut) + 1.5px);
+  border: 1px solid var(--edge);
+  background:
+    radial-gradient(circle at 0 0, var(--bend)) border-box,
+    radial-gradient(circle at 100% 0, var(--bend)) border-box,
+    radial-gradient(circle at 0 100%, var(--bend)) border-box,
+    radial-gradient(circle at 100% 100%, var(--bend)) border-box,
+    var(--glow-spot, linear-gradient(#0000 0 0)) border-box,
+    var(--face);
+  mask:
+    radial-gradient(circle at 0 0, var(--corner)) 0 0 / 51% 51% no-repeat,
+    radial-gradient(circle at 100% 0, var(--corner)) 100% 0 / 51% 51% no-repeat,
+    radial-gradient(circle at 0 100%, var(--corner)) 0 100% / 51% 51% no-repeat,
+    radial-gradient(circle at 100% 100%, var(--corner)) 100% 100% / 51% 51% no-repeat;
+  /* Маска зрізала б обводку ззовні, тому фокус показуємо всередині. */
+  &:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: -5px;
+  }
+  /* Кабінет прокату спокійніший. */
+  [data-calm] & {
+    --cut: 0.35rem;
+    --edge: var(--color-line);
+  }
+}
+
+/* Кнопка вибору: під курсором світить софіт, вибране вкрите оксамитом зі складками. */
 @utility chip {
-  border: 1px solid var(--color-line);
-  border-radius: 99rem;
-  background: var(--color-surface);
+  @apply plaque;
   font-weight: 600;
   transition:
-    background-color 0.25s,
-    border-color 0.25s,
     color 0.25s,
-    box-shadow 0.25s;
+    opacity 0.25s;
   &:hover:not(:disabled) {
-    border-color: var(--color-accent);
+    --glow-spot: radial-gradient(5rem circle at var(--x) var(--y), --alpha(var(--color-gold) / 45%), #0000);
+    --edge: var(--color-accent);
   }
   &[aria-pressed='true'] {
-    border-color: var(--color-velvet);
-    background: var(--color-velvet);
+    --edge: #e0ac55;
+    --face:
+      linear-gradient(#ffffff1f, #0000 45%, #0003),
+      repeating-linear-gradient(90deg, #5a0e1d 0, #8f1c34 0.75rem, #a32540 0.95rem, #7b1528 1.3rem, #5a0e1d 1.9rem);
     color: var(--color-cream);
+  }
+  [data-calm] &[aria-pressed='true'] {
+    --edge: var(--color-velvet);
+    --face: linear-gradient(var(--color-velvet) 0 0);
+  }
+}
+
+/* Кругла кнопка поверх костюма: медальйон у золотій оправі. */
+@utility medal {
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--color-gold);
+  border-radius: 50%;
+  background: --alpha(var(--color-surface) / 82%);
+  box-shadow:
+    inset 0 0 0 2px var(--color-surface),
+    inset 0 0 0 2.5px --alpha(var(--color-gold) / 55%);
+  transition:
+    color 0.25s,
+    background-color 0.25s,
+    opacity 0.25s;
+  &:hover:not(:disabled) {
+    color: var(--color-accent);
+  }
+  &[aria-pressed='true'] {
+    background: var(--color-velvet);
+    color: #f3cf7e;
     box-shadow:
-      inset 0 1px 0 #ffffff30,
-      0 0.4rem 1rem -0.4rem var(--color-velvet);
+      inset 0 0 0 2px var(--color-velvet),
+      inset 0 0 0 2.5px #e0ac5599;
   }
 }
 
 /* Відкрита сторінка в меню освітлена знизу, як рампою. */
 @utility lamp {
   position: relative;
-  &[aria-current='page']::after {
+  &::after {
     content: '';
     position: absolute;
     inset: auto 22% 0;
@@ -362,6 +428,38 @@
     box-shadow:
       0 0 0.7rem 1px --alpha(var(--color-accent) / 60%),
       0 -0.5rem 1.3rem 0.25rem --alpha(var(--color-accent) / 28%);
+    opacity: 0;
+    scale: 0.3 1;
+    transition:
+      opacity 0.25s,
+      scale 0.25s;
+  }
+  &:hover::after {
+    opacity: 0.55;
+    scale: 1;
+  }
+  &[aria-current='page']::after {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+/* Шапка: угорі сторінки прозора, а над прокрученим вмістом напівпрозора, із золотим карнизом. */
+@utility cornice {
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background:
+      linear-gradient(90deg, #0000, #c98f3a 12% 88%, #0000) bottom / 100% 1px no-repeat,
+      --alpha(var(--color-ground) / 86%);
+    backdrop-filter: blur(10px);
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  &[data-scrolled]::before {
+    opacity: 1;
   }
 }
 

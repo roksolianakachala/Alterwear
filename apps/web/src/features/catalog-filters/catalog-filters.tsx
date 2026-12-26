@@ -31,7 +31,7 @@ export function CatalogFilters({ filters }: { filters: ReturnType<typeof useCata
         aria-expanded={isOpen}
         aria-controls="filters"
         onClick={() => setIsOpen(!isOpen)}
-        className="min-h-11 w-full rounded-xl border border-line px-4 font-semibold sm:hidden"
+        className="chip min-h-11 w-full px-4 sm:hidden"
       >
         {isOpen ? 'Сховати фільтри' : active > 0 ? `Фільтри: ${active}` : 'Фільтри'}
       </button>
@@ -177,7 +177,7 @@ function SearchInput({ value, onChange }: { value: string; onChange: (value: str
       <input
         type="search"
         className={inputClass}
-        placeholder="Наприклад, капітан піратів"
+        placeholder="Наприклад, пірат"
         maxLength={80}
         value={text}
         onChange={(event) => setText(event.target.value)}

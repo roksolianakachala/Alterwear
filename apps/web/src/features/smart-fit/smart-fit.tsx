@@ -47,7 +47,7 @@ export function SmartFit({ costumeId, audience, onPick }: Props) {
                     type="button"
                     aria-label={`Вибрати розмір ${size}`}
                     onClick={() => onPick(size)}
-                    className={`h-11 min-w-11 rounded-full px-2 border font-semibold transition hover:border-ink ${size === fit.recommended ? 'border-accent text-accent' : 'border-line'}`}
+                    className={`chip h-11 min-w-11 px-2 ${size === fit.recommended ? 'text-accent [--edge:var(--color-accent)]' : ''}`}
                   >
                     {size}
                   </button>

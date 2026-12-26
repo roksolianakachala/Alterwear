@@ -113,14 +113,14 @@ export function MatchingForm({ initial, savedMeasurements, themes, colors, isPen
 
       <fieldset>
         <legend className="mb-2 font-semibold">Посадка</legend>
-        <div className="mb-4 grid grid-cols-2 rounded-full bg-line p-1">
+        <div className="mb-4 grid grid-cols-2 gap-2">
           {[true, false].map((value) => (
             <button
               key={String(value)}
               type="button"
               aria-pressed={byMeasurements === value}
               onClick={() => byMeasurements !== value && switchTo(value)}
-              className="min-h-10 rounded-full font-semibold transition aria-pressed:bg-surface"
+              className="chip min-h-11"
             >
               {value ? 'За мірками' : 'За розміром'}
             </button>

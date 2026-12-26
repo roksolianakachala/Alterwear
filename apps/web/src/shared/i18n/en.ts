@@ -1010,7 +1010,7 @@ const en: Record<string, string> = {
   'Вільний на дати': 'Free on dates',
   Видача: 'Pick-up',
   Пошук: 'Search',
-  'Наприклад, капітан піратів': 'For example, pirate captain',
+  'Наприклад, пірат': 'For example, pirate',
 
   // web/features/look-builder/part-picker.tsx
   'Без цього': 'Without it',
@@ -1227,7 +1227,7 @@ const en: Record<string, string> = {
   'Додати фото можна після входу. Заповнене збережеться.':
     'You can add photos after signing in. What you have filled in will be kept.',
   'Приблизна ціна': 'Approximate price',
-  'Оренда, {0}{1}': 'Rental, {0}{1}',
+  'Оренда, {0}': 'Rental, {0}',
   ', знижка {0}%': ', {0}% discount',
   'Решту вартості пошиття бере на себе прокат, тому після вашої оренди костюм лишається в нас. Якщо майстер змінить ціну або дату, ми спершу запитаємо вас.':
     'The shop covers the rest of the tailoring cost, so the costume stays with us after your rental. If the tailor changes the price or date, we will ask you first.',
@@ -2072,15 +2072,14 @@ const en: Record<string, string> = {
   'Заставу повертаємо після огляду речей.': 'The deposit is returned after the pieces are inspected.',
   'Дитячий костюм «{0}»': 'Children’s costume “{0}”',
 
-
   // api/db/seed-seasonal.ts
-  'Тваринки': 'Animals',
+  Тваринки: 'Animals',
   'Лисиці, вовки, зайці й леви з пухнастими хвостами.': 'Foxes, wolves, hares and lions with fluffy tails.',
   'Різдво й Новий рік': 'Christmas and New Year',
   'Санта, ельфи, янголи та ялинка, яка ходить.': 'Santa, elves, angels and a walking Christmas tree.',
-  'Вертеп': 'Nativity play',
+  Вертеп: 'Nativity play',
   'Марія, Йосип, царі, пастушки та звіздар із зіркою.': 'Mary, Joseph, kings, shepherds and a star bearer.',
-  'Великдень': 'Easter',
+  Великдень: 'Easter',
   'Кролик із крашанками, курчатко й писанка.': 'A bunny with painted eggs, a chick and a pysanka.',
   'Казки й мультфільми': 'Fairy tales and cartoons',
   'Мальвіна, Буратіно та інші знайомі з дитинства герої.': 'Malvina, Buratino and other childhood favourites.',
@@ -2126,7 +2125,7 @@ const en: Record<string, string> = {
   'Дитяча туніка янгола': 'Children’s angel tunic',
   'Крила з пір’я': 'Feather wings',
   'Легкі крила янгола': 'Light angel wings',
-  'Німб': 'Halo',
+  Німб: 'Halo',
   'Дитячий німб': 'Children’s halo',
   'Костюм Санта-Клауса': 'Santa Claus suit',
   'Дитячий костюм Санта-Клауса': 'Children’s Santa suit',
@@ -2166,7 +2165,7 @@ const en: Record<string, string> = {
   'Дитячий кептар': 'Children’s sheepskin vest',
   'Капелюх пастуха': 'Shepherd’s hat',
   'Дитячий капелюх пастуха': 'Children’s shepherd hat',
-  'Ґирлиґа': 'Shepherd’s crook',
+  Ґирлиґа: 'Shepherd’s crook',
   'Легка ґирлиґа': 'Light shepherd’s crook',
   'Вишиванка з червоним поясом': 'Vyshyvanka with a red sash',
   'Дитяча вишиванка з поясом': 'Children’s vyshyvanka with a sash',
@@ -2214,95 +2213,155 @@ const en: Record<string, string> = {
   'Дитячий мушкетерський плащ': 'Children’s musketeer cloak',
   'Капелюх із пером': 'Plumed hat',
   'Дитячий капелюх із пером': 'Children’s plumed hat',
-  'Лис': 'Fox',
-  'Помаранчевий плюшевий комбінезон зі світлою грудкою та пухнастим хвостом, а до нього шапка з гострими вушками.': 'An orange plush jumpsuit with a light chest and a bushy tail, plus a hat with pointed ears.',
-  'М’який комбінезон лиса на блискавці, хвіст і тепла шапка з вушками. Обличчя відкрите, рухатися легко.': 'A soft zip-up fox jumpsuit, a tail and a warm hat with ears. The face is open and it is easy to move.',
-  'Лисичка': 'Vixen',
-  'Помаранчева сукня з пишною спідничкою, пухнастий хвіст із білим кінчиком і шапка з гострими вушками.': 'An orange dress with a full skirt, a bushy white-tipped tail and a hat with pointed ears.',
-  'Сукня лисички з пишною спідничкою, хвіст, теплі колготи й шапка з вушками. Обличчя відкрите.': 'A fox dress with a full skirt, a tail, warm tights and a hat with ears. The face is open.',
-  'Вовк': 'Wolf',
-  'Сірий плюшевий комбінезон зі світлою грудкою, пухнастий хвіст і шапка з мордочкою. Для казок, де вовк зовсім не злий.': 'A grey plush jumpsuit with a light chest, a bushy tail and a hat with a muzzle. For tales where the wolf is not bad at all.',
-  'М’який комбінезон вовка на блискавці, хвіст і тепла шапка з вушками. Обличчя відкрите, рухатися легко.': 'A soft zip-up wolf jumpsuit, a tail and a warm hat with ears. The face is open and it is easy to move.',
-  'Вовчиця': 'She-wolf',
-  'Сіра сукня з пишною спідничкою, пухнастий хвіст і шапка з вушками. Для лісових свят і вистав.': 'A grey dress with a full skirt, a bushy tail and a hat with ears. For forest parties and plays.',
-  'Сукня вовчиці з пишною спідничкою, хвіст, теплі колготи й шапка з вушками. Обличчя відкрите.': 'A wolf dress with a full skirt, a tail, warm tights and a hat with ears. The face is open.',
-  'Зайчик': 'Hare',
-  'Білий плюшевий комбінезон із круглим хвостиком і шапка з довгими вухами. Класика новорічних ранків.': 'A white plush jumpsuit with a round tail and a hat with long ears. A classic of New Year parties.',
-  'М’який комбінезон зайчика на блискавці, хвіст і тепла шапка з вушками. Обличчя відкрите, рухатися легко.': 'A soft zip-up hare jumpsuit, a tail and a warm hat with ears. The face is open and it is easy to move.',
-  'Зайчиха': 'Hare in a skirt',
-  'Біла сукня з пишною спідничкою, круглий хвостик і шапка з довгими вухами.': 'A white dress with a full skirt, a round tail and a hat with long ears.',
-  'Сукня зайчихи з пишною спідничкою, хвіст, теплі колготи й шапка з вушками. Обличчя відкрите.': 'A hare dress with a full skirt, a tail, warm tights and a hat with ears. The face is open.',
-  'Ведмідь': 'Bear',
-  'Коричневий плюшевий комбінезон із медовою грудкою та шапка з круглими вухами. Теплий, тож годиться і для вулиці.': 'A brown plush jumpsuit with a honey-coloured chest and a hat with round ears. Warm enough for outdoors.',
-  'М’який комбінезон ведмедя на блискавці, хвіст і тепла шапка з вушками. Обличчя відкрите, рухатися легко.': 'A soft zip-up bear jumpsuit, a tail and a warm hat with ears. The face is open and it is easy to move.',
-  'Ведмедиця': 'She-bear',
-  'Коричнева сукня з пишною спідничкою, медова грудка й шапка з круглими вухами.': 'A brown dress with a full skirt, a honey-coloured chest and a hat with round ears.',
-  'Сукня ведмедиці з пишною спідничкою, хвіст, теплі колготи й шапка з вушками. Обличчя відкрите.': 'A bear dress with a full skirt, a tail, warm tights and a hat with ears. The face is open.',
-  'Кіт': 'Tomcat',
-  'Чорний плюшевий комбінезон із білою грудкою й лапками, тонкий хвіст і шапка з вусами.': 'A black plush jumpsuit with a white chest and paws, a thin tail and a hat with whiskers.',
-  'М’який комбінезон кота на блискавці, хвіст і тепла шапка з вушками. Обличчя відкрите, рухатися легко.': 'A soft zip-up cat jumpsuit, a tail and a warm hat with ears. The face is open and it is easy to move.',
-  'Кішечка': 'Kitty',
-  'Чорна сукня з пишною спідничкою, білі лапки, тонкий хвіст і шапка з вусами.': 'A black dress with a full skirt, white paws, a thin tail and a hat with whiskers.',
-  'Сукня кішечки з пишною спідничкою, хвіст, теплі колготи й шапка з вушками. Обличчя відкрите.': 'A cat dress with a full skirt, a tail, warm tights and a hat with ears. The face is open.',
-  'Лев': 'Lion',
-  'Золотистий плюшевий комбінезон, хвіст із китичкою та шапка з густою гривою. Для найсміливіших, а ще для Дня Львова.': 'A golden plush jumpsuit, a tufted tail and a hat with a thick mane. For the bravest, and for Lviv City Day too.',
-  'М’який комбінезон лева на блискавці, хвіст і тепла шапка з вушками. Обличчя відкрите, рухатися легко.': 'A soft zip-up lion jumpsuit, a tail and a warm hat with ears. The face is open and it is easy to move.',
-  'Левиця': 'Lioness',
-  'Золотиста сукня з пишною спідничкою, хвіст із китичкою та шапка з гривою.': 'A golden dress with a full skirt, a tufted tail and a hat with a mane.',
-  'Сукня левиці з пишною спідничкою, хвіст, теплі колготи й шапка з вушками. Обличчя відкрите.': 'A lion dress with a full skirt, a tail, warm tights and a hat with ears. The face is open.',
-  'Зірочка': 'Little star',
-  'Блискуча сукня, велика зірка за спиною і ще одна на обручі. Сяє навіть без гірлянд.': 'A sparkling dress, a large star behind the back and another on the headband. It shines even without fairy lights.',
-  'Блискуча сукня з м’якою зіркою за спиною та зіркою на обручі. Для новорічного ранку.': 'A sparkling dress with a soft star on the back and a star on the headband. For a New Year party.',
-  'Янгол': 'Angel',
-  'Біла атласна туніка із золотим поясом, крила з трьох рядів пір’я та німб. І до ялинки, і до вертепу.': 'A white satin tunic with a golden belt, wings of three rows of feathers and a halo. For the Christmas tree and the nativity play alike.',
-  'Біла туніка, легкі крила на м’яких лямках і німб на обручі. Для вертепу й новорічних вистав.': 'A white tunic, light wings on soft straps and a halo on a headband. For nativity plays and New Year shows.',
+  Лис: 'Fox',
+  'Помаранчевий плюшевий комбінезон зі світлою грудкою та пухнастим хвостом, а до нього шапка з гострими вушками.':
+    'An orange plush jumpsuit with a light chest and a bushy tail, plus a hat with pointed ears.',
+  'М’який комбінезон лиса на блискавці, хвіст і тепла шапка з вушками. Обличчя відкрите, рухатися легко.':
+    'A soft zip-up fox jumpsuit, a tail and a warm hat with ears. The face is open and it is easy to move.',
+  Лисичка: 'Vixen',
+  'Помаранчева сукня з пишною спідничкою, пухнастий хвіст із білим кінчиком і шапка з гострими вушками.':
+    'An orange dress with a full skirt, a bushy white-tipped tail and a hat with pointed ears.',
+  'Сукня лисички з пишною спідничкою, хвіст, теплі колготи й шапка з вушками. Обличчя відкрите.':
+    'A fox dress with a full skirt, a tail, warm tights and a hat with ears. The face is open.',
+  Вовк: 'Wolf',
+  'Сірий плюшевий комбінезон зі світлою грудкою, пухнастий хвіст і шапка з мордочкою. Для казок, де вовк зовсім не злий.':
+    'A grey plush jumpsuit with a light chest, a bushy tail and a hat with a muzzle. For tales where the wolf is not bad at all.',
+  'М’який комбінезон вовка на блискавці, хвіст і тепла шапка з вушками. Обличчя відкрите, рухатися легко.':
+    'A soft zip-up wolf jumpsuit, a tail and a warm hat with ears. The face is open and it is easy to move.',
+  Вовчиця: 'She-wolf',
+  'Сіра сукня з пишною спідничкою, пухнастий хвіст і шапка з вушками. Для лісових свят і вистав.':
+    'A grey dress with a full skirt, a bushy tail and a hat with ears. For forest parties and plays.',
+  'Сукня вовчиці з пишною спідничкою, хвіст, теплі колготи й шапка з вушками. Обличчя відкрите.':
+    'A wolf dress with a full skirt, a tail, warm tights and a hat with ears. The face is open.',
+  Зайчик: 'Hare',
+  'Білий плюшевий комбінезон із круглим хвостиком і шапка з довгими вухами. Класика новорічних ранків.':
+    'A white plush jumpsuit with a round tail and a hat with long ears. A classic of New Year parties.',
+  'М’який комбінезон зайчика на блискавці, хвіст і тепла шапка з вушками. Обличчя відкрите, рухатися легко.':
+    'A soft zip-up hare jumpsuit, a tail and a warm hat with ears. The face is open and it is easy to move.',
+  Зайчиха: 'Hare in a skirt',
+  'Біла сукня з пишною спідничкою, круглий хвостик і шапка з довгими вухами.':
+    'A white dress with a full skirt, a round tail and a hat with long ears.',
+  'Сукня зайчихи з пишною спідничкою, хвіст, теплі колготи й шапка з вушками. Обличчя відкрите.':
+    'A hare dress with a full skirt, a tail, warm tights and a hat with ears. The face is open.',
+  Ведмідь: 'Bear',
+  'Коричневий плюшевий комбінезон із медовою грудкою та шапка з круглими вухами. Теплий, тож годиться і для вулиці.':
+    'A brown plush jumpsuit with a honey-coloured chest and a hat with round ears. Warm enough for outdoors.',
+  'М’який комбінезон ведмедя на блискавці, хвіст і тепла шапка з вушками. Обличчя відкрите, рухатися легко.':
+    'A soft zip-up bear jumpsuit, a tail and a warm hat with ears. The face is open and it is easy to move.',
+  Ведмедиця: 'She-bear',
+  'Коричнева сукня з пишною спідничкою, медова грудка й шапка з круглими вухами.':
+    'A brown dress with a full skirt, a honey-coloured chest and a hat with round ears.',
+  'Сукня ведмедиці з пишною спідничкою, хвіст, теплі колготи й шапка з вушками. Обличчя відкрите.':
+    'A bear dress with a full skirt, a tail, warm tights and a hat with ears. The face is open.',
+  Кіт: 'Tomcat',
+  'Чорний плюшевий комбінезон із білою грудкою й лапками, тонкий хвіст і шапка з вусами.':
+    'A black plush jumpsuit with a white chest and paws, a thin tail and a hat with whiskers.',
+  'М’який комбінезон кота на блискавці, хвіст і тепла шапка з вушками. Обличчя відкрите, рухатися легко.':
+    'A soft zip-up cat jumpsuit, a tail and a warm hat with ears. The face is open and it is easy to move.',
+  Кішечка: 'Kitty',
+  'Чорна сукня з пишною спідничкою, білі лапки, тонкий хвіст і шапка з вусами.':
+    'A black dress with a full skirt, white paws, a thin tail and a hat with whiskers.',
+  'Сукня кішечки з пишною спідничкою, хвіст, теплі колготи й шапка з вушками. Обличчя відкрите.':
+    'A cat dress with a full skirt, a tail, warm tights and a hat with ears. The face is open.',
+  Лев: 'Lion',
+  'Золотистий плюшевий комбінезон, хвіст із китичкою та шапка з густою гривою. Для найсміливіших, а ще для Дня Львова.':
+    'A golden plush jumpsuit, a tufted tail and a hat with a thick mane. For the bravest, and for Lviv City Day too.',
+  'М’який комбінезон лева на блискавці, хвіст і тепла шапка з вушками. Обличчя відкрите, рухатися легко.':
+    'A soft zip-up lion jumpsuit, a tail and a warm hat with ears. The face is open and it is easy to move.',
+  Левиця: 'Lioness',
+  'Золотиста сукня з пишною спідничкою, хвіст із китичкою та шапка з гривою.':
+    'A golden dress with a full skirt, a tufted tail and a hat with a mane.',
+  'Сукня левиці з пишною спідничкою, хвіст, теплі колготи й шапка з вушками. Обличчя відкрите.':
+    'A lion dress with a full skirt, a tail, warm tights and a hat with ears. The face is open.',
+  Зірочка: 'Little star',
+  'Блискуча сукня, велика зірка за спиною і ще одна на обручі. Сяє навіть без гірлянд.':
+    'A sparkling dress, a large star behind the back and another on the headband. It shines even without fairy lights.',
+  'Блискуча сукня з м’якою зіркою за спиною та зіркою на обручі. Для новорічного ранку.':
+    'A sparkling dress with a soft star on the back and a star on the headband. For a New Year party.',
+  Янгол: 'Angel',
+  'Біла атласна туніка із золотим поясом, крила з трьох рядів пір’я та німб. І до ялинки, і до вертепу.':
+    'A white satin tunic with a golden belt, wings of three rows of feathers and a halo. For the Christmas tree and the nativity play alike.',
+  'Біла туніка, легкі крила на м’яких лямках і німб на обручі. Для вертепу й новорічних вистав.':
+    'A white tunic, light wings on soft straps and a halo on a headband. For nativity plays and New Year shows.',
   'Санта-Клаус': 'Santa Claus',
-  'Червоний кожушок із хутряною опушкою, штани, пасок із пряжкою, чоботи й ковпак. Борода додається за бажанням.': 'A red coat with fur trim, trousers, a buckled belt, boots and a hat. The beard is optional.',
-  'Червоний кожушок з опушкою, штани, пасок і ковпак. М’яку бороду на гумці можна додати.': 'A red coat with fur trim, trousers, a belt and a hat. You can add a soft beard on an elastic band.',
+  'Червоний кожушок із хутряною опушкою, штани, пасок із пряжкою, чоботи й ковпак. Борода додається за бажанням.':
+    'A red coat with fur trim, trousers, a buckled belt, boots and a hat. The beard is optional.',
+  'Червоний кожушок з опушкою, штани, пасок і ковпак. М’яку бороду на гумці можна додати.':
+    'A red coat with fur trim, trousers, a belt and a hat. You can add a soft beard on an elastic band.',
   'Ельф Санти': 'Santa’s elf',
-  'Жакет із зубчастим коміром, смугасті колготи, чоботи із загнутими носками й ковпак із вушками. Дзвіночки справді дзвенять.': 'A jacket with a zigzag collar, striped tights, curled boots and a hat with ears. The bells really ring.',
-  'Жакет із зубчастим коміром, смугасті колготи й ковпак із гострими вушками та дзвіночком.': 'A jacket with a zigzag collar, striped tights and a hat with pointed ears and a bell.',
-  'Ялинка': 'Christmas tree',
-  'Три пухнасті яруси з кульками й гірляндою, а на голові верхівка із зіркою. На святі вас точно помітять.': 'Three fluffy tiers with baubles and a garland, and a tree top with a star on your head. You will certainly be noticed.',
-  'Пухнасті яруси з легкими кульками та верхівка із зіркою. Під ними зелена сорочка й штани, тож не змерзнеш.': 'Fluffy tiers with light baubles and a tree top with a star. A green shirt and trousers underneath keep you warm.',
-  'Марія': 'Mary',
-  'Світла лляна сукня, пояс і довге блакитне покривало з каптуром. Головна роль у вертепі.': 'A light linen dress, a sash and a long blue veil with a hood. The leading part in the nativity play.',
-  'Світла сукня з поясом і м’яке блакитне покривало. Для різдвяної вистави в школі чи церкві.': 'A light dress with a sash and a soft blue veil. For a Christmas play at school or church.',
-  'Йосип': 'Joseph',
-  'Довга туніка з домотканим поясом, смугаста хустка, борода й дорожня палиця.': 'A long tunic with a homespun sash, a striped headscarf, a beard and a walking staff.',
-  'Туніка з поясом, смугаста хустка, м’яка борода на гумці та легка палиця.': 'A tunic with a sash, a striped headscarf, a soft beard on an elastic band and a light staff.',
+  'Жакет із зубчастим коміром, смугасті колготи, чоботи із загнутими носками й ковпак із вушками. Дзвіночки справді дзвенять.':
+    'A jacket with a zigzag collar, striped tights, curled boots and a hat with ears. The bells really ring.',
+  'Жакет із зубчастим коміром, смугасті колготи й ковпак із гострими вушками та дзвіночком.':
+    'A jacket with a zigzag collar, striped tights and a hat with pointed ears and a bell.',
+  Ялинка: 'Christmas tree',
+  'Три пухнасті яруси з кульками й гірляндою, а на голові верхівка із зіркою. На святі вас точно помітять.':
+    'Three fluffy tiers with baubles and a garland, and a tree top with a star on your head. You will certainly be noticed.',
+  'Пухнасті яруси з легкими кульками та верхівка із зіркою. Під ними зелена сорочка й штани, тож не змерзнеш.':
+    'Fluffy tiers with light baubles and a tree top with a star. A green shirt and trousers underneath keep you warm.',
+  Марія: 'Mary',
+  'Світла лляна сукня, пояс і довге блакитне покривало з каптуром. Головна роль у вертепі.':
+    'A light linen dress, a sash and a long blue veil with a hood. The leading part in the nativity play.',
+  'Світла сукня з поясом і м’яке блакитне покривало. Для різдвяної вистави в школі чи церкві.':
+    'A light dress with a sash and a soft blue veil. For a Christmas play at school or church.',
+  Йосип: 'Joseph',
+  'Довга туніка з домотканим поясом, смугаста хустка, борода й дорожня палиця.':
+    'A long tunic with a homespun sash, a striped headscarf, a beard and a walking staff.',
+  'Туніка з поясом, смугаста хустка, м’яка борода на гумці та легка палиця.':
+    'A tunic with a sash, a striped headscarf, a soft beard on an elastic band and a light staff.',
   'Цар зі Сходу': 'King from the East',
-  'Парчева туніка, мантія з горностаєвим коміром, корона, борода і скринька з дарами. Один із трьох царів вертепу.': 'A brocade tunic, a mantle with an ermine collar, a crown, a beard and a chest of gifts. One of the three kings of the nativity play.',
-  'Туніка з візерунком, мантія, легка корона та скринька, у яку справді можна щось покласти.': 'A patterned tunic, a mantle, a light crown and a chest that really holds something.',
-  'Пастушок': 'Shepherd',
-  'Вишита сорочка, кептар на овчині, червоний пояс, капелюх і ґирлиґа. Пастух із карпатської полонини.': 'An embroidered shirt, a sheepskin vest, a red sash, a hat and a crook. A shepherd from a Carpathian meadow.',
-  'Вишита сорочка, теплий кептар, капелюх і легка ґирлиґа. Для вертепу й шкільних свят.': 'An embroidered shirt, a warm vest, a hat and a light crook. For nativity plays and school parties.',
-  'Звіздар': 'Star bearer',
-  'Вишиванка, шаровари, смушева шапка й різдвяна зірка зі стрічками. Той, хто веде за собою колядників.': 'A vyshyvanka, sharovary trousers, a lambskin hat and a carol star with ribbons. The one who leads the carol singers.',
-  'Вишиванка, шаровари, шапка й легка восьмикутна зірка зі стрічками. Колядувати будуть усі.': 'A vyshyvanka, sharovary trousers, a hat and a light eight-pointed star with ribbons. Everyone will want to sing carols.',
+  'Парчева туніка, мантія з горностаєвим коміром, корона, борода і скринька з дарами. Один із трьох царів вертепу.':
+    'A brocade tunic, a mantle with an ermine collar, a crown, a beard and a chest of gifts. One of the three kings of the nativity play.',
+  'Туніка з візерунком, мантія, легка корона та скринька, у яку справді можна щось покласти.':
+    'A patterned tunic, a mantle, a light crown and a chest that really holds something.',
+  Пастушок: 'Shepherd',
+  'Вишита сорочка, кептар на овчині, червоний пояс, капелюх і ґирлиґа. Пастух із карпатської полонини.':
+    'An embroidered shirt, a sheepskin vest, a red sash, a hat and a crook. A shepherd from a Carpathian meadow.',
+  'Вишита сорочка, теплий кептар, капелюх і легка ґирлиґа. Для вертепу й шкільних свят.':
+    'An embroidered shirt, a warm vest, a hat and a light crook. For nativity plays and school parties.',
+  Звіздар: 'Star bearer',
+  'Вишиванка, шаровари, смушева шапка й різдвяна зірка зі стрічками. Той, хто веде за собою колядників.':
+    'A vyshyvanka, sharovary trousers, a lambskin hat and a carol star with ribbons. The one who leads the carol singers.',
+  'Вишиванка, шаровари, шапка й легка восьмикутна зірка зі стрічками. Колядувати будуть усі.':
+    'A vyshyvanka, sharovary trousers, a hat and a light eight-pointed star with ribbons. Everyone will want to sing carols.',
   'Великодній кролик': 'Easter bunny',
-  'Плюшевий костюм із довгими вухами, жилетка, метелик і кошик крашанок. Саме він ховає яйця в саду.': 'A plush suit with long ears, a waistcoat, a bow tie and a basket of painted eggs. The one who hides eggs in the garden.',
-  'М’який костюм із вухами, жилетка з метеликом і кошик для пошуку крашанок.': 'A soft suit with ears, a waistcoat with a bow tie and a basket for the egg hunt.',
-  'Курчатко': 'Chick',
-  'Пухнасте жовте тільце, крильця, шапка з дзьобиком і чубчиком та помаранчеві лапки.': 'A fluffy yellow body, little wings, a hat with a beak and a tuft, and orange feet.',
-  'Легке пухнасте тільце, крильця й шапка з дзьобиком. У ньому кумедно ходити, і в цьому вся суть.': 'A light fluffy body, little wings and a hat with a beak. You waddle in it, and that is the whole point.',
-  'Писанка': 'Pysanka',
-  'Велике яйце з ромбами, зорями й клинцями, біла сорочка та вінок зі стрічками.': 'A big egg with diamonds, stars and wedges, a white shirt and a wreath with ribbons.',
-  'Легке яйце з писанковим узором, біла сорочка й вінок зі стрічками. Для великодніх гаївок.': 'A light egg with a pysanka pattern, a white shirt and a wreath with ribbons. For Easter songs and games.',
-  'Лялькова сукня з мереживним коміром, панталони з рюшами й блакитні локони з бантом.': 'A doll dress with a lace collar, frilled pantaloons and blue curls with a bow.',
-  'Пишна сукня з мереживом, панталони та м’яка блакитна перука з бантом.': 'A full dress with lace, pantaloons and a soft blue wig with a bow.',
-  'Буратіно': 'Buratino',
-  'Курточка, короткі штани, смугасті панчохи, ковпак і довгий ніс на гумці. Золотий ключик додається за бажанням.': 'A jacket, breeches, striped stockings, a cap and a long nose on an elastic band. The golden key is optional.',
-  'Курточка, короткі штани, ковпак і м’який довгий ніс. Золотий ключик можна додати.': 'A jacket, breeches, a cap and a soft long nose. You can add the golden key.',
+  'Плюшевий костюм із довгими вухами, жилетка, метелик і кошик крашанок. Саме він ховає яйця в саду.':
+    'A plush suit with long ears, a waistcoat, a bow tie and a basket of painted eggs. The one who hides eggs in the garden.',
+  'М’який костюм із вухами, жилетка з метеликом і кошик для пошуку крашанок.':
+    'A soft suit with ears, a waistcoat with a bow tie and a basket for the egg hunt.',
+  Курчатко: 'Chick',
+  'Пухнасте жовте тільце, крильця, шапка з дзьобиком і чубчиком та помаранчеві лапки.':
+    'A fluffy yellow body, little wings, a hat with a beak and a tuft, and orange feet.',
+  'Легке пухнасте тільце, крильця й шапка з дзьобиком. У ньому кумедно ходити, і в цьому вся суть.':
+    'A light fluffy body, little wings and a hat with a beak. You waddle in it, and that is the whole point.',
+  Писанка: 'Pysanka',
+  'Велике яйце з ромбами, зорями й клинцями, біла сорочка та вінок зі стрічками.':
+    'A big egg with diamonds, stars and wedges, a white shirt and a wreath with ribbons.',
+  'Легке яйце з писанковим узором, біла сорочка й вінок зі стрічками. Для великодніх гаївок.':
+    'A light egg with a pysanka pattern, a white shirt and a wreath with ribbons. For Easter songs and games.',
+  'Лялькова сукня з мереживним коміром, панталони з рюшами й блакитні локони з бантом.':
+    'A doll dress with a lace collar, frilled pantaloons and blue curls with a bow.',
+  'Пишна сукня з мереживом, панталони та м’яка блакитна перука з бантом.':
+    'A full dress with lace, pantaloons and a soft blue wig with a bow.',
+  Буратіно: 'Buratino',
+  'Курточка, короткі штани, смугасті панчохи, ковпак і довгий ніс на гумці. Золотий ключик додається за бажанням.':
+    'A jacket, breeches, striped stockings, a cap and a long nose on an elastic band. The golden key is optional.',
+  'Курточка, короткі штани, ковпак і м’який довгий ніс. Золотий ключик можна додати.':
+    'A jacket, breeches, a cap and a soft long nose. You can add the golden key.',
   'Червона Шапочка': 'Little Red Riding Hood',
-  'Червоний оксамитовий плащик із каптуром, блуза, жилетка на шнурівці та зелена спідниця. Кошик із пиріжками можна додати.': 'A red velvet hooded cape, a blouse, a laced bodice and a green skirt. You can add the basket of pies.',
-  'Червоний плащик із каптуром, блуза, жилетка й спідничка. Кошик для бабусі можна додати.': 'A red hooded cape, a blouse, a vest and a little skirt. You can add a basket for grandma.',
+  'Червоний оксамитовий плащик із каптуром, блуза, жилетка на шнурівці та зелена спідниця. Кошик із пиріжками можна додати.':
+    'A red velvet hooded cape, a blouse, a laced bodice and a green skirt. You can add the basket of pies.',
+  'Червоний плащик із каптуром, блуза, жилетка й спідничка. Кошик для бабусі можна додати.':
+    'A red hooded cape, a blouse, a vest and a little skirt. You can add a basket for grandma.',
   'Попелюшка на балу': 'Cinderella at the ball',
-  'Пишна атласна сукня з бантом, висока зачіска, діадема й білі рукавички. Повернути можна й після півночі.': 'A full satin gown with a bow, an updo, a tiara and white gloves. You may return it after midnight.',
-  'Пишна атласна сукня з бантом, діадема, рукавички й м’яка перука. Для балу, де чекають принцесу.': 'A full satin gown with a bow, a tiara, gloves and a soft wig. For a ball that awaits a princess.',
+  'Пишна атласна сукня з бантом, висока зачіска, діадема й білі рукавички. Повернути можна й після півночі.':
+    'A full satin gown with a bow, an updo, a tiara and white gloves. You may return it after midnight.',
+  'Пишна атласна сукня з бантом, діадема, рукавички й м’яка перука. Для балу, де чекають принцесу.':
+    'A full satin gown with a bow, a tiara, gloves and a soft wig. For a ball that awaits a princess.',
   'Кіт у чоботях': 'Puss in Boots',
-  'Рудий кіт у високих чоботях, плащі та капелюсі з пером. Шаблю можна додати, щоб розмовляти з людожером упевненіше.': 'A ginger cat in tall boots, a cloak and a plumed hat. Add a sabre to talk to the ogre with more confidence.',
-  'Рудий костюм із хвостом, плащ і капелюх із пером. М’яку шаблю можна додати.': 'A ginger suit with a tail, a cloak and a plumed hat. You can add a soft sabre.',
+  'Рудий кіт у високих чоботях, плащі та капелюсі з пером. Шаблю можна додати, щоб розмовляти з людожером упевненіше.':
+    'A ginger cat in tall boots, a cloak and a plumed hat. Add a sabre to talk to the ogre with more confidence.',
+  'Рудий костюм із хвостом, плащ і капелюх із пером. М’яку шаблю можна додати.':
+    'A ginger suit with a tail, a cloak and a plumed hat. You can add a soft sabre.',
   Борода: 'Beard',
   Жакет: 'Jacket',
   Ковпак: 'Cap',
@@ -2311,6 +2370,14 @@ const en: Record<string, string> = {
   Жилетка: 'Waistcoat',
   Ключик: 'Key',
   Кошик: 'Basket',
+  'До сплати': 'To pay',
+  'Коли забираєте костюм': 'When you pick up the costume',
+  'Або виберіть будь-який відтінок на тканині.': 'Or pick any shade on the fabric.',
+  'Пораховано за одну добу. Виберіть дати, і сума стане точною.':
+    'Calculated for one day. Choose the dates and the amount will be exact.',
+  Насиченість: 'Saturation',
+  'Код кольору': 'Colour code',
+  'Код кольору: # і шість цифр або літер від a до f': 'Colour code: # and six digits or letters from a to f',
 };
 
 export default en;

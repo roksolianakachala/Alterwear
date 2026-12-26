@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 
-const LIT = '.panel, .ticket-secondary, .tilt-area';
+const LIT = '.panel, .chip, .ticket-secondary, .tilt-area';
 
 /** Один слухач на весь сайт: елемент під курсором дізнається, де саме курсор, а решту роблять стилі. */
 export function useSpotlight() {

@@ -21,7 +21,7 @@ export function CatalogPage() {
     <>
       <h1 className="mt-6 text-5xl sm:text-6xl">Каталог костюмів</h1>
       <div className="mt-6 grid items-start gap-6 lg:mt-8 lg:gap-10 lg:grid-cols-[19rem_1fr]">
-        <aside className="lg:sticky lg:top-[calc(var(--header)+0.75rem)] lg:max-h-[calc(100svh-var(--header)-1.5rem)] lg:overflow-y-auto lg:rounded-3xl lg:[scrollbar-width:thin]">
+        <aside className="lg:sticky lg:top-[calc(var(--header)+0.75rem)] lg:max-h-[calc(100svh-var(--header)-1.5rem)] lg:overflow-y-auto lg:rounded-3xl lg:pr-1.5 lg:[scrollbar-color:var(--color-gold)_transparent] lg:[scrollbar-width:thin]">
           <CatalogFilters filters={filters} />
         </aside>
         <section aria-label="Знайдені костюми">

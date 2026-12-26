@@ -9,9 +9,9 @@ import { buttonClass } from '@/shared/ui/button';
 import { LanguageSwitch } from './language-switch';
 import { ThemeSwitch } from './theme-switch';
 
-// На телефоні й планшеті це рядки меню, на ноутбуці кнопки в шапці.
+// На телефоні й планшеті це рядки меню, на ноутбуці написи в шапці.
 const linkClass =
-  'rounded-lg px-4 py-3 text-left text-lg font-semibold transition hover:bg-ink/10 aria-[current=page]:bg-ink/10 lamp max-lg:after:hidden lg:rounded-full lg:aria-[current=page]:bg-transparent lg:px-2 lg:py-2.5 lg:text-base lg:whitespace-nowrap xl:px-4';
+  'flex items-center rounded-lg px-4 py-3 text-left text-lg font-semibold transition max-lg:hover:bg-ink/10 max-lg:aria-[current=page]:bg-ink/10 lamp max-lg:after:hidden lg:h-(--header) lg:px-2 lg:py-0 lg:text-base lg:whitespace-nowrap lg:hover:text-accent xl:px-3.5';
 
 function AccountLinks() {
   const { status } = useSession();
@@ -43,11 +43,19 @@ function AccountLinks() {
 
 export function Layout() {
   const { pathname } = useLocation();
+  const isHome = pathname === '/';
+  const [isScrolled, setIsScrolled] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   useSpotlight();
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [pathname]);
+  useEffect(() => {
+    const check = () => setIsScrolled(window.scrollY > 8);
+    check();
+    window.addEventListener('scroll', check, { passive: true });
+    return () => window.removeEventListener('scroll', check);
+  }, []);
 
   return (
     <div className="flex min-h-dvh flex-col overflow-x-clip @container">
@@ -55,12 +63,13 @@ export function Layout() {
         Перейти до вмісту
       </a>
       <header
-        // На головній шапка лежить просто на темній сцені.
-        className="relative z-10 mx-auto w-full max-w-7xl px-2 pt-3 pb-1.5 sm:px-4 print:hidden"
+        data-scrolled={isScrolled || undefined}
+        // Низькому екрану, як-от телефону боком, місце потрібніше за меню, тож там шапка їде разом зі сторінкою.
+        className="cornice relative z-20 [@media(min-height:30rem)]:sticky [@media(min-height:30rem)]:top-0 print:hidden"
       >
-        <div className="flex items-center justify-between gap-x-4 rounded-full border border-line/70 bg-surface/65 py-1.5 pr-2 pl-3 shadow-[0_1rem_2rem_-1.5rem_#000a] backdrop-blur-lg sm:px-4">
+        <div className="relative mx-auto flex h-(--header) max-w-7xl items-center justify-between gap-x-4 px-4 sm:px-6">
           <Link to="/" className="flex items-center gap-2.5 font-display text-4xl leading-none">
-            <img src="/favicon.svg" alt="" width="36" height="36" />
+            <img src="/logo.svg" alt="" width="60" height="44" className="h-11 w-auto" />
             Alterwear
           </Link>
           {/* order: на ноутбуці дзвіночок стоїть після меню, на телефоні перед кнопкою. */}
@@ -72,7 +81,7 @@ export function Layout() {
             aria-expanded={isMenuOpen}
             aria-controls="menu"
             onClick={() => setIsMenuOpen(!isMenuOpen)}
-            className="chip min-h-11 px-4 lg:hidden"
+            className="chip min-h-11 bg-transparent px-4 lg:hidden"
           >
             {isMenuOpen ? 'Закрити' : 'Меню'}
           </button>
@@ -80,7 +89,7 @@ export function Layout() {
             id="menu"
             aria-label="Головне меню"
             onClick={() => setIsMenuOpen(false)}
-            className={`absolute inset-x-2 top-full flex-col rounded-3xl border border-line bg-surface p-2 shadow-2xl sm:right-4 sm:left-auto sm:w-72 lg:static lg:ml-auto lg:flex lg:w-auto lg:flex-row lg:items-center lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none ${isMenuOpen ? 'flex' : 'hidden'}`}
+            className={`absolute inset-x-2 top-full mt-1 flex-col rounded-3xl border border-line bg-surface p-2 shadow-2xl sm:right-4 sm:left-auto sm:w-72 lg:static lg:mt-0 lg:ml-auto lg:flex lg:w-auto lg:flex-row lg:items-center lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none ${isMenuOpen ? 'flex' : 'hidden'}`}
           >
             <NavLink to="/catalog" className={linkClass}>
               Каталог
@@ -110,7 +119,7 @@ export function Layout() {
             <div>
               {/* Великий підпис лише на головній: на робочих сторінках він забирав би місце. */}
               <p
-                className={`font-display text-cream ${pathname === '/' ? 'text-[clamp(4.5rem,15cqw,11rem)] leading-[0.95]' : 'text-5xl leading-none sm:text-6xl'}`}
+                className={`font-display text-cream ${isHome ? 'text-[clamp(4.5rem,15cqw,11rem)] leading-[0.95]' : 'text-5xl leading-none sm:text-6xl'}`}
               >
                 Alterwear
               </p>

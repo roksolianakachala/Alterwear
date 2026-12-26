@@ -2,8 +2,7 @@ import { colorHex } from '@alterwear/shared';
 import type { LookPart } from '@alterwear/shared';
 import { formatPrice } from '@/shared/lib/format';
 
-const pillClass =
-  'flex min-h-11 items-center gap-2.5 rounded-full border border-line px-4 text-left transition hover:border-ink aria-pressed:border-accent aria-pressed:bg-accent/15';
+const pillClass = 'chip flex min-h-11 items-center gap-2.5 px-4 text-left font-normal aria-pressed:[&_*]:text-cream';
 
 type Props = { part: LookPart; value: string | undefined; onChange: (color: string | undefined) => void };
 

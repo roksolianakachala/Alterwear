@@ -139,7 +139,7 @@ export function ConstructorPage() {
         Візьміть костюм за основу й зберіть його по-своєму. Ми одразу скажемо, що пасує, що вільне і скільки це коштує.
       </p>
       <div className="grid items-start gap-8 lg:grid-cols-2 lg:gap-14">
-        <div className="lg:sticky lg:top-6">
+        <div className="lg:sticky lg:top-[calc(var(--header)+1rem)]">
           {model ? (
             <Suspense fallback={picture}>
               <CostumeModel key={costume.id} source={model} audience={audience} colors={colors}>

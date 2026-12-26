@@ -1,7 +1,6 @@
 import type { ReactNode, Ref } from 'react';
 
-const buttonClass =
-  'grid size-11 place-items-center rounded-full border border-ink/25 bg-ground/60 text-2xl not-italic transition hover:border-ink disabled:opacity-35';
+const buttonClass = 'medal size-11 text-2xl not-italic disabled:opacity-35';
 const ZOOM_STEP = 0.5;
 
 type Props = {

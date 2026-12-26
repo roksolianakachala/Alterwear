@@ -75,7 +75,7 @@ export function CostumePage() {
     <>
       <CostumeNav costumeId={adultId ?? costume.id} />
       <article className="mt-2 grid items-start gap-8 lg:grid-cols-2 lg:gap-14">
-        <div className="min-w-0 lg:sticky lg:top-6">
+        <div className="min-w-0 lg:sticky lg:top-[calc(var(--header)+1rem)]">
           <CostumeGallery key={costume.id} audience={costume.audience} images={costume.images} modelUrl={costume.modelUrl} />
         </div>
         <div className="min-w-0">

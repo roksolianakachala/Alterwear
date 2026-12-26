@@ -52,7 +52,7 @@ export function AvailabilityCalendar({ month, onMonthChange, days, horizon, from
     onSelect(startsAgain ? day : from, day);
   };
 
-  const arrowClass = 'size-11 rounded-full text-xl transition hover:bg-line disabled:opacity-30';
+  const arrowClass = 'medal size-11 text-xl disabled:opacity-30';
   return (
     <div>
       <div className="flex items-center justify-between">

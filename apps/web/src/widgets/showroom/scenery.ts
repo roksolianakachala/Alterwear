@@ -76,7 +76,7 @@ export function gradientTexture(draw: (context: CanvasRenderingContext2D) => voi
 }
 
 /** Темна зала з тонкими лініями світла. */
-function createEveningRoom() {
+function createEveningRoom(isPage: boolean) {
   const room = new Group();
   const glow = gradientTexture((context) => {
     // Світло згасає і вбік від лінії, і на її кінцях.
@@ -126,12 +126,9 @@ function createEveningRoom() {
     strip([side * 3.9, 0.02, 0], [side * 3.9, 0.02, -8], AMBER, 1, 0.9);
     strip([side * 3.2, 0.02, -8], [side * 3.2, 3.4, -8], AMBER, 1.1, 0.8);
   }
-  for (const [y, z] of [
-    [3.05, -3],
-    [2.75, -5.5],
-  ] as const) {
-    strip([-1.5, y, z], [1.5, y, z], white, 0.8);
-  }
+  // На головній ближня лампа світила б просто за словами меню.
+  if (!isPage) strip([-1.5, 3.05, -3], [1.5, 3.05, -3], white, 0.8);
+  strip([-1.5, 2.75, -5.5], [1.5, 2.75, -5.5], white, 0.8);
   strip([-3.2, 0.02, -8], [3.2, 0.02, -8], AMBER, 1.1, 1);
   strip([-3.9, 1.35, -1.5], [-3.9, 1.35, -6], AMBER, 1.2, 1);
   strip([-3.9, 0.75, -2], [-3.9, 0.75, -6], AMBER, 0.8, 0.8);
@@ -166,10 +163,9 @@ export function createBeam() {
 }
 
 /** Світла гримерка: арка з тонким золотим обідком і сонце з вікна на стіні. */
-function createDayRoom() {
+function createDayRoom(rise: number) {
   const room = new Group();
   const half = 1.02;
-  const rise = 1.72;
   const arch = new Shape();
   arch.moveTo(-half, 0);
   arch.lineTo(half, 0);
@@ -217,12 +213,12 @@ function createWindows() {
 }
 
 /** room видно в кадрі, а surroundings це те, що відбивається в тканині. */
-export function createScenery(theme: Theme) {
+export function createScenery(theme: Theme, isPage = false) {
   const { ground, fog } = SCENERY[theme];
   const surroundings = new Scene();
   surroundings.background = new Color(ground);
   surroundings.fog = new Fog(ground, ...fog);
-  const room = theme === 'dark' ? createEveningRoom() : createDayRoom();
+  const room = theme === 'dark' ? createEveningRoom(isPage) : createDayRoom(isPage ? 1.45 : 1.72);
   surroundings.add(theme === 'dark' ? room.clone() : createWindows());
   return { room, surroundings };
 }

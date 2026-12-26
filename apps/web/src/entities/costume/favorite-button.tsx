@@ -14,7 +14,7 @@ export function FavoriteButton({ costume, className = '' }: { costume: CostumeCa
       aria-pressed={isFavorite}
       aria-label={`${isFavorite ? 'Прибрати з обраного' : 'Додати в обране'}: ${costume.title}`}
       onClick={() => (status === 'signed-in' ? toggle() : navigate(`/login?next=${encodeURIComponent(pathname + search)}`))}
-      className={`grid size-11 place-items-center rounded-full bg-ground/60 text-ink transition hover:text-accent aria-pressed:text-accent ${className}`}
+      className={`medal size-11 text-ink ${className}`}
     >
       <svg
         viewBox="0 0 24 24"

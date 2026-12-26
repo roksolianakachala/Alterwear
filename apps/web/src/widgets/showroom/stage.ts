@@ -181,7 +181,7 @@ export function createStage<Look>(
   // Обидві обстановки однаково влаштовані, тож тему можна змінити на ходу. Другу будуємо, лише коли вона знадобиться.
   const built = new Map<Theme, { set: Group; environment: WebGLRenderTarget }>();
   const build = (name: Theme) => {
-    const { room, surroundings } = createScenery(name);
+    const { room, surroundings } = createScenery(name, !isViewer);
     const pmrem = new PMREMGenerator(renderer);
     const environment = pmrem.fromScene(surroundings, 0.01, 0.1, 30, { position: new Vector3(0, 1.4, 1.5) });
     pmrem.dispose();
@@ -298,8 +298,8 @@ export function createStage<Look>(
     const distance = isViewer
       ? Math.max(4.35, 3.05 / Math.min(1, width / height))
       : isWide
-        ? mix(4.35, 3.7, amount)
-        : mix(6.3, 5.7, amount);
+        ? mix(5, 3.9, amount)
+        : mix(7.2, 6, amount);
     // Наближаємося до грудей, там найбільше деталей. Курсор трохи зсуває погляд.
     const eye = mix(1.28, 1.36, shownZoom) + pointer.y * mix(0.06, 0.02, shownZoom);
     const target = mix(0.98, 1.2 + pointer.y * 0.34, shownZoom);
@@ -307,7 +307,8 @@ export function createStage<Look>(
     camera.lookAt(0, target * tall, 0);
     // Зсуваємо кадр, щоб костюм стояв поруч із текстом, а не під ним.
     const shiftX = isViewer ? 0 : isWide ? mix(-0.2, 0.2, amount) : 0;
-    const shiftY = isWide || isViewer ? 0 : mix(0.13, 0.17, amount);
+    // Згори лишаємо місце для шапки, щоб арка й каптур не ховалися під нею.
+    const shiftY = isViewer ? 0 : isWide ? mix(-0.06, 0, amount) : mix(0.075, 0.17, amount);
     camera.setViewOffset(width, height, width * shiftX, height * shiftY, width, height);
     renderer.render(scene, camera);
   };

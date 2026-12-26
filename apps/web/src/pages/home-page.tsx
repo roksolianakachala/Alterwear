@@ -109,7 +109,7 @@ function Hero() {
               Переглянути костюми
             </Link>
           </div>
-          <div className="mt-3 flex flex-wrap gap-x-8 gap-y-3 wide:absolute wide:top-[calc(100svh-1.5rem)] wide:right-[max(1rem,3cqw)] wide:mt-0 wide:-translate-y-full wide:flex-col">
+          <div className="mt-3 flex flex-wrap gap-x-8 gap-y-3 wide:absolute wide:top-[calc(100svh-1.5rem)] wide:right-[max(1rem,3cqw)] wide:mt-0 wide:-translate-y-full wide:flex-col wide:rounded-2xl wide:bg-ground/55 wide:p-3">
             <Swatches label="Плащ" options={CLOAKS} value={cloak} onChange={setCloak} />
             <Swatches label="Маска" options={MASKS} value={mask} onChange={setMask} />
           </div>
