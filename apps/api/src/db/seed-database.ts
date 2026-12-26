@@ -10,8 +10,10 @@ import {
   compatibilityRules,
   components,
   costumes,
+  itemDeposit,
   rentalTerms,
   sizedForChildren,
+  slotOf,
   themes,
   type ComponentSeed,
   type ComponentSlug,
@@ -44,10 +46,12 @@ const withSpares = <T extends { code: string }>(items: T[], isShared: (item: T) 
   ...items.filter(isShared).map((item) => ({ ...item, code: `${item.code}B` })),
 ];
 
+const withDeposit = <T extends { dailyPrice: number }>(item: T) => ({ ...item, deposit: itemDeposit(item.dailyPrice) });
+
 async function seedInventory(tx: Transaction): Promise<Map<string, number>> {
   await tx
     .insert(t.componentTypes)
-    .values(Object.entries(components).map(([slug, { name }]) => ({ slug, name })))
+    .values(Object.entries(components).map(([slug, { name }]) => ({ slug, name, slot: slotOf(slug) })))
     .onConflictDoNothing({ target: t.componentTypes.slug });
   const typeId = new Map((await tx.select().from(t.componentTypes)).map((row) => [row.slug, row.id]));
 
@@ -64,7 +68,7 @@ async function seedInventory(tx: Transaction): Promise<Map<string, number>> {
   });
   await tx
     .insert(t.inventoryItems)
-    .values(withSpares(items, ({ size }) => size === 'ONE'))
+    .values(withSpares(items, ({ size }) => size === 'ONE').map(withDeposit))
     .onConflictDoUpdate({ target: t.inventoryItems.code, set: { dailyPrice: sql`excluded.daily_price` } });
 
   await tx
@@ -131,7 +135,7 @@ export async function seedChildren(tx: Transaction): Promise<void> {
   const slugs = Object.keys(components) as ComponentSlug[];
   const types = await tx
     .insert(t.componentTypes)
-    .values(slugs.map((slug) => ({ slug: childSlug(slug), name: childNames[slug] })))
+    .values(slugs.map((slug) => ({ slug: childSlug(slug), name: childNames[slug], slot: slotOf(slug) })))
     .returning();
   const typeId = new Map(types.map((row) => [row.slug, row.id]));
 
@@ -150,7 +154,7 @@ export async function seedChildren(tx: Transaction): Promise<void> {
   const cloaks = sizedForChildren.map((slug) => typeId.get(childSlug(slug)));
   await tx
     .insert(t.inventoryItems)
-    .values(withSpares(items, ({ size, componentTypeId }) => size === 'ONE' || cloaks.includes(componentTypeId)));
+    .values(withSpares(items, ({ size, componentTypeId }) => size === 'ONE' || cloaks.includes(componentTypeId)).map(withDeposit));
   await tx.insert(t.compatibilityRules).values(
     compatibilityRules.map(({ first, second, reason }) => ({
       firstTypeId: typeId.get(childSlug(first[0]))!,
@@ -224,8 +228,8 @@ export async function seedSeasonal(tx: Transaction): Promise<void> {
     .insert(t.componentTypes)
     .values(
       wardrobe.flatMap(([slug, { name, childName }]) => [
-        { slug, name },
-        { slug: childSlug(slug), name: childName },
+        { slug, name, slot: slotOf(slug) },
+        { slug: childSlug(slug), name: childName, slot: slotOf(slug) },
       ]),
     );
   const typeId = new Map((await tx.select().from(t.componentTypes)).map((row) => [row.slug, row.id]));
@@ -243,7 +247,7 @@ export async function seedSeasonal(tx: Transaction): Promise<void> {
           name: childName,
           componentTypeId: typeId.get(childSlug(slug))!,
         })),
-      ];
+      ].map(withDeposit);
     }),
   );
 

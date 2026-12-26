@@ -1,4 +1,4 @@
-import type { Size } from '@alterwear/shared';
+import type { Size, Slot } from '@alterwear/shared';
 
 export const themes = [
   { slug: 'masquerade', name: 'Маскарад', description: 'Бали, маски й вечори, де ніхто не впізнає вас одразу.' },
@@ -50,6 +50,38 @@ export const components = {
 } satisfies Record<string, ComponentSeed>;
 
 export type ComponentSlug = keyof typeof components;
+
+/** Місце речі на людині. Дитяча версія займає те саме. */
+const SLUGS_BY_SLOT: Record<Slot, string[]> = {
+  body: [
+    'gown-royal', 'knight-tunic', 'elf-dress', 'wizard-robe', 'flapper-dress', 'tuxedo', 'witch-dress', 'spacesuit',
+    'fox-suit', 'fox-dress', 'wolf-suit', 'wolf-dress', 'hare-suit', 'hare-dress', 'bear-suit', 'bear-dress', 'cat-suit',
+    'cat-dress', 'lion-suit', 'lion-dress', 'star-dress', 'angel-robe', 'santa-suit', 'helper-suit', 'fir-dress',
+    'mary-robe', 'joseph-robe', 'magus-robe', 'shepherd-suit', 'bunny-suit', 'chick-suit', 'egg-suit', 'malvina-dress',
+    'buratino-suit', 'village-dress', 'ball-gown', 'puss-suit',
+  ],
+  top: ['pirate-coat', 'zhupan', 'bearer-shirt'],
+  bottom: ['sharovary', 'bearer-sharovary'],
+  vest: ['shepherd-vest', 'bunny-vest'],
+  shoulders: [
+    'velvet-cloak', 'domino-robe', 'angel-wings', 'magus-cloak', 'red-cloak', 'puss-cloak',
+  ],
+  head: [
+    'crown', 'tricorn', 'mail-hood', 'diadem', 'pointed-hat', 'headband', 'helmet', 'fox-hat', 'wolf-hat', 'hare-hat',
+    'bear-hat', 'cat-hat', 'lion-hat', 'halo', 'santa-hat', 'helper-hat', 'fir-star', 'mary-veil', 'joseph-scarf',
+    'magus-crown', 'shepherd-hat', 'lamb-hat', 'flower-wreath', 'malvina-wig', 'striped-cap', 'ball-set', 'plumed-hat',
+  ],
+  face: ['venetian-mask', 'santa-beard'],
+  hand: [
+    'staff', 'walking-staff', 'gift-chest', 'shepherd-crook', 'carol-star', 'egg-basket', 'gold-key', 'pie-basket',
+  ],
+  belt: ['sabre'],
+};
+const slotBySlug = new Map(Object.entries(SLUGS_BY_SLOT).flatMap(([slot, slugs]) => slugs.map((slug) => [slug, slot as Slot])));
+export const slotOf = (slug: string): Slot | null => slotBySlug.get(slug.replace(/^child-/, '')) ?? null;
+
+/** Застава за окрему річ у власному образі: у стільки ж разів більша за ціну доби, як у готових костюмів. */
+export const itemDeposit = (dailyPrice: number) => Math.round((dailyPrice * 3.5) / 1000) * 1000;
 
 export type CostumeSeed = {
   image: string;

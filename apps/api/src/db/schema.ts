@@ -1,4 +1,4 @@
-import { AUDIENCES, EXCEPTION_KINDS, PAYMENT_KINDS, PAYMENT_METHODS, SIZES, TAILORING_STATUSES, type Check, type Measurements, type TailoringPart } from '@alterwear/shared';
+import { AUDIENCES, EXCEPTION_KINDS, PAYMENT_KINDS, PAYMENT_METHODS, SIZES, SLOT_NAMES, TAILORING_STATUSES, type Check, type Measurements, type TailoringPart } from '@alterwear/shared';
 import { sql } from 'drizzle-orm';
 import {
   bigint,
@@ -172,10 +172,14 @@ export const mediaAssets = pgTable(
 
 // Комплектація та інвентар
 
+export const componentSlot = pgEnum('component_slot', SLOT_NAMES);
+
 export const componentTypes = pgTable('component_types', {
   id: id(),
   slug: text().notNull().unique(),
   name: text().notNull(),
+  /** Місце на людині: за ним конструктор знає, що можна вдягнути разом. Порожньо: у конструкторі такої речі немає. */
+  slot: componentSlot(),
 }).enableRLS();
 
 export const kitRequirements = pgTable(
@@ -204,12 +208,14 @@ export const inventoryItems = pgTable(
     size: text().notNull(),
     color: text().notNull(),
     dailyPrice: integer().notNull(),
+    /** Застава, коли річ беруть у власний образ. Готовий костюм має спільну заставу. */
+    deposit: integer().notNull().default(0),
     condition: itemCondition().notNull().default('available'),
     createdAt: createdAt(),
   },
   (t) => [
     check('inventory_items_size', sql`${t.size} in (${sizeList}, 'ONE')`),
-    check('inventory_items_price', sql`${t.dailyPrice} >= 0`),
+    check('inventory_items_price', sql`${t.dailyPrice} >= 0 and ${t.deposit} >= 0`),
     index('inventory_items_type_size').on(t.componentTypeId, t.size),
   ],
 ).enableRLS();
@@ -281,9 +287,10 @@ export const bookings = pgTable(
     customerId: uuid()
       .notNull()
       .references(() => profiles.id),
-    costumeId: bigint({ mode: 'number' })
-      .notNull()
-      .references(() => costumes.id),
+    /** Порожньо, якщо клієнт склав власний образ із речей різних костюмів. */
+    costumeId: bigint({ mode: 'number' }).references(() => costumes.id),
+    /** Назва власного образу. */
+    lookName: text(),
     startDate: date().notNull(),
     endDate: date().notNull(),
     /** Порожньо, якщо речі комплекту підібрані за мірками й мають різні розміри. */
@@ -303,6 +310,7 @@ export const bookings = pgTable(
     createdAt: createdAt(),
   },
   (t) => [
+    check('bookings_subject', sql`(${t.costumeId} is null) <> (${t.lookName} is null)`),
     check('bookings_size', sql`${t.size} in (${sizeList})`),
     check('bookings_dates', sql`${t.endDate} >= ${t.startDate}`),
     check('bookings_money', sql`${t.totalPrice} >= 0 and ${t.deposit} >= 0 and ${t.cancelFee} >= 0 and ${t.sewingFee} between 0 and ${t.totalPrice}`),
@@ -323,6 +331,9 @@ export const inventoryAllocations = pgTable(
       .notNull()
       .references(() => inventoryItems.id),
     occupiedPeriod: tstzrange().notNull(),
+    /** Ціна за добу й застава речі у власному образі, з якими погодився клієнт. */
+    dailyPrice: integer(),
+    deposit: integer(),
     releasedAt: timestamp({ withTimezone: true }),
   },
   (t) => [
@@ -552,16 +563,16 @@ export const savedLooks = pgTable(
     profileId: uuid()
       .notNull()
       .references(() => profiles.id, { onDelete: 'cascade' }),
-    costumeId: bigint({ mode: 'number' })
-      .notNull()
-      .references(() => costumes.id, { onDelete: 'cascade' }),
+    /** Порожньо, якщо образ складено з речей різних костюмів: тоді розмір має кожна річ. */
+    costumeId: bigint({ mode: 'number' }).references(() => costumes.id, { onDelete: 'cascade' }),
     name: text().notNull(),
-    size: text().notNull(),
-    choices: jsonb().$type<{ componentId: number; color: string }[]>().notNull(),
+    size: text(),
+    choices: jsonb().$type<{ componentId: number; color: string; size?: string }[]>().notNull(),
     createdAt: createdAt(),
   },
   (t) => [
     check('saved_looks_size', sql`${t.size} in (${sizeList})`),
+    check('saved_looks_subject', sql`(${t.costumeId} is null) = (${t.size} is null)`),
     index('saved_looks_profile').on(t.profileId, t.createdAt),
   ],
 ).enableRLS();
