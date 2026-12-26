@@ -200,6 +200,7 @@
 /* Кнопка-квиток: з боків вирізи, як на театральному квитку. */
 @utility ticket {
   --cut: 0.42rem;
+  --tile: calc(50% + 5px) calc(100% + 4px);
   position: relative;
   isolation: isolate;
   border-radius: 0.7rem;
@@ -215,8 +216,11 @@
     z-index: -1;
     border-radius: inherit;
     mask:
-      radial-gradient(circle at 0 50%, transparent var(--cut), #000 calc(var(--cut) + 0.5px)) left / 51% 100% no-repeat,
-      radial-gradient(circle at 100% 50%, transparent var(--cut), #000 calc(var(--cut) + 0.5px)) right / 51% 100% no-repeat;
+      radial-gradient(circle at 2px 50%, transparent var(--cut), #000 calc(var(--cut) + 0.5px)) -2px 50% / var(--tile),
+      radial-gradient(circle at calc(100% - 2px) 50%, transparent var(--cut), #000 calc(var(--cut) + 0.5px)) calc(100% + 2px)
+        50% / var(--tile);
+    mask-repeat: no-repeat;
+    mask-clip: no-clip;
   }
   &:active:not(:disabled) {
     translate: 0 1px;
@@ -239,18 +243,15 @@
 }
 /* Оксамит заливає кнопку від місця, де торкнувся курсор. */
 @utility ticket-secondary {
-  &::before {
-    background: var(--color-gold);
-  }
   &::after {
     --fill: 0%;
-    inset: 1px;
-    border-radius: calc(0.7rem - 1px);
-    background: radial-gradient(
-      circle at var(--x) var(--y),
-      var(--color-velvet) var(--fill),
-      var(--color-surface) calc(var(--fill) + 0.5%)
-    );
+    --notch: #0000 var(--cut), var(--color-gold) calc(var(--cut) + 0.4px) calc(var(--cut) + 1px), #0000 calc(var(--cut) + 1.5px);
+    border: 1px solid var(--color-gold);
+    background:
+      radial-gradient(circle at 0 50%, var(--notch)) border-box,
+      radial-gradient(circle at 100% 50%, var(--notch)) border-box,
+      radial-gradient(circle at var(--x) var(--y), var(--color-velvet) var(--fill), var(--color-surface) calc(var(--fill) + 0.5%))
+        border-box;
     transition: --fill 0.45s ease-out;
   }
   @media (hover: hover) {
@@ -338,6 +339,7 @@
   --cut: 0.5rem;
   --edge: var(--color-gold);
   --face: var(--color-surface);
+  --tile: calc(50% + 5px) calc(50% + 5px);
   --corner: #0000 calc(var(--cut) - 0.5px), #000 var(--cut);
   --bend: #0000 var(--cut), var(--edge) calc(var(--cut) + 0.4px) calc(var(--cut) + 1px), #0000 calc(var(--cut) + 1.5px);
   border: 1px solid var(--edge);
@@ -348,11 +350,14 @@
     radial-gradient(circle at 100% 100%, var(--bend)) border-box,
     var(--glow-spot, linear-gradient(#0000 0 0)) border-box,
     var(--face);
+  /* Маска виходить за край на 2px. Якби вона закінчувалася рівно на рамці, то за масштабу 125 чи 150 % зрізала б її лінію. */
   mask:
-    radial-gradient(circle at 0 0, var(--corner)) 0 0 / 51% 51% no-repeat,
-    radial-gradient(circle at 100% 0, var(--corner)) 100% 0 / 51% 51% no-repeat,
-    radial-gradient(circle at 0 100%, var(--corner)) 0 100% / 51% 51% no-repeat,
-    radial-gradient(circle at 100% 100%, var(--corner)) 100% 100% / 51% 51% no-repeat;
+    radial-gradient(circle at 2px 2px, var(--corner)) -2px -2px / var(--tile),
+    radial-gradient(circle at calc(100% - 2px) 2px, var(--corner)) calc(100% + 2px) -2px / var(--tile),
+    radial-gradient(circle at 2px calc(100% - 2px), var(--corner)) -2px calc(100% + 2px) / var(--tile),
+    radial-gradient(circle at calc(100% - 2px) calc(100% - 2px), var(--corner)) calc(100% + 2px) calc(100% + 2px) / var(--tile);
+  mask-repeat: no-repeat;
+  mask-clip: no-clip;
   /* Маска зрізала б обводку ззовні, тому фокус показуємо всередині. */
   &:focus-visible {
     outline: 2px solid var(--color-accent);
@@ -361,7 +366,7 @@
   /* Кабінет прокату спокійніший. */
   [data-calm] & {
     --cut: 0.35rem;
-    --edge: var(--color-line);
+    --edge: color-mix(in oklab, var(--color-gold) 85%, var(--color-line));
   }
 }
 
