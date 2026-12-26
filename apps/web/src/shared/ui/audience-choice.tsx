@@ -1,5 +1,5 @@
 import { AUDIENCES, type Audience } from '@alterwear/shared';
-import { useId } from 'react';
+import { useId, type ReactNode } from 'react';
 
 type Props = {
   value: Audience | undefined;
@@ -7,6 +7,8 @@ type Props = {
   legend?: string;
   labels?: Record<Audience, string>;
   className?: string;
+  /** Додаткова кнопка під двома основними. */
+  children?: ReactNode;
 };
 
 /** Перший крок усюди, де далі вибирають розмір: від відповіді залежить розмірна сітка. */
@@ -16,6 +18,7 @@ export function AudienceChoice({
   legend = 'Для кого костюм',
   labels = { adult: 'Для дорослого', child: 'Для дитини' },
   className = '',
+  children,
 }: Props) {
   const id = useId();
   return (
@@ -35,6 +38,7 @@ export function AudienceChoice({
             {labels[audience]}
           </button>
         ))}
+        {children}
       </div>
     </div>
   );

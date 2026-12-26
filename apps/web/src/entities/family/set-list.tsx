@@ -28,7 +28,8 @@ export const SetList = ({ sets, selected, linkOf = ({ slug }) => `/family?set=${
   </ul>
 );
 
-function Portrait({ set }: { set: FamilySet }) {
+/** Мама, тато й двоє дітей поруч. */
+export function Portrait({ set }: { set: FamilySet }) {
   const pictureOf = usePictureOf();
   return (
     <span className="grid grid-cols-4 bg-ground" aria-hidden="true">

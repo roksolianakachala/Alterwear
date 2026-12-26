@@ -20,8 +20,13 @@ export function useCatalogFilters() {
       return next;
     }, options);
 
+  const query = params.get('q');
   return {
     params,
+    /** Замість костюмів показуємо сімейні теми. */
+    isFamily: params.get('for') === 'family',
+    /** Розмір, колір і дати родина вибирає в самій темі, тому з фільтрів лишається тільки пошук. */
+    showFamilies: () => setParams({ ...(query && { q: query }), for: 'family' }),
     error: !parsed.success
       ? (parsed.error.issues[0]?.message ?? 'Перевірте фільтри')
       : parsed.data.from && parsed.data.from < kyivDate()

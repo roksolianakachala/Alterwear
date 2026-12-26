@@ -15,13 +15,13 @@ const PRICE = { min: 25_000, any: 75_000, step: 5_000 };
 const labelClass = 'mb-2 block font-semibold';
 
 export function CatalogFilters({ filters }: { filters: ReturnType<typeof useCatalogFilters> }) {
-  const { params, update, reset, error } = filters;
+  const { params, isFamily, update, reset, error } = filters;
   const themes = useQuery(themesOptions);
   const colors = useQuery(colorsOptions);
   const value = (key: string) => params.get(key) ?? '';
   const [isOpen, setIsOpen] = useState(false);
   const audience = AUDIENCES.find((item) => item === value('audience'));
-  const active = ['audience', 'theme', 'maxPrice', 'size', 'shade', 'from'].filter((key) => params.has(key)).length;
+  const active = ['for', 'audience', 'theme', 'maxPrice', 'size', 'shade', 'from'].filter((key) => params.has(key)).length;
 
   return (
     <form role="search" onSubmit={(event) => event.preventDefault()} className="panel space-y-6 p-4 sm:p-5">
@@ -39,75 +39,90 @@ export function CatalogFilters({ filters }: { filters: ReturnType<typeof useCata
         <AudienceChoice
           value={audience}
           labels={{ adult: 'Дорослому', child: 'Дитині' }}
-          onChange={(next) => update({ audience: next, size: '' })}
-        />
-        <ColorPalette shade={value('shade')} available={colors.data ?? []} onChange={(shade) => update({ shade })} />
-        <fieldset>
-          <legend className={labelClass}>Тематика</legend>
-          <div className="flex flex-wrap gap-2">
-            {themes.data?.map((theme) => (
-              <button
-                key={theme.slug}
-                type="button"
-                aria-pressed={value('theme') === theme.slug}
-                onClick={() => update({ theme: value('theme') === theme.slug ? '' : theme.slug })}
-                className="chip min-h-11 px-3.5 text-sm"
-              >
-                {theme.name}
-              </button>
-            ))}
-          </div>
-        </fieldset>
-        <PriceRange key={value('maxPrice')} value={value('maxPrice')} onChange={(maxPrice) => update({ maxPrice })} />
-        <fieldset>
-          <legend className={labelClass}>Розмір</legend>
-          {audience ? (
-            <SizeChips
-              sizes={sizesFor(audience)}
-              value={value('size')}
-              onPick={(size) => update({ size: value('size') === size ? '' : size })}
-            />
-          ) : (
-            <p className="text-sm text-muted">Спершу виберіть, для кого костюм: сітка розмірів у дорослих і дітей різна.</p>
-          )}
-        </fieldset>
-        <fieldset>
-          <legend className={labelClass}>Вільний на дати</legend>
-          <div className="grid gap-3 min-[22.5rem]:grid-cols-2 lg:grid-cols-1">
-            <label className="text-sm text-muted">
-              Видача
-              <input
-                type="date"
-                className={`${inputClass} text-ink`}
-                min={kyivDate()}
-                value={value('from')}
-                onChange={(e) => {
-                  const from = e.target.value;
-                  // Щойно вибрано початок, пропонуємо одну добу. Кінець можна змінити.
-                  update({ from, to: from && value('to') >= from ? value('to') : from });
-                }}
-              />
-            </label>
-            <label className="text-sm text-muted">
-              Повернення
-              <input
-                type="date"
-                className={`${inputClass} text-ink`}
-                min={value('from') || kyivDate()}
-                value={value('to')}
-                onChange={(e) => {
-                  const to = e.target.value;
-                  update({ to, from: to ? value('from') || to : '' });
-                }}
-              />
-            </label>
-          </div>
-          {error && (
-            <p role="alert" className="mt-2 text-sm text-accent">
-              {error}
-            </p>
-          )}
-        </fieldset>
+          onChange={(next) => update({ audience: next, size: '', for: '' })}
+        >
+          <button
+            type="button"
+            aria-pressed={isFamily}
+            onClick={() => !isFamily && filters.showFamilies()}
+            className="chip col-span-2 min-h-12 px-3"
+          >
+            Родині
+          </button>
+        </AudienceChoice>
+        {isFamily ? (
+          <p className="text-sm text-muted">Розміри, кольори й дати виберете в самій темі, для кожного окремо.</p>
+        ) : (
+          <>
+            <ColorPalette shade={value('shade')} available={colors.data ?? []} onChange={(shade) => update({ shade })} />
+            <fieldset>
+              <legend className={labelClass}>Тематика</legend>
+              <div className="flex flex-wrap gap-2">
+                {themes.data?.map((theme) => (
+                  <button
+                    key={theme.slug}
+                    type="button"
+                    aria-pressed={value('theme') === theme.slug}
+                    onClick={() => update({ theme: value('theme') === theme.slug ? '' : theme.slug })}
+                    className="chip min-h-11 px-3.5 text-sm"
+                  >
+                    {theme.name}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+            <PriceRange key={value('maxPrice')} value={value('maxPrice')} onChange={(maxPrice) => update({ maxPrice })} />
+            <fieldset>
+              <legend className={labelClass}>Розмір</legend>
+              {audience ? (
+                <SizeChips
+                  sizes={sizesFor(audience)}
+                  value={value('size')}
+                  onPick={(size) => update({ size: value('size') === size ? '' : size })}
+                />
+              ) : (
+                <p className="text-sm text-muted">Спершу виберіть, для кого костюм: сітка розмірів у дорослих і дітей різна.</p>
+              )}
+            </fieldset>
+            <fieldset>
+              <legend className={labelClass}>Вільний на дати</legend>
+              <div className="grid gap-3 min-[22.5rem]:grid-cols-2 lg:grid-cols-1">
+                <label className="text-sm text-muted">
+                  Видача
+                  <input
+                    type="date"
+                    className={`${inputClass} text-ink`}
+                    min={kyivDate()}
+                    value={value('from')}
+                    onChange={(e) => {
+                      const from = e.target.value;
+                      // Щойно вибрано початок, пропонуємо одну добу. Кінець можна змінити.
+                      update({ from, to: from && value('to') >= from ? value('to') : from });
+                    }}
+                  />
+                </label>
+                <label className="text-sm text-muted">
+                  Повернення
+                  <input
+                    type="date"
+                    className={`${inputClass} text-ink`}
+                    min={value('from') || kyivDate()}
+                    value={value('to')}
+                    onChange={(e) => {
+                      const to = e.target.value;
+                      update({ to, from: to ? value('from') || to : '' });
+                    }}
+                  />
+                </label>
+              </div>
+              {error && (
+                <p role="alert" className="mt-2 text-sm text-accent">
+                  {error}
+                </p>
+              )}
+            </fieldset>
+          </>
+        )}
         {active > 0 && (
           <button type="button" onClick={reset} className="min-h-11 w-full ticket ticket-secondary font-semibold">
             Скинути фільтри

@@ -2564,6 +2564,15 @@ const en: Record<string, string> = {
   'Один із костюмів щойно зайняли на ці дати': 'One of the costumes has just been taken for these dates',
   'Скасувати вже нічого: костюми видано або броні закрито':
     'There is nothing left to cancel: the costumes are issued or the bookings are closed',
+  'Сімейні теми': 'Family themes',
+  'сімейну тему': 'family theme',
+  'сімейні теми': 'family themes',
+  'сімейних тем': 'family themes',
+  'Спробуйте коротший запит.': 'Try a shorter search.',
+  'Ціна за чотирьох: мама, тато й двоє дітей. Склад можна змінити.':
+    'Price for four: mum, dad and two children. You can change who is going.',
+  'Розміри, кольори й дати виберете в самій темі, для кожного окремо.':
+    'You will pick sizes, colours and dates inside the theme, separately for each person.',
 };
 
 export default en;

@@ -91,12 +91,14 @@ export function Layout() {
             onClick={() => setIsMenuOpen(false)}
             className={`absolute inset-x-2 top-full mt-1 flex-col rounded-3xl border border-line bg-surface p-2 shadow-2xl sm:right-4 sm:left-auto sm:w-72 lg:static lg:mt-0 lg:ml-auto lg:flex lg:w-auto lg:flex-row lg:items-center lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none ${isMenuOpen ? 'flex' : 'hidden'}`}
           >
-            <NavLink to="/catalog" className={linkClass}>
+            {/* Сімейні теми теж частина каталогу. */}
+            <Link
+              to="/catalog"
+              aria-current={['/catalog', '/family'].includes(pathname) ? 'page' : undefined}
+              className={linkClass}
+            >
               Каталог
-            </NavLink>
-            <NavLink to="/family" className={linkClass}>
-              Родині
-            </NavLink>
+            </Link>
             <NavLink to="/matching" className={linkClass}>
               Підбір
             </NavLink>

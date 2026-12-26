@@ -9,9 +9,9 @@ import {
 } from '@alterwear/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { useLocation, useNavigate } from 'react-router';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import { SizeTable } from '@/entities/costume/size-table';
-import { costumesFor, familyCalendarOptions, familyCheckOptions } from '@/entities/family/families';
+import { costumesFor, FAMILY_CATALOG, familyCalendarOptions, familyCheckOptions } from '@/entities/family/families';
 import { SetList } from '@/entities/family/set-list';
 import { useRules } from '@/entities/rules/rules';
 import { useSession } from '@/entities/session/session';
@@ -30,8 +30,13 @@ export function FamilyPage() {
   usePageTitle('Костюми для всієї родини');
   const family = useFamily();
   const { sets, set } = family;
+  // Теми вибирають у каталозі, а тут складають родину. Старе посилання без теми веде туди ж.
+  if (sets.data && !set) return <Navigate replace to={FAMILY_CATALOG} />;
   return (
-    <div className="mt-6">
+    <div className="mt-2">
+      <Link to={FAMILY_CATALOG} className="inline-flex min-h-11 items-center gap-2 font-semibold text-muted hover:text-ink">
+        <span aria-hidden="true">←</span> До каталогу
+      </Link>
       <h1 className="text-5xl sm:text-6xl">Костюми для всієї родини</h1>
       <p className="mt-3 mb-8 max-w-2xl text-lg text-muted">
         Виберіть тему, а далі костюм і розмір для мами, тата й кожної дитини. Покажемо дні, коли вільно все разом, і забронюємо

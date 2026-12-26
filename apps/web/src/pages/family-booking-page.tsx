@@ -6,7 +6,7 @@ import { cancelTermsText } from '@/entities/booking/cancel-terms';
 import { bookingsOptions } from '@/entities/booking/queries';
 import { StatusBadge } from '@/entities/booking/status-badge';
 import { usePictureOf } from '@/entities/costume/models';
-import { familyBookingOptions } from '@/entities/family/families';
+import { FAMILY_CATALOG, familyBookingOptions } from '@/entities/family/families';
 import { PickupPoint } from '@/entities/pickup/pickup-point';
 import { useSession } from '@/entities/session/session';
 import { HoldCountdown } from '@/features/booking/hold-countdown';
@@ -131,7 +131,7 @@ export function FamilyBookingPage() {
       {isExpired && (
         <p className="mt-6 rounded-2xl bg-accent/15 p-4">
           Час резерву минув, і речі знову вільні.{' '}
-          <Link className="font-semibold underline" to="/family">
+          <Link className="font-semibold underline" to={FAMILY_CATALOG}>
             Забронювати ще раз
           </Link>
         </p>

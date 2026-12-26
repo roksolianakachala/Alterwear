@@ -13,6 +13,9 @@ import {
 import { keepPreviousData, queryOptions } from '@tanstack/react-query';
 import { api } from '@/shared/api/http';
 
+/** Сімейні теми це категорія каталогу. */
+export const FAMILY_CATALOG = '/catalog?for=family';
+
 export type SetCostume = FamilySet['costumes'][number];
 export const costumesFor = (set: FamilySet, audience: Audience) =>
   set.costumes.filter((costume) => costume.audience === audience);
