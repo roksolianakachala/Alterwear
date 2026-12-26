@@ -2,7 +2,7 @@ import { applyMigrations } from './apply-migrations.js';
 import { createDatabase } from './client.js';
 import { databaseUrl } from './env.js';
 import * as t from './schema.js';
-import { seedChildren, seedDatabase, seedSeasonal } from './seed-database.js';
+import { seedChildren, seedDatabase, seedFamilies, seedSeasonal } from './seed-database.js';
 
 /** Готує хмарну базу перед запуском сервера: оновлює таблиці, а порожню ще й наповнює каталогом. */
 const { db, pool } = createDatabase(databaseUrl());
@@ -15,6 +15,7 @@ try {
     await db.transaction(async (tx) => {
       await seedChildren(tx);
       await seedSeasonal(tx);
+      await seedFamilies(tx);
     });
   console.log(isEmpty ? 'Базу створено й наповнено' : 'Базу оновлено');
 } finally {

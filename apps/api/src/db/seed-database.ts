@@ -1,5 +1,5 @@
 import { CHILD_SIZES } from '@alterwear/shared';
-import { eq, sql } from 'drizzle-orm';
+import { eq, inArray, sql } from 'drizzle-orm';
 import type { Database } from './client.js';
 import * as t from './schema.js';
 import {
@@ -18,6 +18,7 @@ import {
   type ComponentSeed,
   type ComponentSlug,
 } from './seed-data.js';
+import { families } from './seed-families.js';
 import { seasonalComponents, seasonalCostumes, seasonalThemes } from './seed-seasonal.js';
 
 type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
@@ -34,6 +35,7 @@ export async function seedDatabase(db: Database): Promise<void> {
     }
     await seedChildren(tx);
     await seedSeasonal(tx);
+    await seedFamilies(tx);
   });
 }
 
@@ -286,5 +288,25 @@ export async function seedSeasonal(tx: Transaction): Promise<void> {
     };
     const adultId = await add('adult');
     if (adultId) await add('child', adultId);
+  }
+}
+
+/** Сімейні теми. Додаємо один раз: склад уже наявних не чіпаємо. */
+export async function seedFamilies(tx: Transaction): Promise<void> {
+  if ((await tx.select({ id: t.familySets.id }).from(t.familySets).limit(1)).length > 0) return;
+  for (const { adults, children, ...set } of families) {
+    const [row] = await tx.insert(t.familySets).values(set).returning({ id: t.familySets.id });
+    const urls = [...adults.map((image) => `/costumes/${image}.webp`), ...children.map((image) => `/costumes/child/${image}.webp`)];
+    // Назву костюма адміністратор міг змінити, тому впізнаємо його за картинкою.
+    const known = await tx
+      .select({ costumeId: t.mediaAssets.costumeId, url: t.mediaAssets.url })
+      .from(t.mediaAssets)
+      .where(inArray(t.mediaAssets.url, urls));
+    const costumeOf = new Map(known.map(({ url, costumeId }) => [url, costumeId]));
+    const rows = urls.flatMap((url, position) => {
+      const costumeId = costumeOf.get(url);
+      return costumeId ? [{ setId: row!.id, costumeId, position }] : [];
+    });
+    if (rows.length > 0) await tx.insert(t.familySetCostumes).values(rows);
   }
 }

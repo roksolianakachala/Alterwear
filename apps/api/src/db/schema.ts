@@ -280,6 +280,39 @@ export const businessRules = pgTable('business_rules', {
 
 // Бронювання
 
+/** Сімейні теми: які дорослі й дитячі костюми пасують одне до одного. */
+export const familySets = pgTable('family_sets', {
+  id: id(),
+  slug: text().notNull().unique(),
+  title: text().notNull(),
+  description: text().notNull(),
+}).enableRLS();
+
+export const familySetCostumes = pgTable(
+  'family_set_costumes',
+  {
+    setId: bigint({ mode: 'number' })
+      .notNull()
+      .references(() => familySets.id, { onDelete: 'cascade' }),
+    costumeId: bigint({ mode: 'number' })
+      .notNull()
+      .references(() => costumes.id, { onDelete: 'cascade' }),
+    /** Перші костюми пропонуємо мамі, татові й дітям одразу. */
+    position: integer().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.setId, t.costumeId] })],
+).enableRLS();
+
+/** Сімейне замовлення об'єднує броні, які резервують і підтверджують разом. */
+export const familyBookings = pgTable('family_bookings', {
+  id: id(),
+  customerId: uuid()
+    .notNull()
+    .references(() => profiles.id),
+  title: text().notNull(),
+  createdAt: createdAt(),
+}).enableRLS();
+
 export const bookings = pgTable(
   'bookings',
   {
@@ -291,6 +324,8 @@ export const bookings = pgTable(
     costumeId: bigint({ mode: 'number' }).references(() => costumes.id),
     /** Назва власного образу. */
     lookName: text(),
+    /** Сімейне замовлення, частиною якого є бронь. */
+    familyId: bigint({ mode: 'number' }).references(() => familyBookings.id),
     startDate: date().notNull(),
     endDate: date().notNull(),
     /** Порожньо, якщо речі комплекту підібрані за мірками й мають різні розміри. */
@@ -316,6 +351,7 @@ export const bookings = pgTable(
     check('bookings_money', sql`${t.totalPrice} >= 0 and ${t.deposit} >= 0 and ${t.cancelFee} >= 0 and ${t.sewingFee} between 0 and ${t.totalPrice}`),
     check('bookings_hold_expiry', sql`${t.status} <> 'hold' or ${t.holdExpiresAt} is not null`),
     index('bookings_customer').on(t.customerId, t.createdAt),
+    index('bookings_family').on(t.familyId),
   ],
 ).enableRLS();
 
