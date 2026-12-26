@@ -2,8 +2,8 @@ import { Group } from 'three';
 import type { Vec } from '../cloth';
 import { fur, furBall } from '../fur';
 import { skull, torso } from '../mannequin';
-import type { Outfit } from '../outfit';
-import { ball, basket, beastHood, beastTail, blade, bow, cuff, felt, flower, glossy, printed } from '../props';
+import { tagged, type Outfit } from '../outfit';
+import { ball, basket, beastHood, beastTail, blade, bow, felt, flower, glossy, printed, wristCuff } from '../props';
 import { ring, solid, surface } from '../shapes';
 import { jacket } from '../tailoring';
 import { ANIMALS } from './animals';
@@ -108,6 +108,8 @@ export function createEasterEgg(): Outfit<{ egg: string }> {
       onPaint(({ egg }) => {
         for (const [name, item] of Object.entries(eggs)) item.visible = name === egg;
       });
+      const wreath = tagged('head');
+      add(wreath);
       const petals = ['#c4141f', '#f1ebe2', '#e0a035', '#3a6bc4'].map((color) => felt(color));
       const heart = felt('#e0a035');
       const dark = felt('#3a1d12');
@@ -116,18 +118,18 @@ export function createEasterEgg(): Outfit<{ egg: string }> {
         const place = (item: Group | ReturnType<typeof solid>, y: number, grow: number) => {
           item.position.set(...skull(angle, y, grow));
           item.rotation.set(-0.25, angle, 0, 'YXZ');
-          add(item);
+          wreath.add(item);
         };
         const kind = index % petals.length;
         place(flower(index % 2 ? 0.034 : 0.042, petals[kind]!, kind === 2 ? dark : heart), 1.752, 0.016);
         const leaf = solid(blade(0.05, 0.013, 0.3), leaves);
         leaf.position.set(...skull(angle + 0.24, 1.752, 0.008));
         leaf.rotation.set(-0.3, angle + 0.24, index % 2 ? 2.3 : 0.8, 'YXZ');
-        add(leaf);
+        wreath.add(leaf);
       });
       ['#c4141f', '#e0a035', '#1f55b4', '#1f7a3c', '#f1ebe2', '#8f1428', '#4a82c4'].forEach((color, index) => {
         const across = (index - 3) * 0.024;
-        add(
+        wreath.add(
           solid(
             surface(4, 40, (u, v) => [
               across * (1 + 0.5 * v) + (u - 0.5) * 0.02,
@@ -171,11 +173,12 @@ export function createEasterBunny(): Outfit<{ vest: string }> {
       const cloth = felt('#4f9fc4');
       const tie = felt('#e0a035');
       const open = 0.3;
+      const vestment = tagged('vest');
+      const basketful = tagged('hand', basket(eggs));
       const knot = bow(tie, 0.075);
       knot.position.set(...jacket(0, 1.448, 0.024));
-      add(
-        beastHood(ANIMALS.hare),
-        beastTail('pom', light),
+      add(tagged('fur-head', beastHood(ANIMALS.hare)), beastTail('pom', light), vestment, basketful);
+      vestment.add(
         solid(
           surface(120, 50, (u, v) => {
             // Викот і два гострі кутики спереду
@@ -186,10 +189,9 @@ export function createEasterBunny(): Outfit<{ vest: string }> {
           cloth,
         ),
         knot,
-        basket(eggs),
       );
-      for (const y of [1.075, 1.12]) add(ball(jacket(0.1, y, 0.013), [0.009, 0.009, 0.005], glossy('#e0a035')));
-      for (const side of [1, -1]) add(cuff(side * 0.283, 0.955, 0.055, 0.034, 0.016, light, 0.012));
+      for (const y of [1.075, 1.12]) vestment.add(ball(jacket(0.1, y, 0.013), [0.009, 0.009, 0.005], glossy('#e0a035')));
+      for (const side of [1, -1]) add(wristCuff(side, [0.283, 0.955, 0.055], 0.034, 0.016, light, 0.012));
       onPaint(({ vest }) => {
         cloth.color.set(vest === 'рожевий' ? '#b8506e' : '#2f7ba6');
         tie.color.set(vest === 'рожевий' ? '#2f7ba6' : '#c98a1e');
@@ -239,7 +241,8 @@ export function createChick(): Outfit<object> {
         nose: orange,
       });
       hood.children.filter((child) => child instanceof Group).forEach((child) => (child.visible = false));
-      add(hood);
+      const head = tagged('fur-head', hood);
+      add(head);
       for (const up of [1, -1])
         hood.add(
           solid(
@@ -266,7 +269,7 @@ export function createChick(): Outfit<object> {
         const tuft = furBall([0, tall * 0.7, 0], [0.012, tall, 0.012], { color: yellow, length: 0.012 });
         tuft.position.set(lean * 0.03, 1.81, 0);
         tuft.rotation.z = -lean;
-        add(tuft);
+        head.add(tuft);
       }
       for (const side of [1, -1]) {
         const wing = furBall([0, -0.15, 0], [0.032, 0.17, 0.085], {

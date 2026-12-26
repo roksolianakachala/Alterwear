@@ -3,7 +3,7 @@ import { Cloth, type Ellipsoid, type Vec } from '../cloth';
 import { CLOAKS, CROWNS, GOWNS, MASKS, type CloakColor, type CrownColor, type GownColor, type MaskColor } from '../looks';
 import { createMannequin, sleeve, torso } from '../mannequin';
 import { createBrocade, createLace, createVelvet, GOLD } from '../materials';
-import type { Outfit } from '../outfit';
+import { tagged, type Outfit } from '../outfit';
 import { cord, ring, solid, surface } from '../shapes';
 import { createMask } from './hooded-cloak';
 
@@ -266,6 +266,8 @@ export function createRoyalGown(): Outfit<RoyalLook> {
   }
 
   // Плащ тримають дві застібки на плечах і ланцюжок.
+  const fastening = tagged('shoulders');
+  wearer.add(fastening);
   const chain: Vec[] = [];
   const spread = 2.05;
   for (const side of [1, -1]) {
@@ -273,25 +275,25 @@ export function createRoyalGown(): Outfit<RoyalLook> {
     const [x, y, z] = shoulders(side * (Math.PI - spread));
     clasp.position.set(x, y, z + 0.006);
     clasp.scale.z = 0.6;
-    wearer.add(clasp);
+    fastening.add(clasp);
   }
   for (let index = 0; index <= 12; index += 1) {
     const t = index / 12;
     const angle = (t - 0.5) * 2 * (Math.PI - spread);
     chain.push(torso(angle, 1.402 - 0.03 * Math.sin(t * Math.PI), 0.008));
   }
-  wearer.add(cord(chain, 0.0035, gold));
+  fastening.add(cord(chain, 0.0035, gold));
   const collar = Array.from({ length: 40 }, (_, index) => shoulders(Math.PI - spread + (index / 39) * spread * 2));
-  wearer.add(cord(collar, 0.012, cloakVelvet.outside));
+  fastening.add(cord(collar, 0.012, cloakVelvet.outside));
 
   const { crown, paint: paintCrown } = createCrown();
   const { mask, paint: paintMask } = createMask();
-  wearer.add(crown, mask);
+  wearer.add(tagged('head', crown), tagged('face', mask));
 
   return {
     fabrics: [
       { cloth: createOverskirt(), materials: [skirtVelvet.outside, skirtVelvet.lining], wind: 0.45 },
-      { cloth: createTrain(), materials: [cloakVelvet.outside, cloakVelvet.lining], wind: 0.7 },
+      { slot: 'shoulders', cloth: createTrain(), materials: [cloakVelvet.outside, cloakVelvet.lining], wind: 0.7 },
     ],
     wearer,
     paint: (look) => {

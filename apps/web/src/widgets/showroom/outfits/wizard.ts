@@ -6,22 +6,20 @@ import {
   button,
   createPointedHat,
   drawStars,
-  fist,
   goldMetal,
   hangingSleeve,
   leather,
-  raisedArm,
   sash,
   sashEnd,
   skirt,
   staff,
 } from '../garments';
 import { CLOTHS, FELTS, type FeltColor } from '../looks';
-import { createMannequin, sleeve } from '../mannequin';
+import { createMannequin, raisedArm, sleeve } from '../mannequin';
 import { createBrocade, createVelvet } from '../materials';
-import type { Outfit } from '../outfit';
+import { tagged, type Outfit } from '../outfit';
 import { cord, ring, solid, surface } from '../shapes';
-import { hand, jacket, jacketArm } from '../tailoring';
+import { fist, hand, jacket, jacketArm } from '../tailoring';
 
 const TURN = Math.PI * 2;
 const WAIST = 1.06;
@@ -137,7 +135,7 @@ export function createWizard(): Outfit<WizardLook> {
 
   const { hat, paint: paintHat } = createPointedHat();
   const wood = staff(-1);
-  wearer.add(hat, wood);
+  wearer.add(tagged('head', hat), tagged('hand', wood));
 
   for (const velvet of [plain, starry, trailing, chest]) velvet.paint(CLOTHS.синій);
   return {

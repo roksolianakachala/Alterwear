@@ -11,9 +11,9 @@ import {
 } from 'three';
 import type { Vec } from '../cloth';
 import { button } from '../garments';
-import { createMannequin, sleeve } from '../mannequin';
+import { createMannequin, givenPose, sleeve } from '../mannequin';
 import { canvas } from '../materials';
-import type { Outfit } from '../outfit';
+import { tagged, type Outfit } from '../outfit';
 import { cord, ring, solid, surface } from '../shapes';
 import { jacketArm, shell } from '../tailoring';
 
@@ -274,6 +274,10 @@ export function createSpaceExplorer(): Outfit<Record<string, string>> {
     );
     glove.position.set(side * 0.29, 0.885, 0.078);
     glove.rotation.set(-0.3, 0, side * 0.08);
+    if (givenPose()?.isRaised && side < 0) {
+      glove.position.set(-0.418, 1.15, 0.225);
+      glove.rotation.set(-1.2, 0, 0);
+    }
     wearer.add(glove);
 
     wearer.add(
@@ -445,6 +449,6 @@ export function createSpaceExplorer(): Outfit<Record<string, string>> {
     ),
   );
 
-  wearer.add(createHelmet(white, metal));
+  wearer.add(tagged('head', createHelmet(white, metal)));
   return { fabrics: [], wearer, paint: () => {} };
 }

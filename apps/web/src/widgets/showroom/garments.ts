@@ -6,7 +6,6 @@ import {
   MeshPhysicalMaterial,
   MeshStandardMaterial,
   SphereGeometry,
-  Vector3,
   type Material,
 } from 'three';
 import { Cloth, type Ellipsoid, type Vec } from './cloth';
@@ -290,16 +289,6 @@ export const hangingSleeve = (side: number, body: Ellipsoid[], { y = 1.13, lengt
     rows: 15,
   });
 
-/** Рука, відведена вбік, щоб тримати посох. */
-export const raisedArm = (side: number) =>
-  new CatmullRomCurve3([
-    new Vector3(side * 0.13, 1.35, -0.012),
-    new Vector3(side * 0.2, 1.31, -0.01),
-    new Vector3(side * 0.275, 1.21, 0.0),
-    new Vector3(side * 0.345, 1.13, 0.08),
-    new Vector3(side * 0.405, 1.12, 0.19),
-  ]);
-
 /** Посох проходить крізь долоню відведеної руки. */
 export function staff(side: number, glow = { color: '#ffb45a', emissive: '#ff8a2a' }) {
   const group = new Group();
@@ -351,22 +340,6 @@ export function staff(side: number, glow = { color: '#ffb45a', emissive: '#ff8a2
       ),
     );
   }
-  return group;
-}
-
-/** Стиснута долоня навколо посоха. */
-export function fist(side: number, material: Material) {
-  const group = new Group();
-  for (let index = 0; index < 4; index += 1) {
-    const finger = solid(new SphereGeometry(1, 20, 14), material);
-    finger.scale.set(0.03, 0.0125, 0.03);
-    finger.position.set(side * 0.425, 1.145 - index * 0.021, 0.232);
-    group.add(finger);
-  }
-  const palm = solid(new SphereGeometry(1, 24, 18), material);
-  palm.scale.set(0.024, 0.044, 0.04);
-  palm.position.set(side * 0.412, 1.115, 0.21);
-  group.add(palm);
   return group;
 }
 

@@ -4,9 +4,9 @@ import { band, boots, button, goldMetal, leather, sabre, sash, sashEnd, skirt } 
 import { CLOTHS } from '../looks';
 import { createMannequin, sleeve } from '../mannequin';
 import { createBrocade, createVelvet } from '../materials';
-import type { Outfit } from '../outfit';
+import { tagged, type Outfit } from '../outfit';
 import { cord, ring, solid, surface } from '../shapes';
-import { hand, jacket, jacketArm } from '../tailoring';
+import { baggy, hand, jacket, jacketArm, trousers } from '../tailoring';
 
 const TURN = Math.PI * 2;
 const TOP = 1.47;
@@ -123,32 +123,11 @@ export function createCossack(): Outfit<{ sabre: 'срібний' | 'немає'
     envMapIntensity: 0.6,
     side: DoubleSide,
   });
-  wearer.add(
-    solid(
-      surface(80, 12, (u, v) => jacket(u * TURN, 1.03 - v * 0.17, -0.004)),
-      cloth,
-    ),
-  );
-  for (const side of [1, -1]) {
-    wearer.add(
-      solid(
-        surface(110, 60, (u, v) => {
-          const angle = u * TURN;
-          const full = Math.sin(Math.min(1, 0.22 + v * 0.8) * Math.PI) ** 0.7;
-          const reach = 0.062 + 0.07 * full + 0.006 * full * Math.sin(angle * 11 + Math.sin(v * 5));
-          return [
-            side * (0.09 + 0.022 * v + 0.012 * full) + Math.sin(angle) * reach,
-            0.98 - v * 0.71,
-            Math.cos(angle) * reach * 1.05,
-          ];
-        }),
-        cloth,
-      ),
-    );
-  }
-  wearer.add(boots(leather('#3d0f0a'), { top: 0.31, curl: 0.11 }));
+  const sharovary = tagged('bottom');
+  wearer.add(sharovary);
+  sharovary.add(trousers(cloth, 0.27, undefined, baggy), boots(leather('#3d0f0a'), { top: 0.31, curl: 0.11 }));
   const blade = sabre();
-  wearer.add(blade);
+  wearer.add(tagged('belt', blade));
 
   const red = CLOTHS.червоний;
   plain.paint(red);

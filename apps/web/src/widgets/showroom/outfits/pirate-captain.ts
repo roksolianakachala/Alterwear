@@ -4,7 +4,7 @@ import { band, boots, button, goldMetal, leather, sabre, sash, sashEnd, skirt } 
 import { CLOTHS, FELTS, type FeltLook } from '../looks';
 import { createMannequin, sleeve } from '../mannequin';
 import { createLace, createVelvet } from '../materials';
-import type { Outfit } from '../outfit';
+import { tagged, type Outfit } from '../outfit';
 import { cord, ring, solid, surface } from '../shapes';
 import { hand, jacket, jacketArm, trousers } from '../tailoring';
 
@@ -244,11 +244,11 @@ export function createPirateCaptain(): Outfit<PirateLook> {
   wearer.add(button(knot, 0.024, silk, 0.7), sashEnd(knot, 0.36, -0.03, silk), sashEnd(knot, 0.3, 0.025, silk));
 
   const wool = new MeshPhysicalMaterial({ color: '#171112', roughness: 0.9, sheen: 0.2, envMapIntensity: 0.4, side: DoubleSide });
-  wearer.add(trousers(wool, 0.4), boots(leather('#24140d'), { top: 0.45, hasCuff: true }));
+  wearer.add(tagged('bottom', trousers(wool, 0.4), boots(leather('#24140d'), { top: 0.45, hasCuff: true })));
 
   const { hat, paint: paintHat } = createTricorn();
   const blade = sabre();
-  wearer.add(hat, blade);
+  wearer.add(tagged('head', hat), tagged('belt', blade));
 
   return {
     fabrics: [

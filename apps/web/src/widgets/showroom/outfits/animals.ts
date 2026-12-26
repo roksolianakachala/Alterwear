@@ -1,5 +1,5 @@
-import type { Outfit } from '../outfit';
-import { beastHood, beastTail, chestPatch, cuff, felt, furCollar, type Beast, type Tail } from '../props';
+import { tagged, type Outfit } from '../outfit';
+import { beastHood, beastTail, chestPatch, cuff, felt, furCollar, wristCuff, type Beast, type Tail } from '../props';
 import { torso } from '../mannequin';
 import { jacket } from '../tailoring';
 import { ensemble } from './ensemble';
@@ -93,13 +93,13 @@ function animal(kind: Kind, hasSkirt: boolean): Outfit<object> {
     ({ add }) => {
       const body = hasSkirt ? torso : jacket;
       add(
-        beastHood(beast),
+        tagged('head', beastHood(beast)),
         beastTail(tail, color, tail === 'pom' ? light : kind === 'fox' ? light : tip),
         chestPatch(body, light, 1.41, hasSkirt ? 1.09 : 1.0, hasSkirt ? 0.5 : 0.62),
         furCollar(light, body),
       );
       for (const side of [1, -1]) {
-        add(cuff(side * 0.283, 0.955, 0.055, 0.034, 0.017, light, 0.012));
+        add(wristCuff(side, [0.283, 0.955, 0.055], 0.034, 0.017, light, 0.012));
         add(cuff(side * 0.112, 0.1, 0.01, 0.052, 0.02, light, 0.014));
       }
     },

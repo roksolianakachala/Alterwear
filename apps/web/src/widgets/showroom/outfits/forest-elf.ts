@@ -4,7 +4,7 @@ import { band, createCape, goldMetal, hangingSleeve, leather, skirt } from '../g
 import { CLOAKS, CLOTHS, CROWNS, type CloakColor, type CrownColor } from '../looks';
 import { armPath, createMannequin, skull, sleeve, torso } from '../mannequin';
 import { createBrocade, createVelvet } from '../materials';
-import type { Outfit } from '../outfit';
+import { tagged, type Outfit } from '../outfit';
 import { cord, ring, solid, surface } from '../shapes';
 import { hand } from '../tailoring';
 
@@ -176,13 +176,13 @@ export function createForestElf(): Outfit<{ diadem: CrownColor; cloak: CloakColo
   }
 
   const { diadem, paint } = createDiadem();
-  wearer.add(diadem);
+  wearer.add(tagged('head', diadem));
 
   for (const velvet of [plain, trimmed, trailing]) velvet.paint({ ...CLOTHS.зелений, lining: '#5d7350' });
   const forearm = (side: number): Ellipsoid[] => [{ center: [side * 0.288, 1.0, 0.055], radius: [0.05, 0.15, 0.075] }, ...legs];
   return {
     fabrics: [
-      { cloth: createCape(elfLine), materials: [cloak.outside, cloak.lining], wind: 0.7 },
+      { slot: 'shoulders', cloth: createCape(elfLine), materials: [cloak.outside, cloak.lining], wind: 0.7 },
       {
         cloth: skirt({ waist: torso, y: WAIST, length: 1.04, fan: 4.1, gap: 0.46, body: legs, folds: 13, depth: 0.1 }),
         materials: [trimmed.outside, trimmed.lining],

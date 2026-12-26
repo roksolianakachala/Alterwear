@@ -1,6 +1,6 @@
 import { CatmullRomCurve3, DoubleSide, Group, MeshPhysicalMaterial, SphereGeometry, Vector3, type Material } from 'three';
 import type { Vec } from './cloth';
-import { sleeve } from './mannequin';
+import { givenPose, posed, sleeve } from './mannequin';
 import { cord, profile, solid, surface } from './shapes';
 
 const TURN = Math.PI * 2;
@@ -46,15 +46,37 @@ const angleAt = (x: number, y: number) => Math.asin(Math.min(1, x / cut(y)[0]!))
 
 /** Рукав піджака ширший у плечі, ніж рука манекена. */
 export const jacketArm = (side: number) =>
-  new CatmullRomCurve3([
-    new Vector3(side * 0.14, 1.345, -0.012),
-    new Vector3(side * 0.2, 1.31, -0.012),
-    new Vector3(side * 0.235, 1.2, -0.016),
-    new Vector3(side * 0.262, 1.08, 0.004),
-    new Vector3(side * 0.282, 0.93, 0.06),
-  ]);
+  posed(
+    side,
+    new CatmullRomCurve3([
+      new Vector3(side * 0.14, 1.345, -0.012),
+      new Vector3(side * 0.2, 1.31, -0.012),
+      new Vector3(side * 0.235, 1.2, -0.016),
+      new Vector3(side * 0.262, 1.08, 0.004),
+      new Vector3(side * 0.282, 0.93, 0.06),
+    ]),
+  );
 
-export function hand(side: number, material: Material) {
+/** Стиснута долоня навколо посоха. */
+export function fist(side: number, material: Material): Group {
+  if (givenPose()?.isRaised === false) return hand(side, material);
+  const group = new Group();
+  for (let index = 0; index < 4; index += 1) {
+    const finger = solid(new SphereGeometry(1, 20, 14), material);
+    finger.scale.set(0.03, 0.0125, 0.03);
+    finger.position.set(side * 0.425, 1.145 - index * 0.021, 0.232);
+    group.add(finger);
+  }
+  const palm = solid(new SphereGeometry(1, 24, 18), material);
+  palm.scale.set(0.024, 0.044, 0.04);
+  palm.position.set(side * 0.412, 1.115, 0.21);
+  group.add(palm);
+  return group;
+}
+
+export function hand(side: number, material: Material): Group {
+  const pose = givenPose();
+  if (pose?.isRaised && side < 0) return fist(side, material);
   const group = new Group();
   const palm = solid(new SphereGeometry(1, 28, 20), material);
   palm.scale.set(0.019, 0.052, 0.034);
@@ -67,7 +89,7 @@ export function hand(side: number, material: Material) {
   thumb.position.set(-side * 0.01, -0.02, 0.032);
   thumb.rotation.x = -0.35;
   group.add(palm, fingers, thumb);
-  group.position.set(side * 0.288, 0.892, 0.076);
+  group.position.set(side * (0.288 + ((side > 0 ? pose?.left : pose?.right) ?? 0)), 0.892, 0.076);
   group.rotation.set(-0.3, 0, side * 0.1);
   return group;
 }

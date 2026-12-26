@@ -15,7 +15,7 @@ import {
 import type { Vec } from './cloth';
 import { fur, furBall, furRing } from './fur';
 import { goldMetal } from './garments';
-import { skull, sleeve } from './mannequin';
+import { givenPose, raisedArm, skull, sleeve } from './mannequin';
 import { canvas } from './materials';
 import { cord, profile, ring, solid, surface } from './shapes';
 import type { Shell } from './tailoring';
@@ -300,6 +300,27 @@ export const chestPatch = (body: Shell, color: string, top = 1.41, bottom = 1.0,
 /** Опушка на зап'ястку, комірі, подолі чи халяві. */
 export const cuff = (x: number, y: number, z: number, reach: number, thick: number, color: string, length?: number) =>
   furRing((angle) => [x + Math.sin(angle) * reach, y, z + Math.cos(angle) * reach], thick, { color, length, repeat: [4, 1] }, 28);
+
+/** Опушка на рукаві опущеної руки. Коли рука щось тримає, лягає навколо піднятого зап'ястка. */
+export function wristCuff(side: number, [x, y, z]: Vec, reach: number, thick: number, color: string, length?: number) {
+  const pose = givenPose();
+  if (!pose?.isRaised || side > 0)
+    return cuff(side * (x + (side > 0 ? (pose?.left ?? 0) : (pose?.right ?? 0))), y, z, reach, thick, color, length);
+  const arm = raisedArm(side);
+  const at = arm.getPointAt(0.93);
+  const along = arm.getTangentAt(0.93);
+  const across = new Vector3(0, 1, 0).cross(along).normalize();
+  const up = along.clone().cross(across);
+  return furRing(
+    (angle) => {
+      const [right, top] = [Math.sin(angle) * reach, Math.cos(angle) * reach];
+      return [at.x + across.x * right + up.x * top, at.y + across.y * right + up.y * top, at.z + across.z * right + up.z * top];
+    },
+    thick,
+    { color, length, repeat: [4, 1] },
+    28,
+  );
+}
 export const furCollar = (color: string, body: Shell, y = 1.448, thick = 0.026, length?: number) =>
   furRing((angle) => body(angle, y - 0.018 * Math.max(0, Math.cos(angle)), 0.006), thick, { color, length });
 

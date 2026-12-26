@@ -2,7 +2,7 @@ import type { Material } from 'three';
 import type { Vec } from '../cloth';
 import { fur, furRing } from '../fur';
 import { goldMetal, leather, sash, sashEnd } from '../garments';
-import type { Outfit } from '../outfit';
+import { tagged, type Outfit } from '../outfit';
 import { ball, beard, crook, embroidery, felt, glossy, headscarf, pole, printed, star } from '../props';
 import { ring, solid, surface } from '../shapes';
 import { jacket } from '../tailoring';
@@ -44,9 +44,8 @@ export const createJoseph = (): Outfit<object> =>
   ensemble([['jacket', 'robe', 'linen', '#a06a3c']], { isHolding: true }, ({ add }) => {
     const rope = felt('#5a3a1c');
     add(
-      headscarf(woven('#d8c39a', ['#6b4426', '#8a5a38', '#6b4426'], [9, 1]), rope),
-      beard('#5a3a22', 1.4),
-      pole(wood(), 1.72),
+      tagged('head', headscarf(woven('#d8c39a', ['#6b4426', '#8a5a38', '#6b4426'], [9, 1]), rope), beard('#5a3a22', 1.4)),
+      tagged('hand', pole(wood(), 1.72)),
       sash(jacket, 1.09, 1.04, woven('#6b4426', ['#d8c39a', '#3a2113', '#d8c39a'], [1, 1]), 0.015),
       sashEnd(jacket(0.45, 1.06, 0.03), 0.34, 0.02, felt('#55341a')),
     );
@@ -73,15 +72,18 @@ export const createMagus = (): Outfit<{ cloak: string }> =>
       };
       add(
         beard('#3a2a22', 1.42),
-        fur(
-          156,
-          24,
-          (u, v) => {
-            const angle = u * TURN;
-            const [x, y, z] = jacket(angle, 1.462 - v * 0.11, 0.026 + 0.012 * Math.sin(v * Math.PI));
-            return [x * (1 + 0.16 * v), y, z * (1 + 0.24 * v)];
-          },
-          { color: ermine, length: 0.012, repeat: [12, 1.5] },
+        tagged(
+          'mantle',
+          fur(
+            156,
+            24,
+            (u, v) => {
+              const angle = u * TURN;
+              const [x, y, z] = jacket(angle, 1.462 - v * 0.11, 0.026 + 0.012 * Math.sin(v * Math.PI));
+              return [x * (1 + 0.16 * v), y, z * (1 + 0.24 * v)];
+            },
+            { color: ermine, length: 0.012, repeat: [12, 1.5] },
+          ),
         ),
         sash(jacket, 1.085, 1.045, gold, 0.014),
       );
@@ -104,20 +106,24 @@ export const createMagus = (): Outfit<{ cloak: string }> =>
           material,
         );
       add(
-        box([wide, 0.035, 0.045], [x, y, z]),
-        box([wide * 1.06, 0.007, 0.049], [x, y + 0.018, z], gold),
-        box([wide, 0.018, 0.044], [x, y + 0.04, z]),
-        ball([x, y + 0.012, z + 0.05], 0.011, gold),
-        ball([x, y + 0.066, z], 0.012, gold),
+        tagged(
+          'hand',
+          box([wide, 0.035, 0.045], [x, y, z]),
+          box([wide * 1.06, 0.007, 0.049], [x, y + 0.018, z], gold),
+          box([wide, 0.018, 0.044], [x, y + 0.04, z]),
+          ball([x, y + 0.012, z + 0.05], 0.011, gold),
+          ball([x, y + 0.066, z], 0.012, gold),
+        ),
       );
     },
   );
 
 /** Овеча безрукавка з відкритим передом. */
-function vest(add: (...items: ReturnType<typeof solid>[]) => void, hide: string, wool: string) {
+function vest(hide: string, wool: string) {
+  const item = tagged('vest');
   const open = 0.42;
   const at = (angle: number, y: number, grow = 0.012) => jacket(angle, y, grow);
-  add(
+  item.add(
     solid(
       surface(120, 50, (u, v) => at(open + u * (TURN - open * 2), 1.458 - v * 0.5)),
       felt(hide),
@@ -130,13 +136,14 @@ function vest(add: (...items: ReturnType<typeof solid>[]) => void, hide: string,
     }),
   );
   for (const side of [1, -1])
-    add(
+    item.add(
       fur(8, 40, (u, v) => at(side * open + (u - 0.5) * 0.2, 1.44 - v * 0.48, 0.016), {
         color: wool,
         length: 0.018,
         repeat: [1, 7],
       }),
     );
+  return item;
 }
 
 /** Пастушок: вишита сорочка, кептар, ґирлиґа й капелюх. */
@@ -152,8 +159,7 @@ export const createShepherd = (): Outfit<object> =>
     ({ add }) => {
       const straw = felt('#6b4a2a');
       const ribbon = felt('#a3121c');
-      add(embroidery(jacket), crook(wood()));
-      vest(add, '#a8713c', '#f1e8d8');
+      add(embroidery(jacket), tagged('hand', crook(wood())), vest('#a8713c', '#f1e8d8'));
       const crown = (angle: number, v: number): Vec => {
         const up = 1 - v;
         const reach = Math.min(1, v * 5) ** 0.5;
@@ -164,27 +170,30 @@ export const createShepherd = (): Outfit<object> =>
         ];
       };
       add(
-        solid(
-          surface(80, 30, (u, v) => crown(u * TURN, v)),
-          straw,
-        ),
-        solid(
-          surface(100, 14, (u, v) => {
-            const angle = u * TURN;
-            return [
-              Math.sin(angle) * (0.088 + 0.095 * v),
-              1.73 - 0.012 * Math.sin(v * Math.PI) + 0.03 * v * v * Math.sin(angle) ** 2,
-              Math.cos(angle) * (0.107 + 0.095 * v),
-            ];
-          }),
-          straw,
-        ),
-        solid(
-          surface(80, 6, (u, v) => {
-            const [x, , z] = crown(u * TURN, 0.9);
-            return [x * 1.035, 1.758 - v * 0.026, z * 1.035];
-          }),
-          ribbon,
+        tagged(
+          'head',
+          solid(
+            surface(80, 30, (u, v) => crown(u * TURN, v)),
+            straw,
+          ),
+          solid(
+            surface(100, 14, (u, v) => {
+              const angle = u * TURN;
+              return [
+                Math.sin(angle) * (0.088 + 0.095 * v),
+                1.73 - 0.012 * Math.sin(v * Math.PI) + 0.03 * v * v * Math.sin(angle) ** 2,
+                Math.cos(angle) * (0.107 + 0.095 * v),
+              ];
+            }),
+            straw,
+          ),
+          solid(
+            surface(80, 6, (u, v) => {
+              const [x, , z] = crown(u * TURN, 0.9);
+              return [x * 1.035, 1.758 - v * 0.026, z * 1.035];
+            }),
+            ribbon,
+          ),
         ),
       );
     },
@@ -206,10 +215,11 @@ export const createStarBearer = (): Outfit<{ sharovary: string }> =>
       rays.position.set(-0.425, 1.68, 0.25);
       const heart = star(0.085, gold, 8, 0.6);
       heart.position.set(-0.425, 1.68, 0.29);
-      add(embroidery(jacket), pole(wood(), 1.68), rays, heart);
+      const carol = tagged('hand', pole(wood(), 1.68), rays, heart);
+      add(embroidery(jacket), carol);
       ['#c4141f', '#e0a035', '#1f55b4', '#1f7a3c', '#f1ebe2'].forEach((color, index) => {
         const x = -0.425 + (index - 2) * 0.03;
-        add(
+        carol.add(
           solid(
             surface(4, 30, (u, v) => [
               x + (u - 0.5) * 0.02 + (index - 2) * 0.02 * v,
@@ -221,7 +231,7 @@ export const createStarBearer = (): Outfit<{ sharovary: string }> =>
         );
       });
       for (const [index, angle] of ring(8, (turn) => turn).entries())
-        add(
+        carol.add(
           ball(
             [-0.425 + Math.sin(angle) * 0.222, 1.68 + Math.cos(angle) * 0.222, 0.25],
             0.011,
@@ -230,19 +240,22 @@ export const createStarBearer = (): Outfit<{ sharovary: string }> =>
         );
       // Смушева шапка
       add(
-        fur(
-          64,
-          26,
-          (u, v) => {
-            const angle = u * TURN;
-            const reach = Math.min(1, v * 3.4) ** 0.55;
-            return [
-              Math.sin(angle) * (0.09 + 0.004 * v) * reach,
-              1.86 - 0.02 * reach - Math.max(0, v - 0.28) * 0.155,
-              Math.cos(angle) * (0.109 + 0.004 * v) * reach + 0.002,
-            ];
-          },
-          { color: '#33302f', length: 0.012, repeat: [7, 4], droop: 0 },
+        tagged(
+          'head',
+          fur(
+            64,
+            26,
+            (u, v) => {
+              const angle = u * TURN;
+              const reach = Math.min(1, v * 3.4) ** 0.55;
+              return [
+                Math.sin(angle) * (0.09 + 0.004 * v) * reach,
+                1.86 - 0.02 * reach - Math.max(0, v - 0.28) * 0.155,
+                Math.cos(angle) * (0.109 + 0.004 * v) * reach + 0.002,
+              ];
+            },
+            { color: '#33302f', length: 0.012, repeat: [7, 4], droop: 0 },
+          ),
         ),
       );
     },

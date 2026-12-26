@@ -1,7 +1,6 @@
 import {
   CanvasTexture,
   DoubleSide,
-  Group,
   MeshPhysicalMaterial,
   MeshStandardMaterial,
   RepeatWrapping,
@@ -13,7 +12,7 @@ import { button, leather, skirt } from '../garments';
 import { CROWNS, type CrownColor } from '../looks';
 import { armPath, blouseSleeve, createMannequin, skull, sleeve, torso } from '../mannequin';
 import { canvas } from '../materials';
-import type { Outfit } from '../outfit';
+import { tagged, type Outfit } from '../outfit';
 import { cord, ring, solid, surface } from '../shapes';
 import { hand, shell, shoes } from '../tailoring';
 
@@ -260,7 +259,7 @@ export function createFlapper(): Outfit<FlapperLook> {
     envMapIntensity: 0.7,
     side: DoubleSide,
   });
-  const crown = new Group();
+  const crown = tagged('head');
   crown.add(
     solid(
       surface(90, 8, (u, v) => line(u * TURN, 0.014 - v * 0.028)),

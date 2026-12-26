@@ -3,8 +3,8 @@ import { WINTER_METALS } from '../looks';
 import { skull, torso } from '../mannequin';
 import { fur, furRing } from '../fur';
 import { goldMetal, leather, sash } from '../garments';
-import type { Outfit } from '../outfit';
-import { ball, beard, cap, cuff, felt, furCollar, glossy, halo, star, striped, wings } from '../props';
+import { tagged, type Outfit } from '../outfit';
+import { ball, beard, cap, cuff, felt, furCollar, glossy, halo, star, striped, wings, wristCuff } from '../props';
 import { cord, ring, solid, surface } from '../shapes';
 import { jacket } from '../tailoring';
 import type { Vec } from '../cloth';
@@ -33,13 +33,16 @@ export function createStarlet(): Outfit<{ dress: keyof typeof WINTER_METALS }> {
       chest.position.set(...torso(0, 1.235, 0.012));
       add(
         big,
-        small,
         chest,
-        cord(
-          ring(60, (angle) => skull(angle, 1.755 + 0.004 * Math.cos(angle), 0.004)),
-          0.005,
-          shine,
-          true,
+        tagged(
+          'fur-head',
+          small,
+          cord(
+            ring(60, (angle) => skull(angle, 1.755 + 0.004 * Math.cos(angle), 0.004)),
+            0.005,
+            shine,
+            true,
+          ),
         ),
       );
       onPaint(({ dress }) => shine.color.set(WINTER_METALS[dress].metal));
@@ -58,7 +61,7 @@ export function createAngel(): Outfit<object> {
       envMapIntensity: 0.6,
       side: DoubleSide,
     });
-    add(wings(feathers), halo(), sash(jacket, 1.085, 1.045, gold, 0.014));
+    add(tagged('shoulders', wings(feathers)), tagged('head', halo()), sash(jacket, 1.085, 1.045, gold, 0.014));
     for (const v of [1.468])
       add(
         cord(
@@ -98,8 +101,8 @@ export function createSanta(): Outfit<{ beard: string }> {
         ] as const
       ).map(([angle, y]) => jacket(angle, y, 0.036));
       add(
-        whiskers,
-        cap(felt('#a30d17'), { trim: TRIM, end: 'pom' }),
+        tagged('face', whiskers),
+        tagged('head', cap(felt('#a30d17'), { trim: TRIM, end: 'pom' })),
         furRing((angle) => jacket(angle, 0.872, 0.012), 0.032, { color: TRIM, length: 0.018, repeat: [12, 1] }, 80),
         furCollar(TRIM, jacket, 1.45, 0.034, 0.018),
         fur(12, 40, (u, v) => jacket((u - 0.5) * 0.3, 1.43 - v * 0.55, 0.014), { color: TRIM, length: 0.015, repeat: [1, 6] }),
@@ -107,7 +110,7 @@ export function createSanta(): Outfit<{ beard: string }> {
       );
       for (let index = 0; index < 4; index += 1) add(cord([buckle[index]!, buckle[(index + 1) % 4]!], 0.0062, gold));
       for (const side of [1, -1]) {
-        add(cuff(side * 0.281, 0.955, 0.052, 0.046, 0.022, TRIM, 0.015));
+        add(wristCuff(side, [0.281, 0.955, 0.052], 0.046, 0.022, TRIM, 0.015));
         add(cuff(side * 0.108, 0.44, 0.005, 0.082, 0.024, TRIM, 0.016));
       }
     },
@@ -129,8 +132,9 @@ export function createHelper(): Outfit<{ suit: string; hat: string }> {
       const gold = goldMetal();
       const teeth = 9;
       const zigzag = (angle: number) => Math.abs((((angle / TURN) * teeth) % 1) * 2 - 1);
+      const topped = tagged('head', cap(hat, { trim: TRIM, end: 'bell' }));
       add(
-        cap(hat, { trim: TRIM, end: 'bell' }),
+        topped,
         sash(jacket, 1.082, 1.03, leather('#1a0f0b'), 0.018),
         // Зубці коміра й подолу
         solid(
@@ -184,7 +188,7 @@ export function createHelper(): Outfit<{ suit: string; hat: string }> {
           felt('#e2ab86'),
         );
         ear.position.set(side * 0.07, 1.665, 0.012);
-        add(ear);
+        topped.add(ear);
       }
       onPaint(({ suit, hat: color }) => {
         const isGreen = suit === 'зелений';
@@ -240,21 +244,24 @@ export function createFirTree(): Outfit<{ star: keyof typeof WINTER_METALS }> {
         for (let index = 0; index < count; index += 1)
           add(ball(at(((index + 0.5) / count) * TURN, 0.93, 0.03), 0.024, balls[(index + tier) % balls.length]!));
       }
-      // Верхівка
-      add(
-        fur(
-          56,
-          26,
-          (u, v) => {
-            const reach = 0.02 + 0.095 * v ** 0.8;
-            return [Math.sin(u * TURN) * reach, 1.93 - v * 0.215, Math.cos(u * TURN) * reach * 1.17 + 0.002];
-          },
-          { color: '#1d6a35', length: 0.028, droop: 0.8, repeat: [5, 3] },
-        ),
-      );
       const top = star(0.075, shine);
       top.position.set(0, 1.985, 0.01);
-      add(top);
+      // Верхівка
+      add(
+        tagged(
+          'head',
+          fur(
+            56,
+            26,
+            (u, v) => {
+              const reach = 0.02 + 0.095 * v ** 0.8;
+              return [Math.sin(u * TURN) * reach, 1.93 - v * 0.215, Math.cos(u * TURN) * reach * 1.17 + 0.002];
+            },
+            { color: '#1d6a35', length: 0.028, droop: 0.8, repeat: [5, 3] },
+          ),
+          top,
+        ),
+      );
       onPaint(({ star: color }) => shine.color.set(WINTER_METALS[color].metal));
     },
   );

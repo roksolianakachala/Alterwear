@@ -1,25 +1,12 @@
 import { DoubleSide, MeshPhysicalMaterial, SphereGeometry } from 'three';
 import type { Ellipsoid } from '../cloth';
-import {
-  band,
-  boots,
-  button,
-  createPointedHat,
-  fist,
-  goldMetal,
-  hangingSleeve,
-  leather,
-  raggedHem,
-  raisedArm,
-  skirt,
-  staff,
-} from '../garments';
+import { band, boots, button, createPointedHat, goldMetal, hangingSleeve, leather, raggedHem, skirt, staff } from '../garments';
 import { CLOTHS, FELTS, type FeltColor } from '../looks';
-import { armPath, createMannequin, sleeve, torso } from '../mannequin';
+import { armPath, createMannequin, raisedArm, sleeve, torso } from '../mannequin';
 import { createLace, createVelvet } from '../materials';
-import type { Outfit } from '../outfit';
+import { tagged, type Outfit } from '../outfit';
 import { cord, ring, solid, surface } from '../shapes';
-import { hand } from '../tailoring';
+import { fist, hand } from '../tailoring';
 
 const TURN = Math.PI * 2;
 const WAIST = 1.075;
@@ -181,7 +168,7 @@ export function createMidnightWitch(): Outfit<WitchLook> {
 
   const { hat, paint: paintHat } = createPointedHat();
   const wand = staff(-1);
-  wearer.add(hat, wand);
+  wearer.add(tagged('head', hat), tagged('hand', wand));
 
   const purple = CLOTHS.фіолетовий;
   for (const velvet of [plain, tattered, trailing]) velvet.paint(purple);

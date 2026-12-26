@@ -33,6 +33,42 @@ export function cutting<T>(audience: Audience, create: () => T): T {
   }
 }
 
+/** Поза образу з речей різних костюмів: руки мають узяти те, чого костюм не передбачав. */
+export type Arms = { isRaised: boolean; left: number; right: number };
+let arms: Arms | undefined;
+
+export function posing<T>(next: Arms, create: () => T): T {
+  arms = next;
+  try {
+    return create();
+  } finally {
+    arms = undefined;
+  }
+}
+/** Поза, яку задав конструктор. Порожньо, коли костюм стоїть у власній. */
+export const givenPose = () => arms;
+
+/** Рука, відведена вбік, щоб тримати посох. */
+export const raisedArm = (side: number): CatmullRomCurve3 =>
+  arms && !arms.isRaised
+    ? armPath(side)
+    : new CatmullRomCurve3([
+        new Vector3(side * 0.13, 1.35, -0.012),
+        new Vector3(side * 0.2, 1.31, -0.01),
+        new Vector3(side * 0.275, 1.21, 0.0),
+        new Vector3(side * 0.345, 1.13, 0.08),
+        new Vector3(side * 0.405, 1.12, 0.19),
+      ]);
+
+/** Опущена рука в заданій позі: піднята або трохи відведена від широкого вбрання. */
+export function posed(side: number, arm: CatmullRomCurve3): CatmullRomCurve3 {
+  if (!arms) return arm;
+  if (side < 0 && arms.isRaised) return raisedArm(side);
+  const reach = side > 0 ? arms.left : arms.right;
+  arm.points.forEach((point, index) => (point.x += (side * reach * Math.max(0, index - 1)) / 3));
+  return arm;
+}
+
 /** Точка на тілі. Кут 0 дивиться на глядача. grow відсуває точку від тіла, у метрах. */
 export function torso(angle: number, y: number, grow = 0, bustSize = 1): Vec {
   const [adultWidth = 0, adultDepth = 0, shift = 0] = trunk(y);
@@ -72,14 +108,17 @@ export function skull(angle: number, y: number, grow = 0): Vec {
 }
 
 /** Рука від плеча до зап'ястка. side 1 це правий бік кадру. */
-export const armPath = (side: number, wrist: Vec = [0.31, 0.97, 0.11]) =>
-  new CatmullRomCurve3([
-    new Vector3(side * 0.13, 1.375, -0.012),
-    new Vector3(side * 0.185, 1.32, -0.012),
-    new Vector3(side * 0.225, 1.2, -0.012),
-    new Vector3(side * 0.262, 1.1, 0.012),
-    new Vector3(side * wrist[0], wrist[1], wrist[2]),
-  ]);
+export const armPath = (side: number, wrist: Vec = [0.31, 0.97, 0.11]): CatmullRomCurve3 =>
+  posed(
+    side,
+    new CatmullRomCurve3([
+      new Vector3(side * 0.13, 1.375, -0.012),
+      new Vector3(side * 0.185, 1.32, -0.012),
+      new Vector3(side * 0.225, 1.2, -0.012),
+      new Vector3(side * 0.262, 1.1, 0.012),
+      new Vector3(side * wrist[0], wrist[1], wrist[2]),
+    ]),
+  );
 
 /** Трубка вздовж руки. radius залежить від кута й відстані від плеча. */
 export function sleeve(

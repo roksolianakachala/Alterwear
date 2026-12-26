@@ -4,7 +4,7 @@ import { boots, button, createCape, goldMetal, leather, sabre, skirt } from '../
 import { CLOAKS, CLOTHS, type CloakColor } from '../looks';
 import { createMannequin, sleeve } from '../mannequin';
 import { canvas, createVelvet, GOLD } from '../materials';
-import type { Outfit } from '../outfit';
+import { tagged, type Outfit } from '../outfit';
 import { cord, ring, solid, surface } from '../shapes';
 import { hand, jacket, jacketArm, trousers } from '../tailoring';
 
@@ -161,7 +161,9 @@ export function createKnight(): Outfit<KnightLook> {
     const y = HOOD_TOP - v * (HOOD_TOP - HOOD_LOW);
     return hoodAt(angle, y, grow);
   };
-  wearer.add(
+  const coifed = tagged('head');
+  wearer.add(coifed);
+  coifed.add(
     solid(
       surface(120, 80, (u, v) => coif(u * TURN - Math.PI, v)),
       hoodMail,
@@ -171,7 +173,7 @@ export function createKnight(): Outfit<KnightLook> {
     const angle = ((62 * Math.sin(turn)) / 512) * TURN;
     return coif(angle, (254 - 172 * Math.cos(turn)) / 512, 0.0135);
   });
-  wearer.add(cord(rim, 0.0045, strap, true));
+  coifed.add(cord(rim, 0.0045, strap, true));
   const mantle = (angle: number, v: number): Vec => {
     const y = 1.56 - 0.2 * v ** 1.1 - 0.05 * v * Math.max(0, Math.cos(angle)) ** 2;
     const blend = Math.min(1, v * 2.4) ** 1.3;
@@ -179,7 +181,7 @@ export function createKnight(): Outfit<KnightLook> {
     const [x, , z] = jacket(angle, Math.max(1.35, 1.475 - 0.13 * v), 0.018 + 0.012 * v);
     return [nx + (x - nx) * blend, y, nz + (z - nz) * blend];
   };
-  wearer.add(
+  coifed.add(
     solid(
       surface(150, 40, (u, v) => mantle(u * TURN, v)),
       mantleMail,
@@ -263,7 +265,7 @@ export function createKnight(): Outfit<KnightLook> {
   const wool = createMail(6, 12);
   wearer.add(trousers(wool, 0.3), boots(leather('#22130b'), { top: 0.38, hasCuff: true }));
   const blade = sabre();
-  wearer.add(blade);
+  wearer.add(tagged('belt', blade));
 
   plain.paint(CLOTHS.сірий);
   trimmed.paint(CLOTHS.сірий);
@@ -285,7 +287,7 @@ export function createKnight(): Outfit<KnightLook> {
         materials: [trimmed.outside, trimmed.lining],
         wind: 0.6,
       },
-      { cloth: createCape(), materials: [cloak.outside, cloak.lining], wind: 0.7 },
+      { slot: 'shoulders', cloth: createCape(), materials: [cloak.outside, cloak.lining], wind: 0.7 },
     ],
     wearer,
     paint: (look) => {

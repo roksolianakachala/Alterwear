@@ -159,8 +159,8 @@ export function createHoodedCloak(): Outfit<{ cloak: CloakColor; mask: MaskColor
 
   return {
     fabrics: [
-      { cloth: createCloak(), materials: [cloakVelvet.outside, cloakVelvet.lining], wind: 1 },
-      { cloth: createHood(), materials: [hoodVelvet.outside, hoodVelvet.lining], wind: 1 },
+      { slot: 'shoulders', cloth: createCloak(), materials: [cloakVelvet.outside, cloakVelvet.lining], wind: 1 },
+      { slot: 'hood', cloth: createHood(), materials: [hoodVelvet.outside, hoodVelvet.lining], wind: 1 },
     ],
     wearer,
     paint: ({ cloak, mask: maskColor }) => {

@@ -3,8 +3,8 @@ import type { Vec } from '../cloth';
 import { goldMetal, leather, sabre } from '../garments';
 import { skull, torso } from '../mannequin';
 import { createLace } from '../materials';
-import type { Outfit } from '../outfit';
-import { ball, basket, beastHood, beastTail, blade, bow, cap, cuff, felt, glossy, printed, striped } from '../props';
+import { tagged, type Outfit } from '../outfit';
+import { ball, basket, beastHood, beastTail, blade, bow, cap, felt, glossy, printed, striped, wristCuff } from '../props';
 import { cord, ring, solid, surface } from '../shapes';
 import { jacket, type Shell } from '../tailoring';
 import { ensemble } from './ensemble';
@@ -43,7 +43,7 @@ export const createMalvina = (): Outfit<{ dress: string }> =>
       waist.rotation.y = Math.PI;
       const chest = bow(ribbon, 0.052);
       chest.position.set(...torso(0, 1.335, 0.014));
-      add(top, waist, chest, ruff(torso, 1.44, 0.075));
+      add(tagged('head', top), waist, chest, ruff(torso, 1.44, 0.075));
       // Рюші на панталонах
       for (const side of [1, -1])
         for (const y of [0.47, 0.5])
@@ -76,7 +76,7 @@ export const createBuratino = (): Outfit<{ key: string }> =>
       const gold = goldMetal();
       const [, y, z] = skull(0, 1.662, 0);
       add(
-        cap(striped('#c4141f', '#f1ebe2', 6), { end: 'pom', trim: undefined, tall: 1.1 }),
+        tagged('head', cap(striped('#c4141f', '#f1ebe2', 6), { end: 'pom', trim: undefined, tall: 1.1 })),
         solid(
           surface(28, 40, (u, v) => {
             const angle = u * TURN;
@@ -99,7 +99,7 @@ export const createBuratino = (): Outfit<{ key: string }> =>
       // Золотий ключик у руці
       const [kx, kz] = [-0.425, 0.235];
       const key = new Group();
-      add(key);
+      add(tagged('hand', key));
       onPaint(({ key: choice }) => (key.visible = choice !== 'немає'));
       key.add(
         cord(
@@ -204,7 +204,7 @@ export const createRedHood = (): Outfit<{ basket: string }> =>
     { legs: felt('#efe6d8'), reach: 0.13 },
     ({ add, onPaint }) => {
       const hamper = basket(pies, 0.13);
-      add(hamper);
+      add(tagged('hand', hamper));
       onPaint(({ basket: choice }) => (hamper.visible = choice !== 'немає'));
     },
   );
@@ -252,20 +252,23 @@ export const createPussInBoots = (): Outfit<{ cloak: string; hat: string; sabre:
       const plume = felt('#f6f1ea');
       const sword = sabre(leather('#1a0f0b'));
       add(
-        beastHood({
-          color: ginger,
-          light: cream,
-          ears: 'pointed',
-          inner: '#a85f22',
-          nose: '#c4606e',
-          face: 'low',
-          muzzle: [0.03, 0.02, 0.02],
-          hasWhiskers: true,
-        }),
+        tagged(
+          'fur-head',
+          beastHood({
+            color: ginger,
+            light: cream,
+            ears: 'pointed',
+            inner: '#a85f22',
+            nose: '#c4606e',
+            face: 'low',
+            muzzle: [0.03, 0.02, 0.02],
+            hasWhiskers: true,
+          }),
+        ),
         beastTail('thin', ginger, cream),
-        sword,
+        tagged('belt', sword),
       );
-      for (const side of [1, -1]) add(cuff(side * 0.281, 0.957, 0.052, 0.036, 0.016, cream, 0.012));
+      for (const side of [1, -1]) add(wristCuff(side, [0.281, 0.957, 0.052], 0.036, 0.016, cream, 0.012));
       // Капелюх сидить між вухами, криси загнуті з одного боку
       const hat = new Group();
       hat.add(
@@ -299,7 +302,7 @@ export const createPussInBoots = (): Outfit<{ cloak: string; hat: string; sabre:
       hat.add(feather);
       hat.position.set(0, 1.828, 0.004);
       hat.rotation.set(-0.08, 0, -0.1);
-      add(hat);
+      add(tagged('head', hat));
       onPaint(({ hat: color, sabre: choice }) => {
         brim.color.set(color === 'чорний' ? '#17151a' : '#4a2c18');
         sword.visible = choice !== 'немає';

@@ -10,32 +10,17 @@ import {
   type Material,
 } from 'three';
 import { styleOf, type Fabric as FabricName, type Garment, colorHex as sharedHex } from '@alterwear/shared';
-import type { Ellipsoid, Vec } from '../cloth';
-import {
-  boots,
-  button,
-  CAPE_SPREAD,
-  capeLine,
-  createCape,
-  createPointedHat,
-  fist,
-  goldMetal,
-  leather,
-  raisedArm,
-  sabre,
-  sash,
-  sashEnd,
-  skirt,
-  staff,
-} from '../garments';
-import { armPath, blouseSleeve, createMannequin, sleeve, torso } from '../mannequin';
+import type { Ellipsoid } from '../cloth';
+import { boots, button, capeLine, createPointedHat, goldMetal, leather, sabre, sash, sashEnd, skirt, staff } from '../garments';
+import { armPath, blouseSleeve, createMannequin, givenPose, raisedArm, sleeve, torso } from '../mannequin';
 import { createBrocade, createLace, pileTexture } from '../materials';
-import type { Fabric, Outfit } from '../outfit';
+import { tagged, type Fabric, type Outfit } from '../outfit';
 import { cord, ring, solid, surface } from '../shapes';
-import { baggy, hand, jacket, jacketArm, shoes, trousers, type Shell } from '../tailoring';
+import { baggy, fist, hand, jacket, jacketArm, shoes, trousers, type Shell } from '../tailoring';
 import { createWig } from '../wig';
 import { createDiadem, elfLine } from './forest-elf';
-import { createHood, createMask } from './hooded-cloak';
+import { drape } from './drape';
+import { createMask } from './hooded-cloak';
 import { createTricorn } from './pirate-captain';
 import { corset, createCrown } from './royal-gown';
 
@@ -143,8 +128,11 @@ export type CustomOptions = {
 /** Манекен, одягнений у вибрані речі. Те, чого під іншими речами не видно, не малюємо. */
 export function createCustom(
   parts: Wear[],
-  { legs, arms: plush, reach = 0, isHolding: holds = false }: CustomOptions = {},
+  { legs, arms: plush, reach: ownReach = 0, isHolding: holds = false }: CustomOptions = {},
 ): Outfit<CustomLook> {
+  const pose = givenPose();
+  // У заданій позі руки вже відведено.
+  const reach = pose ? 0 : ownReach;
   const wearer = new Group();
   const fabrics: Fabric[] = [];
   const paints: ((color: string) => void)[] = parts.map(() => () => {});
@@ -198,7 +186,7 @@ export function createCustom(
   const skin = gloves ? register(gloves.index, polished(leather('#000000'))) : lacquer;
   const arms = new Map<number, CatmullRomCurve3>();
   for (const side of [1, -1]) {
-    const isHolding = (holds || Boolean(rod)) && side < 0;
+    const isHolding = (pose ? pose.isRaised : holds || Boolean(rod)) && side < 0;
     const arm = isHolding
       ? raisedArm(side)
       : coat || (shirt && !isFitted)
@@ -238,7 +226,9 @@ export function createCustom(
             const y = 0.95 - v * 0.89;
             const thigh = 0.034 + 0.056 * (1 - v) ** 1.4;
             const calf = 0.012 * Math.exp(-(((y - 0.32) / 0.1) ** 2));
-            const reach = legwear ? Math.min(0.06, thigh + calf) : thigh + calf;
+            // Угорі нога заокруглюється всередину стегон, щоб краю не було видно.
+            const round = Math.sqrt(1 - Math.max(0, 1 - v / 0.1) ** 2);
+            const reach = (legwear ? Math.min(0.06, thigh + calf) : thigh + calf) * round;
             return [side * (0.078 + 0.032 * v) + Math.sin(angle) * reach, y, Math.cos(angle) * reach + 0.012 * v - calf * 0.6];
           }),
           legs ?? lacquer,
@@ -251,7 +241,12 @@ export function createCustom(
     const top: Shell = isFitted
       ? (angle, y, grow = 0) => figure(angle, y, grow + 0.004)
       : (angle, y, grow = 0) => jacket(angle, y, grow - 0.014);
-    wearer.add(isWide ? trousers(cloth, 0.27, top, baggy) : trousers(cloth, isShort ? 0.46 : hasBoots ? 0.4 : 0.065, top));
+    wearer.add(
+      tagged(
+        'bottom',
+        isWide ? trousers(cloth, 0.27, top, baggy) : trousers(cloth, isShort ? 0.46 : hasBoots ? 0.4 : 0.065, top),
+      ),
+    );
     if (!coat && !lower)
       wearer.add(
         solid(
@@ -262,10 +257,11 @@ export function createCustom(
   }
   if (footwear) {
     const hide = register(footwear.index, polished(leather('#000000')));
-    if (!hasBoots) wearer.add(shoes(hide));
-    else if (footwear.style === 'curled') wearer.add(boots(hide, { top: 0.31, curl: 0.11 }));
-    else wearer.add(boots(hide, { top: 0.45, hasCuff: true }));
-  } else wearer.add(shoes(lacquer));
+    const pair = !hasBoots
+      ? shoes(hide)
+      : boots(hide, footwear.style === 'curled' ? { top: 0.31, curl: 0.11 } : { top: 0.45, hasCuff: true });
+    wearer.add(tagged('bottom', pair));
+  } else wearer.add(tagged('bottom', shoes(lacquer)));
 
   // Спідниця окремо або низ сукні
   if (lower) {
@@ -554,6 +550,8 @@ export function createCustom(
 
   const necklace = accessory('necklace');
   if (necklace) {
+    const beads = tagged('head');
+    wearer.add(beads);
     const pearl = register(
       necklace.index,
       polished(new MeshPhysicalMaterial({ roughness: 0.22, clearcoat: 0.8, envMapIntensity: 1.2 })),
@@ -569,7 +567,7 @@ export function createCustom(
         const turn = Math.asin(Math.max(-1, Math.min(1, x / outer(Math.PI / 2, y, 0.01)[0])));
         const bead = solid(new SphereGeometry(0.0062, 14, 10), pearl);
         bead.position.set(...outer(Math.cos(angle) < -0.2 ? Math.PI - turn : turn, y, 0.012));
-        wearer.add(bead);
+        beads.add(bead);
       });
   }
 
@@ -605,37 +603,9 @@ export function createCustom(
           : coat?.style === 'robe'
             ? { center: [0, 0.05, -0.02], radius: [0.44, 1.0, 0.42] }
             : undefined;
-    fabrics.push({ cloth: createCape(line, under, under ? 2.2 : 3.5), materials: [cloth], wind: 0.7 });
-    const edge = (index: number) => Math.PI - CAPE_SPREAD + (index / 39) * CAPE_SPREAD * 2;
-    wearer.add(
-      cord(
-        Array.from({ length: 40 }, (_, index) => line(edge(index))),
-        0.011,
-        cloth,
-      ),
-    );
-    const gold = goldMetal();
-    const from = Math.PI - CAPE_SPREAD;
-    for (const side of [1, -1]) {
-      const [x, y, z] = line(side * from);
-      wearer.add(button([x, y, z + 0.008], 0.016, gold, 0.6));
-    }
-    wearer.add(
-      cord(
-        Array.from({ length: 13 }, (_, index): Vec => {
-          const t = index / 12;
-          const [x, y, z] = line((t - 0.5) * 2 * from);
-          return outer(Math.atan2(x, z), y - 0.035 * Math.sin(t * Math.PI), 0.016);
-        }),
-        0.0032,
-        gold,
-      ),
-    );
-    if (isHooded) {
-      fabrics.push({ cloth: createHood(), materials: [cloth], wind: 0.8 });
-      const seam = Array.from({ length: 48 }, (_, index) => torso(0.42 + (index / 47) * (TURN - 0.84), 1.45, 0.02));
-      wearer.add(cord(seam, 0.018, cloth));
-    }
+    const cape = drape({ line, under, outer, materials: [cloth], isHooded });
+    fabrics.push(...cape.fabrics);
+    wearer.add(cape.trim);
   }
 
   if (wig) {
@@ -645,7 +615,7 @@ export function createCustom(
       hasHood: isHooded,
       hasCloak: Boolean(cloak),
     });
-    wearer.add(hair);
+    wearer.add(tagged('head', hair));
     // Світле волосся лишаємо світлим: темна тканина йому не заважає.
     paints[wig.index] = (color) => paint(new Color(colorHex(color)).multiplyScalar(0.62), pale(color));
   }
@@ -657,13 +627,13 @@ export function createCustom(
           ? (({ crown, paint: dye }) => ({ item: crown, paint: dye }))(createCrown())
           : (({ diadem, paint: dye }) => ({ item: diadem, paint: dye }))(createDiadem());
       paints[index] = (color) => paint(metalColor(color));
-      wearer.add(item);
+      wearer.add(tagged('head', item));
       if (isHooded && style === 'crown') overHood(item);
       else if (wig) overHair(item);
     } else {
       const { hat, paint } = style === 'pointed' ? createPointedHat() : createTricorn();
       paints[index] = (color) => paint({ felt: `#${deep(color).getHexString()}`, sheen: `#${pale(color).getHexString()}` });
-      wearer.add(hat);
+      wearer.add(tagged('head', hat));
       if (isHooded) overHood(hat);
       else if (wig) overHair(hat);
     }
