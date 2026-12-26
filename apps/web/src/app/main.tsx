@@ -20,6 +20,8 @@ import { ConstructorPage } from '@/pages/constructor-page';
 import { ContactsPage } from '@/pages/contacts-page';
 import { CostumePage } from '@/pages/costume-page';
 import { ErrorPage } from '@/pages/error-page';
+import { FamilyBookingPage } from '@/pages/family-booking-page';
+import { FamilyPage } from '@/pages/family-page';
 import { FavoritesPage } from '@/pages/favorites-page';
 import { HomePage } from '@/pages/home-page';
 import { LoginPage } from '@/pages/login-page';
@@ -70,6 +72,7 @@ const router = createBrowserRouter([
       { path: 'costumes/:id', element: <CostumePage /> },
       { path: 'matching', element: <MatchingPage /> },
       { path: 'constructor', element: <ConstructorPage /> },
+      { path: 'family', element: <FamilyPage /> },
       { path: 'tailoring', element: <TailoringPage /> },
       { path: 'login', element: <LoginPage /> },
       { path: 'contacts', element: <ContactsPage /> },
@@ -91,6 +94,7 @@ const router = createBrowserRouter([
             ],
           },
           { path: 'bookings/:id', element: <BookingPage /> },
+          { path: 'bookings/family/:id', element: <FamilyBookingPage /> },
           { path: 'orders/:id', element: <OrderPage /> },
           {
             path: 'manager',

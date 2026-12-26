@@ -101,6 +101,11 @@ function BookingRow({ booking }: { booking: ManagerBooking }) {
           №{id} · {costume.title}
         </Link>
         <p className="truncate text-muted">{customer.fullName ?? customer.email}</p>
+        {booking.family && (
+          <p className="text-muted">
+            Родина «{booking.family.title}», {plural(booking.family.bookings.length, 'костюм', 'костюми', 'костюмів')}
+          </p>
+        )}
         {notes.map((note) => (
           <p key={String(note)} className="font-semibold text-accent">
             {note}

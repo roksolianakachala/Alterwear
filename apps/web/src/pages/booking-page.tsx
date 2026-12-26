@@ -109,7 +109,22 @@ export function BookingPage() {
         <StatusBadge status={booking.status} />
       </div>
 
-      {booking.holdSecondsLeft !== null && (
+      {booking.family && (
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-line p-4">
+          <p>
+            {booking.status === 'hold'
+              ? 'Це частина сімейного замовлення. Підтвердити його можна для всіх разом.'
+              : 'Це частина сімейного замовлення.'}
+          </p>
+          <Link
+            to={`/bookings/family/${booking.family.id}`}
+            className={buttonClass(booking.status === 'hold' ? 'primary' : 'secondary')}
+          >
+            Уся родина
+          </Link>
+        </div>
+      )}
+      {booking.holdSecondsLeft !== null && !booking.family && (
         <section className="mt-6 flex flex-wrap items-center justify-between gap-5 panel border border-accent/50 p-6 sm:p-8">
           <div>
             <p className="text-muted">Комплект тримаємо для вас ще</p>

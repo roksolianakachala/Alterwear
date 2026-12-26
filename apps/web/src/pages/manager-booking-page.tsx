@@ -123,6 +123,25 @@ export function ManagerBookingPage() {
             </Link>
           )}
         </Fact>
+        {booking.family && (
+          <Fact label="Сімейне замовлення">
+            {booking.family.title}
+            {booking.family.bookings
+              .filter(({ id }) => id !== booking.id)
+              .map((other) => (
+                <Link
+                  key={other.id}
+                  to={`/manager/bookings/${other.id}`}
+                  className="flex flex-wrap items-center gap-x-3 py-1 text-base"
+                >
+                  <span className="underline">
+                    №{other.id} {other.title}
+                  </span>
+                  <StatusBadge status={other.status} />
+                </Link>
+              ))}
+          </Fact>
+        )}
         <Fact label="Строк">
           {formatPeriod(startDate, endDate)}
           {booking.size && `, розмір ${booking.size}`}
