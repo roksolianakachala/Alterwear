@@ -6,7 +6,7 @@ import { DB } from '../../../db/database.module.js';
 import { auditDecision } from '../../admin/audit.js';
 import { raiseException, resolveExceptions } from '../../automation/exceptions.js';
 import { replaceAutomatically } from '../../compatibility/replacements.js';
-import { itemIsOverdue } from '../../inventory/infrastructure/availability.sql.js';
+import { audienceOfType, itemIsOverdue } from '../../inventory/infrastructure/availability.sql.js';
 import { loadConflictReasons } from '../../inventory/infrastructure/kit-candidates.js';
 import { PostgresInventory } from '../../inventory/infrastructure/postgres-inventory.js';
 import { rentDue } from '../../rental/payments.js';
@@ -76,6 +76,10 @@ export const bookingColumns = sql`
     where m.costume_id = c.id and m.kind = 'photo'
     order by m.position, m.id limit 1
   )) as "costume",
+  coalesce(c.audience, (
+    select (${audienceOfType(sql`i.component_type_id`)}) from inventory_allocations a join inventory_items i on i.id = a.inventory_item_id
+    where a.booking_id = b.id order by i.component_type_id limit 1
+  ), 'adult') as "audience",
   b.size as "size",
   to_char(b.start_date, 'YYYY-MM-DD') as "startDate",
   to_char(b.end_date, 'YYYY-MM-DD') as "endDate",
@@ -92,7 +96,7 @@ export const bookingColumns = sql`
   end as "holdSecondsLeft",
   (
     select coalesce(json_agg(json_build_object(
-      ${itemFields(sql`i`)}, 'dailyPrice', a.daily_price, 'deposit', a.deposit
+      ${itemFields(sql`i`)}, 'componentId', i.component_type_id, 'dailyPrice', a.daily_price, 'deposit', a.deposit
     ) order by i.component_type_id), '[]')
     from inventory_allocations a join inventory_items i on i.id = a.inventory_item_id
     where a.booking_id = b.id

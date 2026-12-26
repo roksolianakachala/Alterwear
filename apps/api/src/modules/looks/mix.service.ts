@@ -44,7 +44,7 @@ export class MixService {
     const { rows } = await this.db.execute<Wardrobe[number]>(sql`
       select ct.id::int as "componentId", ct.slug as "slug", ct.name as "name", ct.slot as "slot",
         (
-          select json_agg(json_build_object('id', c.id, 'title', c.title, 'imageUrl', (
+          select json_agg(json_build_object('id', c.id, 'title', c.title, 'isRequired', r.is_required, 'imageUrl', (
             select m.url from media_assets m where m.costume_id = c.id and m.kind = 'photo' order by m.position, m.id limit 1
           )) order by r.is_required desc, c.id)
           from kit_requirements r join costumes c on c.id = r.costume_id

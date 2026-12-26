@@ -57,7 +57,7 @@ export const wardrobeSchema = z.array(
     name: z.string(),
     slot: z.enum(SLOT_NAMES),
     /** З яких костюмів ця річ. Спершу той, де вона обов'язкова. */
-    costumes: z.array(z.object({ id: z.number().int(), title: z.string(), imageUrl: z.string().nullable() })),
+    costumes: z.array(z.object({ id: z.number().int(), title: z.string(), imageUrl: z.string().nullable(), isRequired: z.boolean() })),
     options: z.array(z.object({ color: z.string(), size: itemSize, dailyPrice: z.number().int(), deposit: z.number().int() })),
   }),
 );

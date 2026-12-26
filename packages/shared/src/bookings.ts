@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { clientRequestSchema } from './client-requests.js';
 import { optionalText } from './input.js';
 import { ownReviewSchema } from './reviews.js';
-import { rentalDays, LONGEST_RENTAL_DAYS, SIZES } from './catalog.js';
+import { AUDIENCES, rentalDays, LONGEST_RENTAL_DAYS, SIZES } from './catalog.js';
 import type { RentalRules } from './rules.js';
 
 export const BOOKING_STATUSES = [
@@ -115,6 +115,8 @@ export const replacementSchema = z.object({
 
 /** Річ броні. У власному образі кожна має ціну за добу й заставу, з якими погодився клієнт. */
 export const bookedItemSchema = kitItemSchema.extend({
+  /** Вид речі: за ним власний образ відкривають у конструкторі знову. */
+  componentId: z.number().int(),
   dailyPrice: z.number().int().nullable(),
   deposit: z.number().int().nullable(),
 });
@@ -135,6 +137,8 @@ export const bookingSchema = z.object({
   status: z.enum(BOOKING_STATUSES),
   /** id: null, якщо це власний образ із речей різних костюмів. */
   costume: z.object({ id: z.number().int().nullable(), title: z.string(), imageUrl: z.string().nullable() }),
+  /** Для кого речі: дорослий і дитячий гардероби різні. */
+  audience: z.enum(AUDIENCES),
   /** null: речі підібрано за мірками, і розміри в них різні. */
   size: z.enum(SIZES).nullable(),
   startDate: z.string(),
@@ -176,5 +180,6 @@ export type Quote = z.infer<typeof quoteSchema>;
 export type KitItem = z.infer<typeof kitItemSchema>;
 export type Replacement = z.infer<typeof replacementSchema>;
 export type Settlement = z.infer<typeof settlementSchema>;
+export type BookedItem = z.infer<typeof bookedItemSchema>;
 export type Booking = z.infer<typeof bookingSchema>;
 export type BookingStatusChange = z.infer<typeof bookingStatusChangeSchema>;
