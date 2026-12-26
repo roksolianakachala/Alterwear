@@ -149,7 +149,7 @@ export function CostumePage() {
                 )}
                 className={`mt-4 ${buttonClass('secondary')}`}
               >
-                Відкрити в конструкторі
+                Скласти образ із цим костюмом
               </Link>
               <SaveLook key={JSON.stringify(choices)} title={costume.title} look={{ costumeId: costume.id, size, choices }} />
             </section>

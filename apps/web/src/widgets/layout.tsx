@@ -103,10 +103,10 @@ export function Layout() {
               Підбір
             </NavLink>
             <NavLink to="/constructor" className={linkClass}>
-              Конструктор
+              Скласти образ
             </NavLink>
             <NavLink to="/tailoring" className={linkClass}>
-              Свій костюм
+              Пошити на замовлення
             </NavLink>
             <AccountLinks />
             <LanguageSwitch className={`${linkClass} xl:px-2.5`} />

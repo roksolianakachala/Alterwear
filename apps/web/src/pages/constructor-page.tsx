@@ -23,7 +23,7 @@ const MixModel = lazy(() => import('@/widgets/showroom/mix-model'));
 const modelClass = 'aspect-5/6 max-h-[70svh] w-full';
 
 export function ConstructorPage() {
-  usePageTitle('Конструктор образів');
+  usePageTitle('Скласти образ');
   const { search } = useLocation();
   const mix = useMix();
   const { audience, wardrobe, chosen, missing } = mix;
@@ -38,10 +38,9 @@ export function ConstructorPage() {
 
   return (
     <div className="mt-6">
-      <h1 className="text-5xl sm:text-6xl">Конструктор образів</h1>
+      <h1 className="text-5xl sm:text-6xl">Скласти образ</h1>
       <p className="mt-3 mb-8 max-w-2xl text-lg text-muted">
-        Складіть образ, якого немає в каталозі: камзол пірата, корона королеви й плащ доміно. Кожна річ має свою ціну, а ми
-        перевіримо, щоб усі були вільні разом.
+        Поєднайте готові речі з різних костюмів прокату, наприклад камзол пірата й корону королеви, і візьміть їх в оренду разом.
       </p>
       <AudienceChoice legend="Для кого образ" value={audience} onChange={mix.setAudience} />
       {!audience ? (

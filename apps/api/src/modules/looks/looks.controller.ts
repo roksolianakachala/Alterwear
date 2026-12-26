@@ -37,7 +37,7 @@ import { FamiliesService } from './families.service.js';
 import { LooksService } from './looks.service.js';
 import { MixService } from './mix.service.js';
 
-@ApiTags('Конструктор образів')
+@ApiTags('Скласти образ')
 @ApiBearerAuth()
 @Controller()
 export class LooksController {

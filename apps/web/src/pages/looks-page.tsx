@@ -37,11 +37,11 @@ export function LooksPage() {
           title="Збережених образів немає"
           action={
             <Link to="/constructor" className={buttonClass()}>
-              До конструктора
+              Скласти образ
             </Link>
           }
         >
-          Зберіть образ у конструкторі, і він чекатиме тут.
+          Складіть образ і збережіть його, а він чекатиме тут.
         </Message>
       ) : (
         <ul className="divide-y divide-line border-y border-line">

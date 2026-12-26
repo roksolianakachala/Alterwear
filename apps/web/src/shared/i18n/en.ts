@@ -239,9 +239,6 @@ const en: Record<string, string> = {
   'Нічого не знайшлося': 'Nothing found',
 
   // web/pages/constructor-page.tsx
-  'Конструктор образів': 'Outfit builder',
-  'Конструктор не завантажився': 'The builder did not load',
-  'Завантажуємо конструктор': 'Loading the builder',
   'Зараз немає жодного повного комплекту': 'There is no complete set right now',
   'Візьміть костюм за основу й зберіть його по-своєму. Ми одразу скажемо, що пасує, що вільне і скільки це коштує.':
     'Take a costume as a base and put it together your way. We will tell you straight away what matches, what is free and how much it costs.',
@@ -338,9 +335,7 @@ const en: Record<string, string> = {
   // web/pages/looks-page.tsx
   'Мої образи': 'My outfits',
   'Образи не завантажились': 'Outfits did not load',
-  'Зберіть образ у конструкторі, і він чекатиме тут.': 'Put together an outfit in the builder and it will wait for you here.',
   'Збережених образів немає': 'No saved outfits',
-  'До конструктора': 'To the builder',
   '{0}, розмір {1}': '{0}, size {1}',
   Відкрити: 'Open',
 
@@ -700,9 +695,6 @@ const en: Record<string, string> = {
   'налаштуваннях Google': 'your Google settings',
 
   // web/pages/tailoring-page.tsx
-  'Свій костюм': 'Custom costume',
-  'Немає потрібного образу в каталозі? Опишіть його, а ми пошиємо. Ви доплачуєте частину вартості й берете костюм в оренду першими.':
-    'Is the look you need not in the catalogue? Describe it and we will make it. You pay part of the cost and are the first to rent the costume.',
 
   // web/widgets/account-layout.tsx
   Мірки: 'Measurements',
@@ -718,7 +710,6 @@ const en: Record<string, string> = {
   Меню: 'Menu',
   'Головне меню': 'Main menu',
   Підбір: 'Finder',
-  Конструктор: 'Builder',
   'Одяг для вашого другого «я»': 'Clothes for your other self',
 
   // web/widgets/manager-layout.tsx
@@ -2402,10 +2393,7 @@ const en: Record<string, string> = {
   Доплата: 'Extra payment',
   'Поставте позначку, що погоджуєтеся з умовами': 'Tick the box to agree to the terms',
   'Вільний лише {0} колір. {1}': 'Only {0} is free. {1}',
-  'Місце в конструкторі': 'Place in the look builder',
   'Не показувати': 'Do not show',
-  'Складіть образ, якого немає в каталозі: камзол пірата, корона королеви й плащ доміно. Кожна річ має свою ціну, а ми перевіримо, щоб усі були вільні разом.':
-    'Put together a look the catalogue does not have: a pirate coat, a queen’s crown and a domino cloak. Every item has its own price, and we check that all of them are free at the same time.',
   'Для кого образ': 'Who the look is for',
   'Дитячі й дорослі речі мають різні розміри, тому починаємо з цього.':
     'Children’s and adult items come in different sizes, so we start here.',
@@ -2426,7 +2414,6 @@ const en: Record<string, string> = {
   'Додати речі з інших костюмів': 'Add items from other costumes',
   'Візьміть цей комплект за основу й додайте чужий плащ, корону чи посох. Там кожна річ має свою ціну й заставу.':
     'Take this outfit as a base and add another cloak, crown or staff. There every item has its own price and deposit.',
-  'Відкрити в конструкторі': 'Open in the look builder',
   'Власний образ для дитини': 'Own look for a child',
   'Власний образ': 'Own look',
   'Власний образ із речей різних костюмів': 'Own look made of items from different costumes',
@@ -2573,6 +2560,15 @@ const en: Record<string, string> = {
     'Price for four: mum, dad and two children. You can change who is going.',
   'Розміри, кольори й дати виберете в самій темі, для кожного окремо.':
     'You will pick sizes, colours and dates inside the theme, separately for each person.',
+  'Скласти образ': 'Mix a look',
+  'Пошити на замовлення': 'Made to order',
+  'Місце речі в образі': 'Place in a look',
+  'Скласти образ із цим костюмом': 'Mix a look with this costume',
+  'Складіть образ і збережіть його, а він чекатиме тут.': 'Mix a look and save it, and it will wait for you here.',
+  'Поєднайте готові речі з різних костюмів прокату, наприклад камзол пірата й корону королеви, і візьміть їх в оренду разом.':
+    'Combine ready items from different rental costumes, such as a pirate coat and a queen’s crown, and rent them together.',
+  'Опишіть костюм, якого немає в каталозі: ми його пошиємо, а ви доплатите частину вартості й візьмете в оренду першими.':
+    'Describe a costume the catalogue does not have: we will sew it, and you pay part of the cost and are the first to rent it.',
 };
 
 export default en;

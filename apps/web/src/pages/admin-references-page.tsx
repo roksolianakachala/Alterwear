@@ -146,7 +146,7 @@ function ComponentForm({ component, onClose }: { component?: References['compone
         onChange={(event) => setName(event.target.value)}
       />
       <SelectField
-        label="Місце в конструкторі"
+        label="Місце речі в образі"
         name="slot"
         error={check.errors.slot}
         value={slot ?? ''}
