@@ -192,7 +192,7 @@ export function createCustom(parts: TailoringPart[]): Outfit<CustomLook> {
         lacquer,
       ),
       isHolding ? fist(side, skin) : hand(side, skin),
-      ...(coat || shirt ? [] : blouseSleeve(side, arm)),
+      ...(coat || shirt || (dress && dress.style !== 'short') ? [] : blouseSleeve(side, arm)),
     );
     if (gloves)
       wearer.add(
