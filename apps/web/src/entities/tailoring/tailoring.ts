@@ -1,0 +1,51 @@
+import {
+  FABRICS,
+  GARMENTS,
+  type TailoringOrder,
+  type TailoringPart,
+  type TailoringStatus,
+  type TailoringTerms,
+} from '@alterwear/shared';
+import { queryOptions } from '@tanstack/react-query';
+import { api } from '@/shared/api/http';
+
+export const tailoringTermsOptions = queryOptions({
+  queryKey: ['tailoring-terms'],
+  queryFn: ({ signal }) => api<TailoringTerms>('/tailoring/terms', { signal }),
+});
+
+export const ordersOptions = (userId: string | null) =>
+  queryOptions({
+    queryKey: ['me', userId, 'orders'],
+    queryFn: ({ signal }) => api<TailoringOrder[]>('/tailoring/orders', { signal }),
+    staleTime: 0,
+  });
+
+/** Одне замовлення однаково бачать і клієнт, і працівник. */
+export const orderOptions = (userId: string | null, id: string) =>
+  queryOptions({
+    queryKey: ['me', userId, 'orders', id],
+    queryFn: ({ signal }) => api<TailoringOrder>(`/tailoring/orders/${encodeURIComponent(id)}`, { signal }),
+    staleTime: 0,
+  });
+
+export const managerOrdersOptions = queryOptions({
+  queryKey: ['me', 'manager', 'orders'],
+  queryFn: ({ signal }) => api<TailoringOrder[]>('/manager/tailoring', { signal }),
+  staleTime: 0,
+});
+
+export const orderStatuses: Record<TailoringStatus, { label: string; className: string }> = {
+  review: { label: 'Розглядаємо', className: 'bg-line text-ink' },
+  offered: { label: 'Чекає на відповідь', className: 'bg-accent text-ground' },
+  accepted: { label: 'Прийнято', className: 'bg-good text-ground' },
+  sewing: { label: 'Шиємо', className: 'bg-ink text-ground' },
+  fitting: { label: 'Примірка', className: 'bg-ink text-ground' },
+  ready: { label: 'Готово', className: 'bg-good text-ground' },
+  declined: { label: 'Відмовлено', className: 'border border-accent text-accent' },
+  cancelled: { label: 'Скасовано', className: 'border border-line text-muted' },
+};
+
+/** «Сукня: оксамит, синій» */
+export const describePart = ({ garment, fabric, color }: TailoringPart) =>
+  `${GARMENTS[garment].label}: ${FABRICS[fabric].label}, ${color}`;

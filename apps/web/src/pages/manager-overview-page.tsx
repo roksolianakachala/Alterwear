@@ -49,11 +49,12 @@ function Today({ today }: { today: Overview['today'] }) {
     { label: 'Видати сьогодні', value: today.toIssue, to: '/manager/bookings?tab=confirmed' },
     { label: 'Прийняти сьогодні', value: today.toReturn, to: '/manager/bookings?tab=issued' },
     { label: 'Запізнюються', value: today.overdue, to: '/manager/bookings?tab=issued', isAlarm: today.overdue > 0 },
+    { label: 'Заявки на пошиття', value: today.tailoring, to: '/manager/orders', isAlarm: today.tailoring > 0 },
     { label: 'На чистці', value: today.cleaning, to: '/manager/items?state=cleaning' },
     { label: 'У ремонті', value: today.repair, to: '/manager/items?state=repair' },
   ];
   return (
-    <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+    <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
       {tiles.map(({ label, value, to, isAlarm }) => (
         <li key={label}>
           <Link to={to} className="block h-full rounded-3xl border border-line bg-surface p-5 transition hover:border-ink">

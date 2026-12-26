@@ -8,5 +8,6 @@ export const problemLabels: Record<ItemProblem, string> = {
   cleaning: 'на чистці',
   repair: 'у ремонті',
   retired: 'списано',
+  sewing: 'ще шиється',
   overdue: 'не повернули вчасно',
 };

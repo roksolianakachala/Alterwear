@@ -21,6 +21,7 @@ const states: Record<ItemState, { label: string; className: string }> = {
   overdue: { label: 'Не повернули вчасно', className: 'text-accent' },
   cleaning: { label: 'Чиститься', className: 'text-muted' },
   repair: { label: 'У ремонті', className: 'text-accent' },
+  sewing: { label: 'Шиється', className: 'text-muted' },
   retired: { label: 'Списано', className: 'text-muted' },
 };
 

@@ -15,6 +15,7 @@ const kinds: Record<ExceptionKind, string> = {
   extension: 'Продовження оренди',
   overdue: 'Прострочене повернення',
   no_show: 'Костюм не забрали',
+  sewing: 'Костюм ще шиється',
   failure: 'Збій під час опрацювання',
 };
 

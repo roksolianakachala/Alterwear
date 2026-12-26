@@ -4,7 +4,7 @@ import { apiUpload } from '@/shared/api/http';
 const MAX_SIDE = 1400;
 
 /** Зменшує фото в браузері: картка не потребує знімка на 10 МБ просто з телефона. */
-export async function uploadImage(file: File): Promise<string> {
+export async function uploadImage(file: File, path = '/admin/images'): Promise<string> {
   const bitmap = await createImageBitmap(file).catch(() => {
     throw new Error('Не вдалося відкрити фото. Підходять JPEG, PNG або WebP.');
   });
@@ -17,5 +17,5 @@ export async function uploadImage(file: File): Promise<string> {
   // Safari не вміє записувати WebP і сам віддає PNG.
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/webp', 0.85));
   if (!blob || blob.size > MAX_IMAGE_BYTES) throw new Error('Фото завелике. Спробуйте інше.');
-  return (await apiUpload<{ url: string }>('/admin/images', blob)).url;
+  return (await apiUpload<{ url: string }>(path, blob)).url;
 }

@@ -3,6 +3,7 @@ import { Tabs } from '@/shared/ui/tabs';
 
 const links = [
   { to: '/bookings', label: 'Бронювання' },
+  { to: '/orders', label: 'Пошиття' },
   { to: '/favorites', label: 'Обране' },
   { to: '/looks', label: 'Мої образи' },
   { to: '/measurements', label: 'Мірки' },

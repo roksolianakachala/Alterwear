@@ -9,7 +9,9 @@ export function cancelTermsText(terms: Booking['cancelTerms']): string {
   return `Скасувати безкоштовно можна ${deadline}, пізніше це коштує ${terms.latePercent}% ціни оренди.`;
 }
 
-export const cancelQuestion = (fee: number) =>
-  fee > 0
-    ? `Скасувати бронь? Безкоштовний строк минув, скасування коштує ${formatPrice(fee)}.`
-    : 'Скасувати бронь безкоштовно? Дати одразу стануть вільними для інших.';
+export const cancelQuestion = ({ cancelFee: fee, tailoring }: Pick<Booking, 'cancelFee' | 'tailoring'>) =>
+  fee > 0 && tailoring && tailoring.status !== 'accepted'
+    ? `Скасувати бронь? Пошиття вже оплачено й почалося, тому ${formatPrice(fee)} не повертаємо.`
+    : fee > 0
+      ? `Скасувати бронь? Безкоштовний строк минув, скасування коштує ${formatPrice(fee)}.`
+      : 'Скасувати бронь безкоштовно? Дати одразу стануть вільними для інших.';

@@ -89,9 +89,12 @@ export function BookingPage() {
   const hasQuestion = booking.replacements.some(({ status }) => status === 'pending');
   const rentText = rentStatus(booking);
   const daysLate = booking.status === 'issued' ? rentalDays(booking.endDate, kyivDate()) - 1 : 0;
+  const isSewn = !booking.tailoring || booking.tailoring.status === 'ready';
+  // Поки костюма немає в каталозі, його сторінка недоступна.
+  const isListed = !booking.tailoring || booking.tailoring.isPublished;
   const canCancel = ['hold', 'pending', 'confirmed'].includes(booking.status);
   const cancel = () => {
-    if (window.confirm(cancelQuestion(booking.cancelFee))) action.mutate('cancel');
+    if (window.confirm(cancelQuestion(booking))) action.mutate('cancel');
   };
 
   return (
@@ -133,8 +136,16 @@ export function BookingPage() {
       )}
       {booking.status === 'confirmed' && !hasQuestion && (
         <p className="mt-6 rounded-2xl bg-good/15 p-4">
-          Усе перевірено, комплект чекає на вас {formatDate(booking.startDate)}. {cancelTermsText(booking.cancelTerms)}
+          {isSewn
+            ? `Усе перевірено, комплект чекає на вас ${formatDate(booking.startDate)}.`
+            : `Костюм ще шиється. Видамо його ${formatDate(booking.startDate)}.`}{' '}
+          {cancelTermsText(booking.cancelTerms)}
         </p>
+      )}
+      {booking.tailoring && (
+        <Link to={`/orders/${booking.tailoring.id}`} className="mt-4 inline-flex min-h-11 items-center font-semibold underline">
+          Замовлення на пошиття №{booking.tailoring.id}
+        </Link>
       )}
       {booking.status === 'issued' && (
         <p className={`mt-6 rounded-2xl p-4 ${daysLate > 0 ? 'bg-accent/15' : 'bg-good/15'}`}>
@@ -147,9 +158,11 @@ export function BookingPage() {
         <div className="mt-6 rounded-2xl bg-line p-4">
           {booking.statusReason && <p>{booking.statusReason}</p>}
           {booking.cancelFee > 0 && <p>Плата за скасування: {formatPrice(booking.cancelFee)}</p>}
-          <Link className="font-semibold underline" to={again}>
-            Підібрати інші дати чи комплект
-          </Link>
+          {isListed && (
+            <Link className="font-semibold underline" to={again}>
+              Підібрати інші дати чи комплект
+            </Link>
+          )}
         </div>
       )}
       {booking.status === 'expired' && (
@@ -195,9 +208,13 @@ export function BookingPage() {
         )}
         <div>
           <h2 className="text-3xl">
-            <Link to={`/costumes/${booking.costume.id}`} className="hover:underline">
-              {booking.costume.title}
-            </Link>
+            {isListed ? (
+              <Link to={`/costumes/${booking.costume.id}`} className="hover:underline">
+                {booking.costume.title}
+              </Link>
+            ) : (
+              booking.costume.title
+            )}
           </h2>
           <p className="mt-2 text-lg">
             {formatPeriod(booking.startDate, booking.endDate)}
@@ -213,8 +230,9 @@ export function BookingPage() {
           </ul>
           <dl className="mt-5 flex flex-wrap gap-x-12 gap-y-3">
             <div>
-              <dt className="text-sm text-muted">Оренда</dt>
+              <dt className="text-sm text-muted">{booking.sewingFee > 0 ? 'Оренда й пошиття' : 'Оренда'}</dt>
               <dd className="text-2xl font-bold">{formatPrice(booking.totalPrice)}</dd>
+              {booking.sewingFee > 0 && <dd className="text-sm text-muted">з них пошиття {formatPrice(booking.sewingFee)}</dd>}
               {rentText && <dd className="text-sm text-muted">{rentText}</dd>}
             </div>
             <div>
@@ -222,7 +240,7 @@ export function BookingPage() {
               <dd className="text-2xl font-bold">{formatPrice(booking.deposit)}</dd>
             </div>
           </dl>
-          <ClientRequests booking={booking} onUpdated={showUpdated} />
+          {isSewn && <ClientRequests booking={booking} onUpdated={showUpdated} />}
           {canCancel && (
             <Button variant="secondary" className="mt-7" disabled={action.isPending} onClick={cancel}>
               Скасувати бронь

@@ -1,14 +1,14 @@
 import { costumeInputSchema, type AdminCostume, type CostumeInput, type References } from '@alterwear/shared';
 import { useMutation } from '@tanstack/react-query';
-import { lazy, Suspense, useId, useState, type FormEvent, type ReactNode } from 'react';
+import { lazy, Suspense, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useAdminChange } from '@/entities/admin/admin-queries';
 import { modelOf, pictureOf } from '@/entities/costume/models';
+import { uploadImage } from '@/shared/lib/upload-image';
 import { fieldErrors } from '@/shared/lib/zod-errors';
 import { Button } from '@/shared/ui/button';
-import { Field, inputClass } from '@/shared/ui/field';
+import { Field, inputClass, TextArea } from '@/shared/ui/field';
 import { MoneyField } from '@/shared/ui/money-field';
-import { uploadImage } from './upload-image';
 import { uploadModel } from './upload-model';
 
 const CostumeModel = lazy(() => import('@/widgets/showroom/costume-model'));
@@ -37,7 +37,7 @@ export function CostumeForm({ references, costume }: Props) {
     if (created) void navigate(`/manager/costumes/${created.id}`, { replace: true });
   });
   const upload = useMutation({
-    mutationFn: (files: File[]) => Promise.all(files.map(uploadImage)),
+    mutationFn: (files: File[]) => Promise.all(files.map((file) => uploadImage(file))),
     onSuccess: (urls) => setValues((current) => ({ ...current, images: [...current.images, ...urls] })),
   });
   const model = useMutation({
@@ -283,27 +283,5 @@ function Section({ title, error, children }: { title: string; error?: string; ch
         </p>
       )}
     </section>
-  );
-}
-
-type TextAreaProps = { label: string; rows: number; error?: string; value: string; onChange: (value: string) => void };
-
-function TextArea({ label, rows, error, value, onChange }: TextAreaProps) {
-  const id = useId();
-  return (
-    <div>
-      <label htmlFor={id} className="mb-1.5 block text-sm font-semibold">
-        {label}
-      </label>
-      <textarea
-        id={id}
-        rows={rows}
-        className={`${inputClass} py-2.5`}
-        aria-invalid={Boolean(error)}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-      />
-      {error && <p className="mt-1.5 text-sm text-accent">{error}</p>}
-    </div>
   );
 }

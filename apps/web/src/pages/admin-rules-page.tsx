@@ -54,6 +54,17 @@ const groups: { title: string; rows: Row[] }[] = [
       { key: 'replacementAnswerHours', label: 'Чекати відповіді клієнта про заміну, годин' },
     ],
   },
+  {
+    title: 'Пошиття',
+    rows: [
+      { key: 'tailoringDays', label: 'Пошиття одного костюма, днів' },
+      { key: 'tailoringCapacity', label: 'Замовлень у роботі одночасно', hint: 'Коли їх більше, клієнт бачить довший строк.' },
+      { key: 'tailoringSharePercent', label: 'Доплата клієнта, % вартості пошиття' },
+      { key: 'tailoringDailyPercent', label: 'Доба оренди, % вартості пошиття' },
+      { key: 'tailoringDepositPercent', label: 'Застава, % вартості пошиття' },
+      { key: 'tailoringPrepayDays', label: 'Чекати на передоплату, днів', hint: 'Потім замовлення закривається.' },
+    ],
+  },
 ];
 
 export function AdminRulesPage() {

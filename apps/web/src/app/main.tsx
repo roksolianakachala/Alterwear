@@ -30,6 +30,8 @@ import { ManagerCalendarPage } from '@/pages/manager-calendar-page';
 import { ManagerCashPage } from '@/pages/manager-cash-page';
 import { ManagerExceptionsPage } from '@/pages/manager-exceptions-page';
 import { ManagerItemsPage } from '@/pages/manager-items-page';
+import { ManagerOrderPage } from '@/pages/manager-order-page';
+import { ManagerOrdersPage } from '@/pages/manager-orders-page';
 import { ManagerOverviewPage } from '@/pages/manager-overview-page';
 import { ManagerReviewsPage } from '@/pages/manager-reviews-page';
 import { MatchingPage } from '@/pages/matching-page';
@@ -37,7 +39,10 @@ import { MeasurementsPage } from '@/pages/measurements-page';
 import { NewPasswordPage } from '@/pages/new-password-page';
 import { NotFoundPage } from '@/pages/not-found-page';
 import { NotificationsPage } from '@/pages/notifications-page';
+import { OrderPage } from '@/pages/order-page';
+import { OrdersPage } from '@/pages/orders-page';
 import { PrivacyPage } from '@/pages/privacy-page';
+import { TailoringPage } from '@/pages/tailoring-page';
 import { ApiError } from '@/shared/api/http';
 import { AccountLayout } from '@/widgets/account-layout';
 import { Layout } from '@/widgets/layout';
@@ -64,6 +69,7 @@ const router = createBrowserRouter([
       { path: 'costumes/:id', element: <CostumePage /> },
       { path: 'matching', element: <MatchingPage /> },
       { path: 'constructor', element: <ConstructorPage /> },
+      { path: 'tailoring', element: <TailoringPage /> },
       { path: 'login', element: <LoginPage /> },
       { path: 'contacts', element: <ContactsPage /> },
       { path: 'privacy', element: <PrivacyPage /> },
@@ -75,6 +81,7 @@ const router = createBrowserRouter([
             element: <AccountLayout />,
             children: [
               { path: 'bookings', element: <BookingsPage /> },
+              { path: 'orders', element: <OrdersPage /> },
               { path: 'favorites', element: <FavoritesPage /> },
               { path: 'looks', element: <LooksPage /> },
               { path: 'measurements', element: <MeasurementsPage /> },
@@ -83,6 +90,7 @@ const router = createBrowserRouter([
             ],
           },
           { path: 'bookings/:id', element: <BookingPage /> },
+          { path: 'orders/:id', element: <OrderPage /> },
           {
             path: 'manager',
             element: <RequireRole role="manager" />,
@@ -94,6 +102,8 @@ const router = createBrowserRouter([
                   { path: 'exceptions', element: <ManagerExceptionsPage /> },
                   { path: 'bookings', element: <ManagerBookingsPage /> },
                   { path: 'bookings/:id', element: <ManagerBookingPage /> },
+                  { path: 'orders', element: <ManagerOrdersPage /> },
+                  { path: 'orders/:id', element: <ManagerOrderPage /> },
                   { path: 'items', element: <ManagerItemsPage /> },
                   { path: 'calendar', element: <ManagerCalendarPage /> },
                   { path: 'cash', element: <ManagerCashPage /> },

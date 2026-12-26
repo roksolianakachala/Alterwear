@@ -106,9 +106,15 @@ export function ManagerBookingPage() {
           )}
         </Fact>
         <Fact label="Костюм">
-          <Link to={`/costumes/${costume.id}`} className="underline">
-            {costume.title}
-          </Link>
+          {booking.tailoring ? (
+            <Link to={`/manager/orders/${booking.tailoring.id}`} className="underline">
+              {costume.title}, пошиття №{booking.tailoring.id}
+            </Link>
+          ) : (
+            <Link to={`/costumes/${costume.id}`} className="underline">
+              {costume.title}
+            </Link>
+          )}
         </Fact>
         <Fact label="Строк">
           {formatPeriod(startDate, endDate)}
@@ -116,6 +122,9 @@ export function ManagerBookingPage() {
         </Fact>
         <Fact label="Оплата та застава">
           {formatPrice(booking.totalPrice)} + {formatPrice(booking.deposit)}
+          {booking.sewingFee > 0 && (
+            <span className="block text-base text-muted">з них пошиття {formatPrice(booking.sewingFee)}</span>
+          )}
         </Fact>
         <Fact label="Мірки клієнта">
           {measurements

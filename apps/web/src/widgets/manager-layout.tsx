@@ -6,6 +6,7 @@ const managerLinks = [
   { to: '/manager', label: 'Огляд', end: true },
   { to: '/manager/exceptions', label: 'Винятки' },
   { to: '/manager/bookings', label: 'Бронювання' },
+  { to: '/manager/orders', label: 'Пошиття' },
   { to: '/manager/calendar', label: 'Календар' },
   { to: '/manager/items', label: 'Склад' },
   { to: '/manager/cash', label: 'Каса' },

@@ -1,6 +1,7 @@
 import type { CostumeDetails } from '@alterwear/shared';
 import { lazy, Suspense, useState, type ReactNode } from 'react';
 import { modelOf, pictureOf } from '@/entities/costume/models';
+import { NoPhoto } from '@/entities/costume/no-photo';
 
 const CostumeModel = lazy(() => import('./costume-model'));
 
@@ -12,7 +13,7 @@ export function CostumeGallery({ images, modelUrl }: Pick<CostumeDetails, 'image
   const [selected, setSelected] = useState(source ? '3d' : images[0]?.url);
   const is3d = Boolean(source) && selected === '3d';
   const image = is3d ? (modelUrl ? undefined : modelImage) : images.find(({ url }) => url === selected);
-  if (!image && !is3d) return null;
+  if (!image && !is3d) return <NoPhoto className="aspect-5/6 max-h-[78svh] w-full rounded-3xl" />;
 
   const picture = (
     <div

@@ -88,6 +88,9 @@ export function Layout() {
           <NavLink to="/constructor" className={linkClass}>
             Конструктор
           </NavLink>
+          <NavLink to="/tailoring" className={linkClass}>
+            Свій костюм
+          </NavLink>
           <AccountLinks />
           <ThemeSwitch className={`${linkClass} flex items-center gap-3 lg:px-2.5`} />
         </nav>
