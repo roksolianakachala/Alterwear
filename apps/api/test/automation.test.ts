@@ -198,11 +198,7 @@ describe('автоматична заміна', () => {
     const { id, booking, client, see } = await booked();
     const crown = booking.items.find(({ size }) => size === 'ONE')!;
     const [original] = await test.db.select().from(t.inventoryItems).where(eq(t.inventoryItems.id, crown.id));
-    const copy = { ...original!, id: undefined };
-    const [twin] = await test.db
-      .insert(t.inventoryItems)
-      .values({ ...copy, code: 'TWIN-1' })
-      .returning();
+    const [twin] = await test.db.select().from(t.inventoryItems).where(eq(t.inventoryItems.code, `${original!.code}B`));
     await setCondition(crown.id, 'retired');
     await run();
     const swapped = await see();
@@ -221,9 +217,6 @@ describe('автоматична заміна', () => {
     await run();
     expect((await openCases()).filter(({ text }) => text.includes('клієнт відмовився'))).toHaveLength(1);
     expect((await details(id)).decisions.length).toBeGreaterThan(2);
-    // Прибираємо копію: інші тести рахують речі на складі.
-    await test.db.execute(sql`truncate bookings cascade`);
-    await test.db.delete(t.inventoryItems).where(eq(t.inventoryItems.id, twin!.id));
   });
 
   it('коли заміни немає, передає випадок працівнику й закриває його, щойно річ полагодили', async () => {
@@ -356,13 +349,67 @@ describe('календар', () => {
     const wish = { costumeId: spaceId, from: day, to: day };
     const busy = await check(wish);
     expect(busy.status).toBe('busy');
-    expect(busy.parts.every(({ status, note }) => status === 'busy' && note === 'Зайнято на ці дати')).toBe(true);
+    expect(busy.parts.map(({ status, note }) => [status, note])).toEqual([
+      ['busy', 'Зайнято на ці дати'],
+      ['free', 'Вільно'],
+    ]);
     // Найближчі: за добу чищення до видачі та після повернення.
     expect(busy.nearest).toEqual([-3, -2, 3].map((offset) => addDays(day, offset)));
-    // Шолом один на всі розміри, тому інший розмір не врятує.
-    expect(busy.variants).toEqual([]);
+    // Скафандр кожного розміру свій, а запасний шолом підходить до всіх.
+    expect(busy.variants.map(({ size }) => size).sort()).toEqual(['L', 'S']);
     expect(busy.costumes.length).toBeGreaterThan(0);
     expect(await check({ ...wish, from: busy.nearest[0], to: busy.nearest[0] })).toMatchObject({ status: 'free', nearest: [] });
+  });
+
+  it.each([
+    ['дорослих', false, 'M'],
+    ['дітей', true, '140-146'],
+  ])('сукні різного кольору бронюються на ті самі дати окремо: для %s', async (_, isChild, size) => {
+    const [costume] = await test.db
+      .select()
+      .from(t.costumes)
+      .where(isChild ? eq(t.costumes.adultId, dressId) : eq(t.costumes.id, dressId));
+    const costumeId = costume!.id;
+    const day = addDays(today, 20);
+    const rows = await test.db
+      .select({ componentId: t.kitRequirements.componentTypeId, slug: t.componentTypes.slug })
+      .from(t.kitRequirements)
+      .innerJoin(t.componentTypes, eq(t.componentTypes.id, t.kitRequirements.componentTypeId))
+      .where(eq(t.kitRequirements.costumeId, costumeId));
+    const idOf = (slug: string) => rows.find((row) => row.slug.endsWith(slug))!.componentId;
+    const gown = (color: string) => ({ componentId: idOf('gown-royal'), color });
+    const period = { costumeId, size, from: day, to: day };
+    const statusFor = async (choices: object[]) =>
+      (await admin.send('post', '/availability/check', { ...period, choices }).expect(200)).body as PeriodCheck;
+    const book = async (choices: object[]) => {
+      const { body } = await admin.send('post', '/looks/compose', { ...period, choices }).expect(200);
+      expect(body.problems).toEqual([]);
+      const items = body.look.items as { id: number }[];
+      return (await as()).hold({ costumeId, from: day, to: day, items: items.map(({ id }) => id) });
+    };
+
+    const green = await book([gown('смарагдовий')]);
+    expect(green.items.find(({ name }) => /королівська/i.test(name))!.color).toBe('смарагдовий');
+    expect((await statusFor([gown('бордовий')])).status).toBe('free');
+    const taken = await statusFor([gown('смарагдовий')]);
+    expect(taken.status).toBe('alternative');
+    expect(taken.parts[0]).toMatchObject({ status: 'alternative', note: 'Є в іншому кольорі: бордовий' });
+    await book([gown('бордовий')]);
+    expect((await statusFor([gown('бордовий')])).status).toBe('busy');
+  });
+
+  it('називає плащ, коли сукня вільна, а до неї лишився тільки несумісний', async () => {
+    const day = addDays(today, 20);
+    const black = await test.db.select().from(t.inventoryItems).where(sql`code in ('P-001', 'P-001B')`);
+    const [gown] = await test.db.select().from(t.inventoryItems).where(sql`code like 'D-%' and color = 'смарагдовий'`);
+    for (const { id } of black) await setCondition(id, 'cleaning');
+    const wish = { from: day, to: day, choices: [{ componentId: gown!.componentTypeId, color: gown!.color }] };
+    const { status, parts } = await check(wish);
+    expect(status).toBe('alternative');
+    expect(parts.find(({ componentId }) => componentId === black[0]!.componentTypeId)).toMatchObject({
+      status: 'busy',
+      note: 'Вільний лише бордовий колір. Смарагдова сукня губиться поруч із бордовим',
+    });
   });
 
   it('радить інший колір або сусідній розмір із ціною', async () => {

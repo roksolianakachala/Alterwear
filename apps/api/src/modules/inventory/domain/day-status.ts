@@ -4,7 +4,14 @@ import { solveKit } from './kit-solver.js';
 
 export type PartPosition = { componentTypeId: number; name: string; isRequired: boolean; items: KitItem[] };
 export type KitStatus = 'free' | 'alternative' | 'busy';
-export type PartStatus = { componentId: number; name: string; isRequired: boolean; status: KitStatus };
+export type PartStatus = {
+  componentId: number;
+  name: string;
+  isRequired: boolean;
+  status: KitStatus;
+  /** Річ вільна, але до решти комплекту не пасує: чому. */
+  clash?: string;
+};
 
 type Conflicts = (a: KitItem, b: KitItem) => string | null;
 
@@ -43,6 +50,33 @@ export function kitStatus(
     status: exact.length > 0 ? 'free' : free.length > 0 ? 'alternative' : 'busy',
   }));
   const exact = selected.map((part) => part.exact);
+  if (parts.every(({ status }) => status === 'free') && !canCompose(exact, conflictOf)) markClash(selected, parts, conflictOf);
   const required = selected.filter(({ isRequired }) => isRequired).map(({ free }) => free);
   return { status: canCompose(exact, conflictOf) ? 'free' : canCompose(required, conflictOf) ? 'alternative' : 'busy', parts };
+}
+
+type Selected = { free: KitItem[]; exact: KitItem[] };
+
+/**
+ * Кожна деталь вільна, але разом вони не поєднуються. Знаходить ту, що заважає, щоб назвати її клієнтові.
+ * Перша деталь головна, тому за рівних умов називаємо другорядну: плащ, а не сукню.
+ */
+function markClash(selected: Selected[], parts: PartStatus[], conflictOf: Conflicts): void {
+  const others = (index: number) => selected.filter((_, other) => other !== index);
+  const suits = (item: KitItem, index: number) =>
+    others(index).every(({ exact }) => exact.some((other) => conflictOf(item, other) === null));
+  for (let index = selected.length - 1; index >= 0; index -= 1) {
+    const { exact, free } = selected[index]!;
+    if (exact.some((item) => suits(item, index))) continue;
+    const reason = others(index)
+      .flatMap((part) => part.exact)
+      .map((other) => conflictOf(exact[0]!, other))
+      .find((text) => text !== null);
+    parts[index] = {
+      ...parts[index]!,
+      status: free.some((item) => suits(item, index)) ? 'alternative' : 'busy',
+      clash: reason ?? undefined,
+    };
+    return;
+  }
 }

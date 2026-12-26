@@ -35,6 +35,15 @@ export async function seedDatabase(db: Database): Promise<void> {
   });
 }
 
+/**
+ * Накидок, корон та інших аксесуарів маємо по дві одиниці: вони одного розміру на всі сукні,
+ * тож єдина корона забороняла б другу бронь навіть тоді, коли сама сукня іншого кольору.
+ */
+const withSpares = <T extends { code: string }>(items: T[], isShared: (item: T) => boolean): T[] => [
+  ...items,
+  ...items.filter(isShared).map((item) => ({ ...item, code: `${item.code}B` })),
+];
+
 async function seedInventory(tx: Transaction): Promise<Map<string, number>> {
   await tx
     .insert(t.componentTypes)
@@ -55,7 +64,7 @@ async function seedInventory(tx: Transaction): Promise<Map<string, number>> {
   });
   await tx
     .insert(t.inventoryItems)
-    .values(items)
+    .values(withSpares(items, ({ size }) => size === 'ONE'))
     .onConflictDoUpdate({ target: t.inventoryItems.code, set: { dailyPrice: sql`excluded.daily_price` } });
 
   await tx
@@ -126,8 +135,7 @@ export async function seedChildren(tx: Transaction): Promise<void> {
     .returning();
   const typeId = new Map(types.map((row) => [row.slug, row.id]));
 
-  await tx.insert(t.inventoryItems).values(
-    slugs.flatMap((slug) => {
+  const items = slugs.flatMap((slug) => {
       const component = components[slug];
       const sizes = 'sizes' in component || sizedForChildren.includes(slug) ? CHILD_SIZES : ['ONE'];
       return Object.entries(component.colors)
@@ -138,8 +146,11 @@ export async function seedChildren(tx: Transaction): Promise<void> {
           componentTypeId: typeId.get(childSlug(slug))!,
           name: childNames[slug],
         }));
-    }),
-  );
+    });
+  const cloaks = sizedForChildren.map((slug) => typeId.get(childSlug(slug)));
+  await tx
+    .insert(t.inventoryItems)
+    .values(withSpares(items, ({ size, componentTypeId }) => size === 'ONE' || cloaks.includes(componentTypeId)));
   await tx.insert(t.compatibilityRules).values(
     compatibilityRules.map(({ first, second, reason }) => ({
       firstTypeId: typeId.get(childSlug(first[0]))!,
@@ -189,7 +200,7 @@ export async function seedChildren(tx: Transaction): Promise<void> {
 }
 
 /** Усі одиниці речі: кожен колір і розмір, за потреби по кілька штук. */
-function unitsOf({ colors, count = 1 }: ComponentSeed, code: string, sizes: readonly string[], price: (adult: number) => number) {
+function unitsOf({ colors, sizes: ownSizes, count = ownSizes ? 1 : 2 }: ComponentSeed, code: string, sizes: readonly string[], price: (adult: number) => number) {
   return Object.entries(colors)
     .flatMap(([color, dailyPrice]) => sizes.map((size) => ({ size, color, dailyPrice: price(dailyPrice) })))
     .flatMap((variant) => Array.from({ length: count }, () => variant))

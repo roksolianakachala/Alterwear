@@ -101,9 +101,16 @@ export class AvailabilityService {
       loadConflictReasons(this.db),
     ]);
     const { status, parts } = kitStatus(positions, choices, freeIds, conflictOf);
-    const details = parts.map(({ componentId, name, status }) => {
+    const details = parts.map(({ componentId, name, status, clash }) => {
       const items = positions.find(({ componentTypeId }) => componentTypeId === componentId)!.items;
-      return { componentId, name, status, note: noteFor(status, items, freeIds) };
+      return {
+        componentId,
+        name,
+        status,
+        note: clash
+          ? `Вільний лише ${colorsOf(items.filter(({ id }) => freeIds.has(id)))} колір. ${clash}`
+          : noteFor(status, items, freeIds),
+      };
     });
     if (status === 'free') return { status, parts: details, reasons: [], nearest: [], variants: [], costumes: [] };
 

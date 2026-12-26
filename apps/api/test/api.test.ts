@@ -93,11 +93,11 @@ describe('доступність на дати', () => {
   const helmetDates = { from: '2027-03-10', to: '2027-03-12' };
   const booked: number[] = [];
 
-  /** Єдиний шолом скафандра зайнятий, тому недоступний увесь комплект. */
+  /** Обидва шоломи скафандра зайняті, тому недоступний увесь комплект. */
   const book = async (status: 'confirmed' | 'hold', holdExpiresAt: Date | null) => {
     await db.insert(t.profiles).values({ id: USER_ID, email: `${USER_ID}@example.com` }).onConflictDoNothing();
     const [costume] = await db.select().from(t.costumes).where(eq(t.costumes.title, 'Космічна дослідниця'));
-    const [helmet] = await db.select().from(t.inventoryItems).where(eq(t.inventoryItems.code, 'SH-001'));
+    const helmets = await db.select().from(t.inventoryItems).where(sql`code in ('SH-001', 'SH-001B')`);
     const [booking] = await db
       .insert(t.bookings)
       .values({
@@ -106,13 +106,13 @@ describe('доступність на дати', () => {
       })
       .returning();
     booked.push(booking!.id);
-    const allocation = {
+    const allocations = helmets.map(({ id }) => ({
       bookingId: booking!.id,
-      inventoryItemId: helmet!.id,
+      inventoryItemId: id,
       occupiedPeriod: sql`tstzrange('2027-03-10 00:00+02', '2027-03-14 00:00+02')`,
-    };
-    await db.insert(t.inventoryAllocations).values(allocation);
-    return { booking: booking!, allocation };
+    }));
+    await db.insert(t.inventoryAllocations).values(allocations);
+    return { booking: booking!, allocation: allocations[0]! };
   };
   /** Прибирає лише власні бронювання: базою користуються й інші файли тестів. */
   const clear = async () => {
