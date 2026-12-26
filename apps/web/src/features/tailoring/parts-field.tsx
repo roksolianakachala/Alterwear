@@ -71,7 +71,7 @@ export function PartsField({ parts, error, onChange }: Props) {
                   aria-pressed={isAccessory ? undefined : isWorn}
                   disabled={isFull && (isAccessory || !isWorn)}
                   onClick={() => toggle(garment)}
-                  className="min-h-11 rounded-full border border-line px-4 font-semibold transition hover:border-ink disabled:opacity-40 aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-ground"
+                  className="min-h-11 chip px-4 disabled:opacity-40"
                 >
                   {isAccessory && '+ '}
                   {GARMENTS[garment].label}
@@ -93,7 +93,7 @@ export function PartsField({ parts, error, onChange }: Props) {
             const isTaken = (style: string) =>
               parts.some((other, position) => position !== index && other.garment === garment && styleOf(other) === style);
             return (
-              <li key={`${garment}-${index}`} className="rounded-3xl bg-surface p-4 sm:p-5">
+              <li key={`${garment}-${index}`} className="panel p-4 sm:p-5">
                 <div className="flex items-center justify-between gap-3">
                   <h3 className="font-sans text-lg font-semibold">{label}</h3>
                   <button

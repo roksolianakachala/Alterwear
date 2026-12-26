@@ -21,7 +21,7 @@ export function ManagerOrdersPage() {
       <Loaded query={orders}>
         {(data) =>
           data.length === 0 ? (
-            <p className="rounded-3xl bg-surface p-5">Заявок на пошиття ще немає.</p>
+            <p className="panel p-5">Заявок на пошиття ще немає.</p>
           ) : (
             groups.map(({ title, statuses }) => {
               const found = data.filter(({ status }) => statuses.includes(status));

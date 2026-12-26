@@ -44,7 +44,7 @@ export function ManagerAnalyticsPage() {
                 type="button"
                 aria-pressed={period === months}
                 onClick={() => update({ months: String(period) })}
-                className="min-h-11 rounded-full border border-line bg-surface px-5 font-semibold transition hover:border-ink aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-ground"
+                className="min-h-11 chip px-5"
               >
                 {plural(period, 'місяць', 'місяці', 'місяців')}
               </button>
@@ -81,7 +81,7 @@ function Today({ today }: { today: Analytics['today'] }) {
     <ul className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
       {tiles.map((tile) => (
         <li key={tile.label}>
-          <Link to={tile.to} className="block h-full rounded-2xl bg-surface p-4 transition hover:bg-line">
+          <Link to={tile.to} className="block h-full panel p-4 transition hover:bg-line">
             <span className={`block text-3xl font-bold ${tile.isAlert ? 'text-accent' : ''}`}>{tile.value}</span>
             <span className="text-muted">{tile.label}</span>
           </Link>
@@ -93,7 +93,7 @@ function Today({ today }: { today: Analytics['today'] }) {
 
 function Card({ title, note, children }: { title: string; note: string; children: ReactNode }) {
   return (
-    <section className="min-w-0 rounded-3xl bg-surface p-5 sm:p-7">
+    <section className="min-w-0 panel p-5 sm:p-7">
       <h2 className="text-xl font-sans font-bold">{title}</h2>
       <p className="mt-1 mb-5 text-sm text-muted">{note}</p>
       {children}

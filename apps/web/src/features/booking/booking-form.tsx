@@ -69,7 +69,7 @@ export function BookingForm({ costume }: { costume: CostumeDetails }) {
   const optional = costume.components.filter((component) => !component.required);
 
   return (
-    <section className="mt-8 rounded-3xl bg-surface p-5 sm:p-7">
+    <section className="mt-8 panel p-5 sm:p-7">
       <h2 className="text-3xl">Забронювати</h2>
 
       <fieldset className="mt-5">
@@ -81,7 +81,7 @@ export function BookingForm({ costume }: { costume: CostumeDetails }) {
               type="button"
               aria-pressed={item === size}
               onClick={() => change({ size: item })}
-              className="size-11 rounded-full border border-line font-semibold transition hover:border-ink aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-ground"
+              className="size-11 chip"
             >
               {item}
             </button>

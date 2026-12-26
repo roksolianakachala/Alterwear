@@ -6,7 +6,7 @@ import { Checks } from './checks';
 /** Рішення системи та працівників: коли, хто й чому. */
 export function DecisionList({ items }: { items: AutomationDecision[] }) {
   return (
-    <ol className="divide-y divide-line rounded-3xl bg-surface px-5">
+    <ol className="divide-y divide-line panel px-5">
       {items.map((entry, index) => (
         <li key={`${entry.at}-${index}`} className="grid gap-x-6 py-3 sm:grid-cols-[9rem_12rem_1fr]">
           <time dateTime={entry.at} className="text-muted">

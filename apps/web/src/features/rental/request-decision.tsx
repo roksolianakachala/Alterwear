@@ -18,7 +18,7 @@ export function RequestDecision({ request, items, onReplace, onDecided }: Props)
   });
   const isExtension = request.kind === 'extension';
   return (
-    <section className="mt-5 rounded-3xl border-2 border-accent bg-surface p-5 sm:p-7">
+    <section className="mt-5 panel border-2 border-accent p-5 sm:p-7">
       <h2 className="text-3xl">{isExtension ? 'Клієнт просить продовжити оренду' : 'Клієнт просить замінити річ'}</h2>
       <p className="mt-2 text-lg">
         {isExtension

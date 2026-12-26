@@ -26,7 +26,7 @@ export function ReviewForm({ booking, onSaved }: { booking: Booking; onSaved: (b
   });
 
   return (
-    <section className="mt-6 rounded-3xl bg-surface p-5 sm:p-7">
+    <section className="mt-6 panel p-5 sm:p-7">
       <h2 className="text-3xl">{review ? 'Ваш відгук' : 'Як вам костюм?'}</h2>
       {isEditing ? (
         <form

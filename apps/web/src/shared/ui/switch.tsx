@@ -10,7 +10,7 @@ export function Switch<T extends string>({ options, value, onChange }: Props<T>)
           type="button"
           aria-pressed={option === value}
           onClick={() => onChange(option)}
-          className="min-h-11 rounded-full border border-line bg-surface px-5 font-semibold transition hover:border-ink aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-ground"
+          className="min-h-11 chip px-5"
         >
           {options[option]}
         </button>

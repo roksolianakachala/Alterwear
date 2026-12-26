@@ -69,7 +69,7 @@ export function OrderPage() {
                 <OrderBadge status={order.status} />
               </div>
               <OrderStages status={order.status} />
-              <div className="mt-6 rounded-3xl bg-surface p-5 sm:p-7">
+              <div className="mt-6 panel p-5 sm:p-7">
                 <p className="text-lg">{statusText(order)}</p>
                 {order.note && <p className="mt-2 text-muted">Майстер: {order.note}</p>}
                 {(order.status === 'offered' || order.status === 'review') && (

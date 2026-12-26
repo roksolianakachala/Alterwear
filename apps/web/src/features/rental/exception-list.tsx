@@ -33,7 +33,7 @@ export function ExceptionList({ items }: { items: RentalException[] }) {
 function ExceptionCard({ item }: { item: RentalException }) {
   const [isClosing, setIsClosing] = useState(false);
   return (
-    <li className={`rounded-3xl border bg-surface p-5 ${item.resolvedAt ? 'border-line' : 'border-accent/60'}`}>
+    <li className={`panel border p-5 ${item.resolvedAt ? 'border-line' : 'border-accent/60'}`}>
       <p className="flex flex-wrap justify-between gap-x-4 text-sm text-muted">
         <span className="font-semibold text-accent">{kinds[item.kind]}</span>
         <time dateTime={item.createdAt}>{formatDateTime(item.createdAt)}</time>

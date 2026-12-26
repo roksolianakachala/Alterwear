@@ -1,7 +1,7 @@
 import { useId, type InputHTMLAttributes, type ReactNode } from 'react';
 
 export const inputClass =
-  'min-h-11 w-full rounded-xl border border-line bg-surface px-3.5 text-base transition hover:border-muted aria-invalid:border-accent';
+  'min-h-11 w-full rounded-xl border border-line bg-surface px-3.5 text-base transition hover:border-muted focus:border-accent focus:shadow-[0_0_0_4px_--alpha(var(--color-accent)/16%)] focus:outline-none aria-invalid:border-accent';
 
 type FieldProps = InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string; error?: string };
 

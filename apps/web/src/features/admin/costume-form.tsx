@@ -109,7 +109,7 @@ export function CostumeForm({ references, costume }: Props) {
             </li>
           ))}
         </ul>
-        <label className="mt-2 inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-line bg-surface px-6 font-semibold hover:border-ink has-focus-visible:outline-2">
+        <label className="mt-2 ticket ticket-secondary inline-flex min-h-11 cursor-pointer items-center px-6 font-semibold has-focus-visible:outline-2">
           {upload.isPending ? 'Завантажуємо…' : 'Додати фото'}
           <input
             type="file"
@@ -144,7 +144,7 @@ export function CostumeForm({ references, costume }: Props) {
             <SmallButton onClick={() => set({ modelUrl: null })}>Прибрати модель</SmallButton>
           </div>
         )}
-        <label className="inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-line bg-surface px-6 font-semibold hover:border-ink has-focus-visible:outline-2">
+        <label className="ticket ticket-secondary inline-flex min-h-11 cursor-pointer items-center px-6 font-semibold has-focus-visible:outline-2">
           {model.isPending ? 'Завантажуємо…' : values.modelUrl ? 'Замінити модель' : 'Додати модель'}
           <input
             type="file"
@@ -174,7 +174,7 @@ export function CostumeForm({ references, costume }: Props) {
                     : [...values.themeIds, id],
                 })
               }
-              className="min-h-11 rounded-full border border-line px-4 font-semibold hover:border-ink aria-pressed:border-accent aria-pressed:bg-accent/15"
+              className="min-h-11 chip px-4"
             >
               {name}
             </button>

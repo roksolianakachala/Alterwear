@@ -29,7 +29,7 @@ export function IssueForm({ booking: { id, items, rentDue, deposit }, onDone }: 
   const message = error ?? issue.error?.message;
 
   return (
-    <section className="mt-6 rounded-3xl bg-surface p-5 sm:p-7">
+    <section className="mt-6 panel p-5 sm:p-7">
       <h2 className="text-xl font-sans font-bold">Видача</h2>
       <p className="mt-2 mb-4 text-muted">Відскануйте етикетку на кожній речі або введіть код із бирки.</p>
       <CodeScanner onCode={check} />

@@ -3,12 +3,12 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router';
 import { CostumeGrid, CostumeGridSkeleton } from '@/entities/costume/costume-grid';
 import { catalogOptions, themesOptions } from '@/entities/costume/queries';
-import { plural } from '@/shared/lib/format';
 import { usePageTitle } from '@/shared/lib/use-page-title';
 import { buttonClass } from '@/shared/ui/button';
 import { Handwriting } from '@/shared/ui/handwriting';
 import { CLOAKS, MASKS, type CloakColor, type MaskColor } from '@/widgets/showroom/looks';
 import { Swatches } from '@/widgets/showroom/swatches';
+import { ThemeList } from '@/widgets/theme-list';
 
 // Бібліотека 3D велика, тому вантажиться окремо й не затримує текст.
 const loadShowroom = () => import('@/widgets/showroom/showroom');
@@ -18,7 +18,7 @@ const rowClass = 'grid grid-cols-2 gap-x-4 gap-y-8 sm:gap-x-6 lg:grid-cols-4';
 export function HomePage() {
   usePageTitle();
   const themes = useQuery(themesOptions);
-  const costumes = useQuery(catalogOptions('pageSize=4'));
+  const costumes = useQuery(catalogOptions('pageSize=48'));
 
   return (
     <>
@@ -26,22 +26,7 @@ export function HomePage() {
       {themes.data && (
         <section className="mt-20 sm:mt-28">
           <h2 className="text-5xl sm:text-6xl">Куди збираєтеся?</h2>
-          <ul className="mt-8 border-b border-line">
-            {themes.data.map((theme) => (
-              <li key={theme.slug} className="border-t border-line">
-                <Link
-                  to={`/catalog?theme=${theme.slug}`}
-                  className="group grid items-baseline gap-x-8 gap-y-1 py-5 transition-[padding] duration-300 hover:pl-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)_auto] sm:py-7"
-                >
-                  <span className="font-display text-4xl leading-tight transition-colors group-hover:text-accent sm:text-5xl">
-                    {theme.name}
-                  </span>
-                  <span className="text-muted">{theme.description}</span>
-                  <span className="text-muted">{plural(theme.costumeCount, 'костюм', 'костюми', 'костюмів')}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <ThemeList themes={themes.data} costumes={costumes.data?.items ?? []} />
         </section>
       )}
 
@@ -50,12 +35,15 @@ export function HomePage() {
         <div className="mt-8">
           {costumes.isPending && <CostumeGridSkeleton count={4} className={rowClass} />}
           {costumes.isError && <p className="text-muted">{costumes.error.message}</p>}
-          {costumes.data && <CostumeGrid costumes={costumes.data.items} className={rowClass} />}
+          {costumes.data && <CostumeGrid costumes={costumes.data.items.slice(0, 4)} className={rowClass} />}
         </div>
       </section>
     </>
   );
 }
+
+/** Завіса відкривається один раз за відвідування. */
+let hasOpened = false;
 
 const facts = [
   { title: 'Увесь комплект', text: 'Показуємо костюм, лише якщо на ваші дати вільна кожна його річ.' },
@@ -72,6 +60,10 @@ function Hero() {
   // Сцену запускаємо, коли заголовок дописано: разом вони заважали б одне одному.
   const [isWritten, setIsWritten] = useState(false);
   const onWritten = useCallback(() => setIsWritten(true), []);
+  const [isOpening] = useState(!hasOpened);
+  useEffect(() => {
+    hasOpened = true;
+  }, []);
 
   return (
     <section ref={track} data-theme="dark" className="relative bg-ground -mt-(--header) ml-[calc(50%-50cqw)] w-[100cqw]">
@@ -87,6 +79,14 @@ function Hero() {
           />
         </picture>
         <Suspense fallback={null}>{isWritten && <Showroom cloak={cloak} mask={mask} track={track} />}</Suspense>
+        {['left-0 origin-left', 'right-0 origin-right'].map((side) => (
+          <div
+            key={side}
+            aria-hidden="true"
+            style={isOpening ? undefined : { animation: 'none' }}
+            className={`curtain curtain-half [--gathered:0] wide:[--gathered:0.07] ${side}`}
+          />
+        ))}
         <div className="absolute inset-x-0 bottom-0 h-3/5 bg-linear-to-t from-ground via-ground/80 to-transparent wide:h-32 wide:via-transparent" />
         <div className="absolute inset-y-0 left-0 hidden w-3/5 bg-linear-to-r from-ground/75 to-transparent wide:block" />
       </div>

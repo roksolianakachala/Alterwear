@@ -68,7 +68,7 @@ export function CatalogFilters({ filters }: { filters: ReturnType<typeof useCata
                 type="button"
                 aria-pressed={value('size') === size}
                 onClick={() => update({ size: value('size') === size ? '' : size })}
-                className="size-11 rounded-full border border-line bg-surface font-semibold transition hover:border-ink aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-ground"
+                className="size-11 chip"
               >
                 {size}
               </button>

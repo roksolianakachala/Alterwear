@@ -114,7 +114,7 @@ export function CostumePage() {
               </li>
             ))}
           </ul>
-          <Link to={`/constructor?${lookParams(costume.id, params)}`} className={buttonClass('secondary')}>
+          <Link to={`/constructor?${lookParams(costume.id, params)}`} className={`${buttonClass('secondary')} mt-4`}>
             Змінити кольори й деталі
           </Link>
 

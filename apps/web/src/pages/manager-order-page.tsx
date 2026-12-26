@@ -96,7 +96,7 @@ function Work({ order, isPending, onRun }: WorkProps) {
   const [photos, setPhotos] = useState<string[]>([]);
   const { status } = order;
   return (
-    <div className="mt-6 rounded-3xl bg-surface p-5 sm:p-7">
+    <div className="mt-6 panel p-5 sm:p-7">
       {status === 'accepted' && (
         <>
           <p className="mb-4 text-lg">

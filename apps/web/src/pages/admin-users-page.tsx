@@ -37,7 +37,7 @@ export function AdminUsersPage() {
             <Message title="Нікого не знайдено" />
           ) : (
             <>
-              <ul className="divide-y divide-line rounded-3xl bg-surface px-5">
+              <ul className="divide-y divide-line panel px-5">
                 {data.items.map((user) => (
                   <UserRow key={user.id} user={user} />
                 ))}

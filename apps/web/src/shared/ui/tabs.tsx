@@ -11,13 +11,17 @@ export function Tabs({ label, links }: { label: string; links: { to: string; lab
   }, [pathname]);
 
   return (
-    <nav ref={nav} aria-label={label} className="tabs-fade relative mb-8 flex gap-1 overflow-x-auto border-b border-line [scrollbar-width:none] sm:flex-wrap sm:overflow-visible print:hidden">
+    <nav
+      ref={nav}
+      aria-label={label}
+      className="tabs-fade relative mb-8 flex gap-1 overflow-x-auto border-b border-line [scrollbar-width:none] sm:flex-wrap sm:overflow-visible print:hidden"
+    >
       {links.map((link) => (
         <NavLink
           key={link.to}
           to={link.to}
           end={link.end}
-          className="border-b-3 border-transparent px-3 py-3 font-semibold whitespace-nowrap text-muted transition hover:text-ink aria-[current=page]:border-accent aria-[current=page]:text-ink sm:px-4"
+          className="lamp px-3 py-3 font-semibold whitespace-nowrap text-muted transition hover:text-ink aria-[current=page]:text-ink sm:px-4"
         >
           {link.label}
         </NavLink>

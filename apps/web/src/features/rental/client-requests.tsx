@@ -52,7 +52,7 @@ export function ClientRequests({ booking, onUpdated }: Props) {
       {requests.length > 0 && (
         <ul className="mb-4 space-y-3">
           {requests.map((request) => (
-            <li key={request.id} className="rounded-2xl bg-surface p-4">
+            <li key={request.id} className="panel p-4">
               <p className="font-semibold">{describe(request, booking)}</p>
               <p className="text-muted">
                 {statusTexts[request.status]}
@@ -146,7 +146,7 @@ function FormFooter({
   );
 }
 
-const formClass = 'space-y-4 rounded-3xl bg-surface p-5 sm:p-7';
+const formClass = 'space-y-4 panel p-5 sm:p-7';
 
 function ExtensionForm({ booking, onDone, onClose }: FormProps) {
   const { userId } = useSession();

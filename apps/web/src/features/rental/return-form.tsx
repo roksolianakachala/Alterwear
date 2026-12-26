@@ -74,7 +74,7 @@ export function ReturnForm({ booking, onDone }: Props) {
   };
 
   return (
-    <section className="mt-8 rounded-3xl bg-surface p-5 sm:p-7">
+    <section className="mt-8 panel p-5 sm:p-7">
       <h2 className="text-xl font-sans font-bold">Прийняти повернення</h2>
       <p className="mt-2 text-muted">Скануйте етикетки й оглядайте речі. Пошкоджена піде в ремонт і зникне з каталогу.</p>
       <div className="mt-4">

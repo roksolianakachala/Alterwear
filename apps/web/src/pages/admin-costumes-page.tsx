@@ -20,7 +20,7 @@ export function AdminCostumesPage() {
       </div>
       <Loaded query={query}>
         {(costumes) => (
-          <ul className="divide-y divide-line rounded-3xl bg-surface px-5">
+          <ul className="divide-y divide-line panel px-5">
             {costumes.map((costume) => (
               <li key={costume.id} className="relative flex flex-wrap items-center gap-x-4 gap-y-2 py-4">
                 {costume.imageUrl ? (

@@ -110,7 +110,7 @@ function RulesForm({ saved }: { saved: RentalRules }) {
   return (
     <form onSubmit={submit} noValidate className="space-y-6">
       {groups.map(({ title, rows }) => (
-        <fieldset key={title} className="rounded-3xl bg-surface p-5 sm:p-7">
+        <fieldset key={title} className="panel p-5 sm:p-7">
           <legend className="float-left mb-4 w-full text-xl font-bold">{title}</legend>
           <div className="clear-both grid items-start gap-x-6 gap-y-5 sm:grid-cols-2">
             {rows.map(({ key, label, hint }) => {

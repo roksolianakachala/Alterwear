@@ -47,7 +47,7 @@ function System() {
   if (!data) return null;
   const failed = data.failedEvents + data.failedEmails;
   return (
-    <section className="mb-6 rounded-3xl bg-surface p-5">
+    <section className="mb-6 panel p-5">
       <p>
         <span className={failed > 0 ? 'font-semibold text-accent' : 'font-semibold text-good'}>
           {failed > 0 ? `Не вдалося виконати задач: ${failed}` : 'Фонові задачі працюють'}

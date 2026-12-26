@@ -26,7 +26,7 @@ export function OrderReview({ order, isPending, onSubmit }: Props) {
   };
 
   return (
-    <form onSubmit={offer} noValidate className="mt-6 space-y-5 rounded-3xl bg-surface p-5 sm:p-7">
+    <form onSubmit={offer} noValidate className="mt-6 space-y-5 panel p-5 sm:p-7">
       <div className="grid gap-5 sm:grid-cols-2">
         <MoneyField
           label="Доплата за пошиття, грн"

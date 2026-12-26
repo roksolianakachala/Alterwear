@@ -8,12 +8,15 @@
 
   /* Темна тема. Світла й темні острівці на ній описані нижче. */
   --color-ink: #f6efe6;
-  --color-muted: #aaa19a;
-  --color-line: #3b3430;
-  --color-ground: #0b0a0a;
-  --color-surface: #171514;
+  --color-muted: #b3a5a0;
+  --color-line: #43302f;
+  --color-ground: #0d0909;
+  --color-surface: #1b1212;
   --color-accent: #ff9440;
   --color-accent-light: #ffb072;
+  /* Оксамит завіси. Однаковий удень і ввечері, текст на ньому завжди кремовий. */
+  --color-velvet: #7b1528;
+  --color-cream: #fbefe2;
   /* Стан: гаразд, увага, проблема. */
   --color-good: #4bd8a4;
   --color-warn: #f6e08a;
@@ -26,9 +29,9 @@
     }
   }
 
-  --radius-xl: 0.5rem;
-  --radius-2xl: 0.625rem;
-  --radius-3xl: 0.75rem;
+  --radius-xl: 0.7rem;
+  --radius-2xl: 0.9rem;
+  --radius-3xl: 1.25rem;
 }
 
 /* Текст і костюм поруч: ноутбук, планшет або телефон, повернутий боком. */
@@ -40,13 +43,15 @@
   }
   /* Тему можна задати й частині сторінки: 3D-сцена завжди темна. */
   [data-theme='dark'] {
+    --glow: #ff944024;
+    --shade: #0000;
     color-scheme: dark;
     color: var(--color-ink);
     --color-ink: #f6efe6;
-    --color-muted: #aaa19a;
-    --color-line: #3b3430;
-    --color-ground: #0b0a0a;
-    --color-surface: #171514;
+    --color-muted: #b3a5a0;
+    --color-line: #43302f;
+    --color-ground: #0d0909;
+    --color-surface: #1b1212;
     --color-accent: #ff9440;
     --color-accent-light: #ffb072;
     --color-good: #4bd8a4;
@@ -54,15 +59,17 @@
     --color-bad: #ffb0a8;
   }
   [data-theme='light'] {
+    --glow: #fff;
+    --shade: #7b152812;
     color-scheme: light;
     color: var(--color-ink);
-    --color-ink: #2b211b;
-    --color-muted: #6b5f56;
-    --color-line: #dccfc1;
-    --color-ground: #faf5ee;
-    --color-surface: #fffdf9;
-    --color-accent: #ad4e09;
-    --color-accent-light: #8c3e06;
+    --color-ink: #2c161a;
+    --color-muted: #705a5c;
+    --color-line: #e2cfcd;
+    --color-ground: #f7efed;
+    --color-surface: #fffbfa;
+    --color-accent: #96203a;
+    --color-accent-light: #7b1528;
     --color-good: #0b6b4a;
     --color-warn: #7a5200;
     --color-bad: #a3241c;
@@ -79,7 +86,10 @@
     }
   }
   body {
-    @apply bg-ground font-sans text-ink italic antialiased print:bg-white;
+    @apply bg-ground font-sans text-ink italic antialiased print:bg-white print:bg-none;
+    /* Удень світло падає з вікна гримерки, увечері зверху світить софіт. */
+    background-image: radial-gradient(70rem 34rem at 50% -10rem, var(--glow), transparent);
+    background-repeat: no-repeat;
     font-synthesis: none;
   }
   .font-display {
@@ -131,4 +141,267 @@
 @utility stage {
   background: radial-gradient(ellipse 62% 48% at 50% 52%, #6b4a33, #2c211b 62%, #1a1614);
   color: #f6efe6;
+}
+
+/* Де курсор над елементом. Значення ставить useSpotlight. */
+@property --x {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: -640px;
+}
+@property --y {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: -640px;
+}
+@property --fill {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 0%;
+}
+
+/* Панель: за курсором рухається світло, найяскравіше на рамці. За мотивами Magic Card з Magic UI (MIT). */
+@utility panel {
+  position: relative;
+  isolation: isolate;
+  border: 1px solid transparent;
+  border-radius: var(--radius-3xl);
+  background:
+    linear-gradient(var(--color-surface) 0 0) padding-box,
+    radial-gradient(16rem circle at var(--x) var(--y), var(--color-accent), var(--color-line) 100%) border-box;
+  box-shadow: 0 1.25rem 2.5rem -1.5rem var(--shade);
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: radial-gradient(22rem circle at var(--x) var(--y), --alpha(var(--color-accent) / 9%), transparent);
+    pointer-events: none;
+  }
+  /* Кабінет прокату спокійніший: лише рамка. */
+  [data-calm] &::before {
+    display: none;
+  }
+}
+
+/* Кнопка-квиток: з боків вирізи, як на театральному квитку. */
+@utility ticket {
+  --cut: 0.42rem;
+  position: relative;
+  isolation: isolate;
+  border-radius: 0.7rem;
+  transition:
+    color 0.3s,
+    translate 0.2s,
+    opacity 0.2s;
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    mask:
+      radial-gradient(circle at 0 50%, transparent var(--cut), #000 calc(var(--cut) + 0.5px)) left / 51% 100% no-repeat,
+      radial-gradient(circle at 100% 50%, transparent var(--cut), #000 calc(var(--cut) + 0.5px)) right / 51% 100% no-repeat;
+  }
+  &:active:not(:disabled) {
+    translate: 0 1px;
+  }
+}
+/* Блік пробігає, коли наводять курсор. За мотивами Shimmer Button з Magic UI (MIT). */
+@utility ticket-primary {
+  color: var(--color-ground);
+  &::before {
+    background: linear-gradient(180deg, color-mix(in oklab, var(--color-accent), #fff 14%), var(--color-accent) 55%);
+    box-shadow: none;
+  }
+  &::after {
+    background: linear-gradient(105deg, transparent 40%, #ffffff8c 50%, transparent 60%) 130% 0 / 260% 100% no-repeat;
+  }
+  &:hover:not(:disabled)::after {
+    background-position: -60% 0;
+    transition: background-position 0.8s ease-out;
+  }
+}
+/* Оксамит заливає кнопку від місця, де торкнувся курсор. */
+@utility ticket-secondary {
+  &::before {
+    background: var(--color-muted);
+    opacity: 0.6;
+  }
+  &::after {
+    --fill: 0%;
+    inset: 1px;
+    border-radius: calc(0.7rem - 1px);
+    background: radial-gradient(
+      circle at var(--x) var(--y),
+      var(--color-velvet) var(--fill),
+      var(--color-surface) calc(var(--fill) + 0.5%)
+    );
+    transition: --fill 0.45s ease-out;
+  }
+  @media (hover: hover) {
+    &:hover:not(:disabled) {
+      color: var(--color-cream);
+      &::after {
+        --fill: 120%;
+      }
+    }
+  }
+}
+
+/* Кругла або довга кнопка вибору. Вибране вкрите оксамитом. */
+@utility chip {
+  border: 1px solid var(--color-line);
+  border-radius: 99rem;
+  background: var(--color-surface);
+  font-weight: 600;
+  transition:
+    background-color 0.25s,
+    border-color 0.25s,
+    color 0.25s,
+    box-shadow 0.25s;
+  &:hover:not(:disabled) {
+    border-color: var(--color-accent);
+  }
+  &[aria-pressed='true'] {
+    border-color: var(--color-velvet);
+    background: var(--color-velvet);
+    color: var(--color-cream);
+    box-shadow:
+      inset 0 1px 0 #ffffff30,
+      0 0.4rem 1rem -0.4rem var(--color-velvet);
+  }
+}
+
+/* Відкрита сторінка в меню освітлена знизу, як рампою. */
+@utility lamp {
+  position: relative;
+  &[aria-current='page']::after {
+    content: '';
+    position: absolute;
+    inset: auto 22% 0;
+    height: 3px;
+    border-radius: 3px 3px 0 0;
+    background: var(--color-accent);
+    box-shadow:
+      0 0 0.7rem 1px --alpha(var(--color-accent) / 60%),
+      0 -0.5rem 1.3rem 0.25rem --alpha(var(--color-accent) / 28%);
+  }
+}
+
+/* Складки оксамитової завіси. */
+@utility curtain {
+  background-color: #5a0e1d;
+  background-image:
+    linear-gradient(#0000 55%, #0007),
+    repeating-linear-gradient(90deg, #0000 0 1.1rem, #0004 1.9rem, #0000 2.6rem 4.3rem, #0003 4.8rem, #0000 5.2rem),
+    repeating-linear-gradient(90deg, #35060f 0, #8a1a30 1.3rem, #b02b45 1.7rem, #7b1528 2.3rem, #35060f 3.4rem);
+}
+@keyframes curtain {
+  from {
+    transform: scaleX(1);
+  }
+}
+@utility curtain-half {
+  position: absolute;
+  inset-block: 0;
+  width: 51%;
+  box-shadow: 0 0 3rem #000c;
+  transform: scaleX(var(--gathered));
+  @media (prefers-reduced-motion: no-preference) {
+    animation: curtain 2.4s 0.9s cubic-bezier(0.7, 0, 0.2, 1) backwards;
+  }
+}
+
+/* Картка костюма ледь повертається за курсором. --tilt-x і --tilt-y від -1 до 1. */
+@utility tilt {
+  transform: perspective(50rem) rotateX(calc(var(--tilt-y, 0) * -5deg)) rotateY(calc(var(--tilt-x, 0) * 7deg));
+  transition: transform 0.25s ease-out;
+  @media (prefers-reduced-motion: reduce) {
+    transform: none;
+  }
+}
+/* Бирка з ціною: паперова, з отвором, гойдається на шпильці. */
+@utility tag {
+  transform-origin: 0.8rem 50%;
+  rotate: -5deg;
+  padding: 0.3rem 0.8rem 0.3rem 1.65rem;
+  color: #2c161a;
+  background: #f4e4cf;
+  clip-path: polygon(0.7rem 0, 100% 0, 100% 100%, 0.7rem 100%, 0 70%, 0 30%);
+  mask: radial-gradient(circle at 0.9rem 50%, transparent 0.21rem, #000 calc(0.21rem + 0.5px));
+}
+@keyframes swing {
+  25% {
+    rotate: 7deg;
+  }
+  55% {
+    rotate: -10deg;
+  }
+  80% {
+    rotate: -2deg;
+  }
+}
+
+/* Стрічка, що пливе без кінця. За мотивами Marquee з Magic UI (MIT). */
+@keyframes drift {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+/* Нова тема розходиться колом від кнопки. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+/* Список у кольорах сайту там, де браузер це вміє. В інших лишається звичайний. */
+@supports (appearance: base-select) {
+  select:not([multiple]),
+  ::picker(select) {
+    appearance: base-select;
+  }
+  select:not([multiple]) {
+    align-items: center;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  ::picker(select) {
+    margin-block: 0.35rem;
+    max-height: 22rem;
+    padding: 0.35rem;
+    border: 1px solid var(--color-line);
+    border-radius: 0.9rem;
+    background: var(--color-surface);
+    color: var(--color-ink);
+    box-shadow: 0 1.5rem 3rem -1rem #0009;
+  }
+  select::picker-icon {
+    color: var(--color-accent);
+    transition: rotate 0.2s;
+  }
+  select:open::picker-icon {
+    rotate: 180deg;
+  }
+  option {
+    padding: 0.55rem 0.7rem;
+    border-radius: 0.55rem;
+  }
+  option:hover,
+  option:focus-visible {
+    background: --alpha(var(--color-accent) / 14%);
+    outline: none;
+  }
+  option:checked {
+    background: var(--color-velvet);
+    color: var(--color-cream);
+  }
+  option::checkmark {
+    display: none;
+  }
 }

@@ -216,7 +216,7 @@ export function TailoringForm({ themes, terms, savedMeasurements }: Props) {
         </Section>
       </div>
 
-      <aside className="rounded-3xl bg-surface p-5 sm:p-7 lg:sticky lg:top-6">
+      <aside className="panel p-5 sm:p-7 lg:sticky lg:top-6">
         <h2 className="text-3xl">Приблизна ціна</h2>
         <dl className="mt-4 space-y-2" aria-live="polite">
           <Row label="Доплата за пошиття" value={formatPrice(price.sewingFee)} />

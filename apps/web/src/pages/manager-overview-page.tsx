@@ -27,7 +27,7 @@ export function ManagerOverviewPage() {
                 </Link>
               </div>
               {openExceptions === 0 ? (
-                <p className="rounded-3xl bg-surface p-5">Нічого не потрібно: система справляється сама.</p>
+                <p className="panel p-5">Нічого не потрібно: система справляється сама.</p>
               ) : (
                 <Loaded query={exceptions}>{({ items }) => <ExceptionList items={items} />}</Loaded>
               )}
@@ -57,7 +57,7 @@ function Today({ today }: { today: Overview['today'] }) {
     <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
       {tiles.map(({ label, value, to, isAlarm }) => (
         <li key={label}>
-          <Link to={to} className="block h-full rounded-3xl border border-line bg-surface p-5 transition hover:border-ink">
+          <Link to={to} className="block h-full panel p-5 transition hover:border-ink">
             <span className={`block text-4xl font-bold ${isAlarm ? 'text-accent' : ''}`}>{value}</span>
             <span className="text-muted">{label}</span>
           </Link>
@@ -82,7 +82,7 @@ function Automation({ data }: { data: Overview['automation'] }) {
   return (
     <section>
       <h2 className="mb-4 text-3xl">Автоматично за 30 днів</h2>
-      <dl className="divide-y divide-line rounded-3xl bg-surface px-5">
+      <dl className="divide-y divide-line panel px-5">
         {rows.map(({ label, value }) => (
           <div key={label} className="flex justify-between gap-4 py-3">
             <dt className="text-muted">{label}</dt>

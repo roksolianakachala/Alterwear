@@ -51,7 +51,7 @@ export function ManagerBookingsPage() {
             type="button"
             aria-pressed={item === tab}
             onClick={() => update({ tab: item })}
-            className="min-h-11 rounded-full border border-line bg-surface px-5 font-semibold transition hover:border-ink aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-ground"
+            className="min-h-11 chip px-5"
           >
             {tabLabels[item]}
             {data && item !== 'closed' && data.counts[item]! > 0 && <span className="ml-2 opacity-70">{data.counts[item]}</span>}
@@ -71,7 +71,7 @@ export function ManagerBookingsPage() {
           <Message title={q ? 'Нічого не знайдено' : emptyTexts[tab]} />
         ) : (
           <>
-            <ul className="divide-y divide-line rounded-3xl bg-surface px-5">
+            <ul className="divide-y divide-line panel px-5">
               {data.items.map((booking) => (
                 <BookingRow key={booking.id} booking={booking} />
               ))}

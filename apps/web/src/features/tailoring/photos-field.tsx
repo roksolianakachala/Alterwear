@@ -27,7 +27,7 @@ export function PhotosField({ photos, max, path, error, onChange }: Props) {
         ))}
       </ul>
       {photos.length < max && (
-        <label className="inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-line bg-surface px-6 font-semibold hover:border-ink has-focus-visible:outline-2">
+        <label className="ticket ticket-secondary inline-flex min-h-11 cursor-pointer items-center px-6 font-semibold has-focus-visible:outline-2">
           {upload.isPending ? 'Завантажуємо…' : 'Додати фото'}
           <input
             type="file"

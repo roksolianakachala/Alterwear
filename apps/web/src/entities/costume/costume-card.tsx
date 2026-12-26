@@ -8,28 +8,31 @@ import { RatingLine } from './rating';
 
 export function CostumeCard({ costume }: { costume: Costume }) {
   return (
-    <article className="group relative">
-      <div className="overflow-hidden rounded-3xl bg-line">
-        {costume.imageUrl ? (
-          <img
-            src={pictureOf(costume.imageUrl)}
-            alt=""
-            loading="lazy"
-            className="stage aspect-5/6 w-full object-cover transition duration-500 group-hover:scale-[1.03] motion-reduce:transition-none"
-          />
-        ) : (
-          <NoPhoto className="aspect-5/6 w-full" />
-        )}
+    <article className="tilt-area group relative">
+      <div className="tilt relative">
+        <div className="panel relative overflow-hidden">
+          {costume.imageUrl ? (
+            <img
+              src={pictureOf(costume.imageUrl)}
+              alt=""
+              loading="lazy"
+              className="stage aspect-5/6 w-full object-cover transition duration-500 group-hover:scale-105 motion-reduce:transition-none"
+            />
+          ) : (
+            <NoPhoto className="aspect-5/6 w-full" />
+          )}
+          <span className="pointer-events-none absolute inset-0 bg-[radial-gradient(14rem_circle_at_var(--x)_var(--y),#ffd9a83d,transparent)] mix-blend-screen" />
+        </div>
+        <p className="tag absolute -bottom-3 left-3 text-sm group-hover:animate-[swing_0.9s_ease-in-out] motion-reduce:animate-none sm:text-base">
+          <span className="font-bold">{formatPrice(costume.dailyPrice)}</span>
+          <span className="max-sm:sr-only"> за добу</span>
+        </p>
       </div>
-      <h3 className="mt-3 font-display text-[1.7rem] leading-[1.05] sm:text-4xl">
+      <h3 className="mt-5 font-display text-[1.7rem] leading-[1.05] sm:text-4xl">
         <Link to={`/costumes/${costume.id}`} className="after:absolute after:inset-0 after:rounded-3xl">
           {costume.title}
         </Link>
       </h3>
-      <p className="mt-1">
-        <span className="font-semibold">{formatPrice(costume.dailyPrice)}</span>
-        <span className="text-muted"> за добу</span>
-      </p>
       <RatingLine rating={costume.rating} count={costume.reviewCount} />
       <p className="mt-0.5 text-sm text-muted">
         {costume.sizes.length > 0 ? `Розміри: ${costume.sizes.join(', ')}` : 'Зараз немає повного комплекту'}

@@ -35,7 +35,7 @@ function Report({ cash }: { cash: Cash }) {
     <>
       <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {tiles.map((tile) => (
-          <li key={tile.label} className="rounded-2xl bg-surface p-4">
+          <li key={tile.label} className="panel p-4">
             <span className="block text-xl font-bold sm:text-3xl">{formatPrice(tile.value)}</span>
             <span className="text-muted">{tile.label}</span>
           </li>
@@ -44,7 +44,7 @@ function Report({ cash }: { cash: Cash }) {
       {cash.unsettled.length > 0 && (
         <section className="mt-8">
           <h2 className="mb-3 text-3xl">Треба розрахуватися</h2>
-          <ul className="divide-y divide-line rounded-3xl bg-surface px-5">
+          <ul className="divide-y divide-line panel px-5">
             {cash.unsettled.map(({ bookingId, customer, rentDue }) => (
               <li key={bookingId} className="flex flex-wrap items-center justify-between gap-x-4 py-3">
                 <Link to={`/manager/bookings/${bookingId}`} className="underline">
@@ -63,7 +63,7 @@ function Report({ cash }: { cash: Cash }) {
         {cash.payments.length === 0 ? (
           <Message title="Записів немає" />
         ) : (
-          <ul className="divide-y divide-line rounded-3xl bg-surface px-5">
+          <ul className="divide-y divide-line panel px-5">
             {cash.payments.map((payment) => (
               <li key={payment.id} className="py-3">
                 <PaymentLine payment={payment} />

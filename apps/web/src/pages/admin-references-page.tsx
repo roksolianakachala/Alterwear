@@ -233,7 +233,7 @@ function RuleForm({ components, onClose }: { components: References['components'
   );
 }
 
-const formClass = 'mb-4 space-y-4 rounded-2xl bg-surface p-5';
+const formClass = 'mb-4 space-y-4 panel p-5';
 
 function Section({ title, onAdd, children }: { title: string; onAdd: () => void; children: ReactNode }) {
   return (

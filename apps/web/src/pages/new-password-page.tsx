@@ -25,7 +25,7 @@ export function NewPasswordPage() {
     );
   }
   return (
-    <div className="mx-auto mt-8 max-w-md rounded-3xl bg-surface p-6 sm:p-10">
+    <div className="mx-auto mt-8 max-w-md panel p-6 sm:p-10">
       <h1 className="mb-7 text-5xl">Новий пароль</h1>
       <NewPasswordForm />
       <Link to="/bookings" className="mt-6 inline-block text-muted underline">

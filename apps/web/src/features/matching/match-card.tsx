@@ -9,7 +9,7 @@ type Props = { match: Match; action: string; isDisabled: boolean; error?: string
 export function MatchCard({ match, action, isDisabled, error, onBook }: Props) {
   const { costume, items, price, reasons, warnings } = match;
   return (
-    <article className="grid gap-6 rounded-3xl bg-surface p-5 sm:grid-cols-[11rem_1fr] sm:p-7">
+    <article className="grid gap-6 panel p-5 sm:grid-cols-[11rem_1fr] sm:p-7">
       {costume.imageUrl && (
         <img src={pictureOf(costume.imageUrl)} alt="" className="stage aspect-5/6 object-cover w-32 rounded-2xl sm:w-full" />
       )}

@@ -106,7 +106,7 @@ export function BookingPage() {
       </div>
 
       {booking.holdSecondsLeft !== null && (
-        <section className="mt-6 flex flex-wrap items-center justify-between gap-5 rounded-3xl border border-accent/50 bg-surface p-6 sm:p-8">
+        <section className="mt-6 flex flex-wrap items-center justify-between gap-5 panel border border-accent/50 p-6 sm:p-8">
           <div>
             <p className="text-muted">Комплект тримаємо для вас ще</p>
             <HoldCountdown key={booking.id} secondsLeft={booking.holdSecondsLeft} onExpire={reload} />

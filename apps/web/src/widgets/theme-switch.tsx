@@ -1,10 +1,29 @@
+import type { MouseEvent } from 'react';
+import { flushSync } from 'react-dom';
 import { setTheme, useTheme } from '@/shared/lib/theme';
 
 export function ThemeSwitch({ className }: { className: string }) {
   const isDark = useTheme() === 'dark';
   const label = isDark ? 'Світла тема' : 'Темна тема';
+  // Нова тема розходиться колом від кнопки. За мотивами Animated Theme Toggler з Magic UI (MIT).
+  const change = ({ currentTarget }: MouseEvent) => {
+    const next = () => setTheme(isDark ? 'light' : 'dark');
+    if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return next();
+    const { left, top, width, height } = currentTarget.getBoundingClientRect();
+    const [x, y] = [left + width / 2, top + height / 2];
+    const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+    void document
+      .startViewTransition(() => flushSync(next))
+      .ready.then(() =>
+        document.documentElement.animate(
+          { clipPath: [`circle(0 at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
+          { duration: 550, easing: 'ease-in-out', pseudoElement: '::view-transition-new(root)' },
+        ),
+      )
+      .catch(() => undefined);
+  };
   return (
-    <button type="button" title={label} onClick={() => setTheme(isDark ? 'light' : 'dark')} className={className}>
+    <button type="button" title={label} onClick={change} className={className}>
       <svg
         viewBox="0 0 24 24"
         aria-hidden="true"

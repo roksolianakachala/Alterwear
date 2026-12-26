@@ -7,6 +7,7 @@
 - **Сайт:** React, Vite, Tailwind CSS, TanStack Query, React Hook Form
 - **Сервер:** NestJS, Drizzle ORM, Swagger
 - **База та вхід:** PostgreSQL і Supabase Auth
+- **Оформлення:** кнопки, панелі, стрічка й перемикач теми зроблені за мотивами [Magic UI](https://magicui.design) (ліцензія MIT)
 - **Спільне:** TypeScript, схеми Zod, pnpm workspaces
 
 ## Перший запуск

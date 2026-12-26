@@ -36,7 +36,7 @@ export function OrderDetails({ order, children }: { order: TailoringOrder; child
   const { measurements } = order;
   return (
     <div className="mt-8 space-y-8">
-      <dl className="grid gap-x-10 gap-y-5 rounded-3xl bg-surface p-5 sm:grid-cols-2 sm:p-7">
+      <dl className="grid gap-x-10 gap-y-5 panel p-5 sm:grid-cols-2 sm:p-7">
         <Fact label="Видача й повернення">{formatPeriod(order.startDate, order.endDate)}</Fact>
         <Fact label="Доплата за пошиття">{formatPrice(order.sewingFee)}</Fact>
         <Fact label="Оренда">{formatPrice(order.rent)}</Fact>

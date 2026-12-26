@@ -25,7 +25,7 @@ const adminLinks = [
 export function ManagerLayout() {
   const isAdmin = useProfile().data?.role === 'admin';
   return (
-    <div className="mt-4">
+    <div data-calm className="mt-4">
       <Tabs label="Кабінет прокату" links={isAdmin ? [...managerLinks, ...adminLinks] : managerLinks} />
       <Outlet />
     </div>

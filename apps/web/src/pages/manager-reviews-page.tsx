@@ -42,7 +42,7 @@ export function ManagerReviewsPage() {
             type="button"
             aria-pressed={item === status}
             onClick={() => update({ status: item === 'pending' ? '' : item })}
-            className="min-h-11 rounded-full border border-line bg-surface px-4 font-semibold aria-pressed:bg-ink aria-pressed:text-ground"
+            className="min-h-11 chip px-4"
           >
             {labels[item]}
           </button>
@@ -60,7 +60,7 @@ export function ManagerReviewsPage() {
         ) : data.length === 0 ? (
           <Message title="Тут порожньо" />
         ) : (
-          <ul className="divide-y divide-line rounded-3xl bg-surface px-5">
+          <ul className="divide-y divide-line panel px-5">
             {data.map((review) => (
               <li key={review.id} className="grid gap-3 py-5 md:grid-cols-[1fr_auto] md:items-center">
                 <div>

@@ -62,12 +62,7 @@ function Month({ month, rows }: { month: string; rows: Calendar }) {
           </li>
         ))}
       </ul>
-      <div
-        className="overflow-x-auto rounded-3xl bg-surface p-4"
-        tabIndex={0}
-        role="region"
-        aria-label="Зайнятість костюмів за днями"
-      >
+      <div className="overflow-x-auto panel p-4" tabIndex={0} role="region" aria-label="Зайнятість костюмів за днями">
         <div className="min-w-max">
           <div className="grid text-center text-sm" style={columns}>
             {Array.from({ length }, (_, day) => {

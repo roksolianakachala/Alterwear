@@ -165,7 +165,7 @@ export function ConstructorPage() {
                     type="button"
                     aria-pressed={item === size}
                     onClick={() => update({ size: item })}
-                    className="size-11 rounded-full border border-line font-semibold transition hover:border-ink aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-ground"
+                    className="size-11 chip"
                   >
                     {item}
                   </button>
@@ -206,7 +206,7 @@ export function ConstructorPage() {
             </div>
           </fieldset>
 
-          <section aria-live="polite" className="rounded-3xl bg-surface p-5 empty:hidden sm:p-7">
+          <section aria-live="polite" className="panel p-5 empty:hidden sm:p-7">
             {composed.isError && <p className="text-accent">{composed.error.message}</p>}
             {/* Коли дати вибрано, причини й варіанти показує календар. */}
             {problems.length > 0 && !(from && to) && (

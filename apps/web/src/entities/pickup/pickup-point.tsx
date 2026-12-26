@@ -31,7 +31,7 @@ export function PickupMap({ className = '' }: { className?: string }) {
       title={`Карта: ${PICKUP_ADDRESS}`}
       loading="lazy"
       referrerPolicy="strict-origin-when-cross-origin"
-      className={`w-full rounded-3xl border border-line bg-surface ${className}`}
+      className={`w-full panel ${className}`}
     />
   );
 }
@@ -39,7 +39,7 @@ export function PickupMap({ className = '' }: { className?: string }) {
 /** Де забрати й куди повернути костюм. */
 export function PickupPoint({ className = '' }: { className?: string }) {
   return (
-    <section className={`rounded-3xl bg-surface p-5 sm:p-7 ${className}`}>
+    <section className={`panel p-5 sm:p-7 ${className}`}>
       <h2 className="font-sans text-xl font-bold">Де забрати й повернути костюм</h2>
       <p className="mt-3 text-lg font-semibold">{PICKUP_ADDRESS}</p>
       <p className="mt-1 mb-4 text-muted">{CONTACTS.directions}</p>

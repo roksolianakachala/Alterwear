@@ -93,7 +93,7 @@ export function ManagerBookingPage() {
         <p className="mt-4 font-semibold text-accent">Клієнт запізнюється на {plural(daysOverdue, 'день', 'дні', 'днів')}</p>
       )}
 
-      <dl className="mt-6 grid gap-x-10 gap-y-5 rounded-3xl bg-surface p-5 sm:grid-cols-2 sm:p-7">
+      <dl className="mt-6 grid gap-x-10 gap-y-5 panel p-5 sm:grid-cols-2 sm:p-7">
         <Fact label="Клієнт">
           {customer.fullName && <span className="block">{customer.fullName}</span>}
           <a href={`mailto:${customer.email}`} className="break-all underline">
@@ -223,7 +223,7 @@ export function ManagerBookingPage() {
           <h2 className="text-xl font-sans font-bold">Заміни</h2>
           <ul className="mt-3 space-y-3">
             {replacements.map((entry) => (
-              <li key={entry.id} className="rounded-2xl bg-surface p-4">
+              <li key={entry.id} className="panel p-4">
                 <p>
                   <span className="font-semibold">{entry.oldItem.name}</span>: {describeItem(entry.oldItem)} →{' '}
                   {describeItem(entry.newItem)}
@@ -284,7 +284,7 @@ function ReasonForm({ action, isPending, onSubmit, onClose }: ReasonFormProps) {
   const isShort = reason.trim().length < 3;
   return (
     <form
-      className="mt-5 max-w-xl space-y-3 rounded-3xl bg-surface p-5"
+      className="mt-5 max-w-xl space-y-3 panel p-5"
       onSubmit={(event) => {
         event.preventDefault();
         onSubmit(reason);
