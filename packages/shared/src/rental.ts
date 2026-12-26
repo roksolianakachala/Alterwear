@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { decisionSchema } from './automation.js';
 import { rawMeasurements } from './customers.js';
+import { money, optionalText, reasonText, searchText } from './input.js';
 import { PAYMENT_METHODS, paymentSchema } from './payments.js';
 import { BOOKING_STATUSES, bookingSchema, kitItemSchema } from './bookings.js';
 
@@ -16,7 +17,7 @@ export type BookingTab = keyof typeof BOOKING_TABS;
 export const managerBookingsQuerySchema = z.object({
   tab: z.enum(Object.keys(BOOKING_TABS) as [BookingTab, ...BookingTab[]]).default('confirmed'),
   /** Номер броні, ім'я або пошта клієнта. */
-  q: z.string().trim().max(80).optional(),
+  q: searchText.optional(),
   page: z.coerce.number().int().min(1).max(1000).default(1),
 });
 
@@ -62,12 +63,12 @@ export const returnRequestSchema = z.object({
         .object({
           itemId: z.number().int().positive(),
           state: z.enum(RETURN_STATES),
-          note: z.string().trim().max(300).default(''),
+          note: optionalText('Примітка', 300).default(''),
           /** Скільки утримати із застави за цю річ, у копійках. */
-          charge: z.number().int().nonnegative('Сума не може бути від’ємною').default(0),
+          charge: money('Сума', 0, 1_000_000).default(0),
         })
         .superRefine(({ state, note, charge }, ctx) => {
-          if (state === 'damaged' && !note) ctx.addIssue({ code: 'custom', path: ['note'], message: 'Опишіть пошкодження' });
+          if (state === 'damaged' && !/\p{L}{2}/u.test(note)) ctx.addIssue({ code: 'custom', path: ['note'], message: 'Опишіть пошкодження словами' });
           if (state === 'ok' && charge > 0) {
             ctx.addIssue({ code: 'custom', path: ['charge'], message: 'За справну річ нічого не утримують' });
           }
@@ -75,7 +76,7 @@ export const returnRequestSchema = z.object({
     )
     .min(1)
     .max(20),
-  lateFee: z.number().int().nonnegative('Сума не може бути від’ємною').default(0),
+  lateFee: money('Сума', 0, 1_000_000).default(0),
   /** Доплата за оренду, яку бачив працівник. Якщо вона вже інша, сервер попросить перевірити ще раз. */
   rentDue: z.number().int().optional(),
   /** Як розрахувалися. */
@@ -85,7 +86,7 @@ export const returnRequestSchema = z.object({
 export const replacementRequestSchema = z.object({
   oldItemId: z.number().int().positive(),
   newItemId: z.number({ error: 'Виберіть річ на заміну' }).int().positive(),
-  reason: z.string().trim().min(3, 'Поясніть клієнту причину').max(300),
+  reason: reasonText('Поясніть клієнту причину словами'),
 });
 /** Клієнт погоджує або відхиляє, менеджер може відкликати. */
 export const replacementDecisionSchema = z.object({ status: z.enum(['accepted', 'declined', 'cancelled']) });
@@ -103,7 +104,7 @@ export const ITEM_STATES = ['free', 'rented', 'overdue', 'cleaning', 'repair', '
 export const ITEM_CONDITIONS = ['available', 'cleaning', 'repair', 'retired'] as const;
 
 export const inventoryQuerySchema = z.object({
-  q: z.string().trim().max(80).optional(),
+  q: searchText.optional(),
   state: z.enum(ITEM_STATES).optional(),
   page: z.coerce.number().int().min(1).max(1000).default(1),
 });

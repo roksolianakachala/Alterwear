@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { optionalText, searchText } from './input.js';
 
 /** Для кого костюм. Дитячим вважаємо розмір до 15 років включно, від 16 діє доросла сітка. */
 export const AUDIENCES = ['adult', 'child'] as const;
@@ -31,8 +32,11 @@ export const CATALOG_SORTS = ['relevance', 'popular', 'rating', 'price-asc', 'pr
 /** Технічна межа. Справжній найдовший строк задають правила прокату. */
 export const LONGEST_RENTAL_DAYS = 30;
 
-const isoDate = z.iso.date('Дата має бути у форматі РРРР-ММ-ДД');
-const kopecks = z.coerce.number().int().nonnegative();
+const isoDate = z.iso.date('Виберіть дату');
+const kopecks = z.coerce
+  .number('Ціна: вкажіть суму цифрами')
+  .int('Ціна: вкажіть суму цифрами')
+  .nonnegative('Ціна не може бути від’ємною');
 
 export const rentalDays = (from: string, to: string) =>
   Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000) + 1;
@@ -40,10 +44,10 @@ export const rentalDays = (from: string, to: string) =>
 /** Одна схема описує фільтри і для адресного рядка сайту, і для запиту до API. */
 export const catalogQuerySchema = z
   .object({
-    q: z.string().trim().max(80).optional(),
+    q: searchText.optional(),
     /** Без вибору кожен костюм показуємо одним записом, а вік вибирають на його сторінці. */
     audience: z.enum(AUDIENCES).optional(),
-    theme: z.string().max(50).optional(),
+    theme: optionalText('Тематика', 100).optional(),
     size: z.enum(SIZES).optional(),
     /** Відтінок із палітри, наприклад #8f1428. Шукаємо костюми з найближчими кольорами. */
     shade: z

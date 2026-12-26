@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { reasonText } from './input.js';
 
 /** Одна перевірка автоматичного рішення: що перевіряли та чи все гаразд. */
 export const checkSchema = z.object({ text: z.string(), passed: z.boolean() });
@@ -32,7 +33,7 @@ export const exceptionsPageSchema = z.object({
   pageSize: z.number().int(),
 });
 /** Кожне ручне втручання має пояснення для журналу. */
-export const resolutionSchema = z.object({ resolution: z.string().trim().min(3, 'Напишіть, що ви зробили').max(300) });
+export const resolutionSchema = z.object({ resolution: reasonText('Напишіть, що ви зробили, хоча б одним словом') });
 
 export const decisionSchema = z.object({
   at: z.string(),

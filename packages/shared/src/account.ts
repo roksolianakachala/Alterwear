@@ -1,13 +1,20 @@
 import { z } from 'zod';
 import { profileSchema } from './customers.js';
+import { emailAddress, newPassword, personName, phoneNumber } from './input.js';
+
+export const signInSchema = z.object({
+  fullName: z.string(),
+  email: emailAddress,
+  password: z.string().min(1, 'Вкажіть пароль'),
+});
+export const signUpSchema = z.object({ fullName: personName, email: emailAddress, password: newPassword });
+export const forgotPasswordSchema = z.object({ email: emailAddress });
+export const newPasswordSchema = z.object({ password: newPassword });
 
 export const profileUpdateSchema = z.object({
-  fullName: z.string().trim().min(2, 'Вкажіть ім’я').max(80, 'Ім’я задовге'),
+  fullName: personName,
   /** Порожній рядок прибирає номер. */
-  phone: z
-    .string()
-    .transform((text) => text.replace(/[\s()-]/g, '').replace(/^0(?=\d{9}$)/, '+380'))
-    .pipe(z.string().regex(/^(\+\d{10,14})?$/, 'Номер на зразок +380 67 123 45 67')),
+  phone: phoneNumber,
   wantsEmails: z.boolean().optional(),
 });
 

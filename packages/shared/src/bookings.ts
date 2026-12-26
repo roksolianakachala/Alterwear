@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { clientRequestSchema } from './client-requests.js';
+import { optionalText } from './input.js';
 import { ownReviewSchema } from './reviews.js';
 import { rentalDays, LONGEST_RENTAL_DAYS, SIZES } from './catalog.js';
 import type { RentalRules } from './rules.js';
@@ -21,7 +22,7 @@ export const kyivDate = (moment = new Date()) => moment.toLocaleDateString('sv-S
 export const addDays = (date: string, days: number) =>
   new Date(Date.parse(date) + days * 86_400_000).toISOString().slice(0, 10);
 
-const isoDate = z.iso.date('Дата має бути у форматі РРРР-ММ-ДД');
+const isoDate = z.iso.date('Виберіть дату');
 
 export type PeriodRules = Pick<RentalRules, 'minRentalDays' | 'maxRentalDays' | 'horizonDays'>;
 /** Схеми перевіряють лише технічні межі. Діючі правила прокату знає сервер. */
@@ -34,8 +35,10 @@ export function rentalPeriodIssues(
   today: string,
   { minRentalDays, maxRentalDays, horizonDays }: PeriodRules = TECHNICAL_LIMITS,
 ): { path: 'from' | 'to'; message: string }[] {
-  const days = rentalDays(from, to);
   const issues: { path: 'from' | 'to'; message: string }[] = [];
+  // Про порожню дату вже сказала сама схема.
+  if (!Date.parse(from) || !Date.parse(to)) return issues;
+  const days = rentalDays(from, to);
   if (from < today) issues.push({ path: 'from', message: 'Ця дата вже минула' });
   if (from > addDays(today, horizonDays)) {
     issues.push({ path: 'from', message: `Бронювати можна не далі ніж на ${horizonDays} днів уперед` });
@@ -152,7 +155,7 @@ export const bookingSchema = z.object({
 export const bookingStatusChangeSchema = z.object({
   status: z.enum(['confirmed', 'rejected', 'cancelled']),
   /** Працівник пояснює ручне рішення: причину побачить клієнт, а журнал збереже. */
-  reason: z.string().trim().max(300).default(''),
+  reason: optionalText('Причина', 300).default(''),
 });
 
 export type BookingStatus = (typeof BOOKING_STATUSES)[number];

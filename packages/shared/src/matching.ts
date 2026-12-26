@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { kitItemSchema, kyivDate, priceSchema, rentalPeriodIssues } from './bookings.js';
 import { AUDIENCES, SIZES } from './catalog.js';
 import { measurementIssues, rawMeasurements } from './customers.js';
+import { ALWAYS, money, optionalText } from './input.js';
 
 export const matchingRequestSchema = z
   .object({
@@ -11,10 +12,10 @@ export const matchingRequestSchema = z
     /** Мірки точніші. Якщо їх немає, вистачить звичного розміру. */
     measurements: rawMeasurements.optional(),
     size: z.enum(SIZES).optional(),
-    theme: z.string().max(50).optional(),
-    color: z.string().max(50).optional(),
+    theme: optionalText('Тематика', 100).optional(),
+    color: optionalText('Колір', 50).optional(),
     /** Ціна за весь строк без застави, у копійках. */
-    budget: z.number().int().positive('Бюджет має бути більшим за нуль').optional(),
+    budget: money('Бюджет', 1, 1_000_000).optional(),
     /** true: дорожчі комплекти не показувати. false: показувати нижче. */
     strictBudget: z.boolean().default(true),
     /** Додавати необов'язкові деталі, якщо вони підходять і вкладаються в бюджет. */
@@ -29,7 +30,7 @@ export const matchingRequestSchema = z
     if (!request.measurements && !request.size) {
       ctx.addIssue({ code: 'custom', path: ['size'], message: 'Вкажіть розмір або мірки' });
     }
-  });
+  }, ALWAYS);
 
 export const matchSchema = z.object({
   costume: z.object({ id: z.number().int(), title: z.string(), imageUrl: z.string().nullable() }),

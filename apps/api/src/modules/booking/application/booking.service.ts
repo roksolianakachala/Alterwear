@@ -186,7 +186,7 @@ export class BookingService {
         canChangeStatus(booking.status, status, user.role) ||
         (isOwner && canChangeStatus(booking.status, status, 'client'));
       if (!allowed) throw new ConflictException('Для цієї броні така дія недоступна');
-      if (!isOwner && status !== 'confirmed' && reason.length < 3) {
+      if (!isOwner && status !== 'confirmed' && !/\p{L}{2}/u.test(reason)) {
         throw new BadRequestException('Поясніть клієнтові причину');
       }
       // Плату за пізнє скасування бере лише правило для клієнта. Прокат скасовує без плати.

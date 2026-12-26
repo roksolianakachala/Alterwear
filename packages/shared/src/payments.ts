@@ -5,7 +5,7 @@ export const PAYMENT_KINDS = ['rent', 'deposit'] as const;
 
 /** Видаємо лише ті речі, коди яких менеджер відсканував або ввів. */
 export const issueRequestSchema = z.object({
-  codes: z.array(z.string().trim().toUpperCase().min(1).max(20)).min(1, 'Перевірте речі за кодами').max(20),
+  codes: z.array(z.string().trim().toUpperCase().max(20, 'Код: не довше 20 символів')).min(1, 'Перевірте речі за кодами').max(20),
   /** Як клієнт платить решту оренди й заставу. */
   method: z.enum(PAYMENT_METHODS).default('cash'),
 });

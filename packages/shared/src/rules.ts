@@ -1,8 +1,6 @@
 import { z } from 'zod';
 import { LONGEST_RENTAL_DAYS } from './catalog.js';
-
-const whole = (min: number, max: number) =>
-  z.number({ error: 'Вкажіть число' }).int('Лише цілі числа').min(min, `Не менше ${min}`).max(max, `Не більше ${max}`);
+import { whole } from './input.js';
 
 /**
  * Правила прокату. Сервер застосовує їх автоматично, адміністратор змінює в кабінеті.

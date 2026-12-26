@@ -8,31 +8,63 @@ export const hasRole = (role: Role, needed: Role) => ROLES.indexOf(role) >= ROLE
 
 const centimetres = (label: string, min: number, max: number) =>
   z
-    .number({ error: `${label}: вкажіть число` })
+    .number({ error: `${label}: вкажіть число цифрами` })
     .int(`${label}: ціле число сантиметрів`)
-    .min(min, `${label}: не менше ${min} см`)
-    .max(max, `${label}: не більше ${max} см`);
+    .min(min, `${label}: від ${min} до ${max} см`)
+    .max(max, `${label}: від ${min} до ${max} см`);
 
-export const measurementsSchema = z.object({
-  height: centimetres('Зріст', 100, 220),
-  chest: centimetres('Груди', 50, 160),
-  waist: centimetres('Талія', 40, 160),
-  hips: centimetres('Стегна', 50, 170),
-});
+/** Порівнювати мірки є сенс, коли кожна з них сама по собі правильна. */
+const isEachValid = ({ issues }: { issues: unknown[] }) => issues.length === 0;
+
+/** Чи може бути така фігура: ловить переплутані поля й зайві цифри, а не незвичну будову тіла. */
+function checkProportions(
+  { height, chest, waist, hips }: Record<'height' | 'chest' | 'waist' | 'hips', number>,
+  ctx: z.RefinementCtx,
+) {
+  const girths = [
+    ['chest', 'Груди', chest],
+    ['waist', 'Талія', waist],
+    ['hips', 'Стегна', hips],
+  ] as const;
+  for (const [name, label, value] of girths) {
+    if (value < height * 0.28 || value > height * 1.15)
+      ctx.addIssue({
+        code: 'custom',
+        path: [name],
+        message: `${label}: ${value} см не буває при зрості ${height} см. Перевірте обидва числа.`,
+      });
+  }
+  if (waist > Math.min(chest, hips) + 45)
+    ctx.addIssue({ code: 'custom', path: ['waist'], message: 'Талія набагато більша за груди чи стегна. Перевірте числа.' });
+  if (Math.abs(chest - hips) > 60)
+    ctx.addIssue({ code: 'custom', path: ['hips'], message: 'Груди й стегна надто різняться. Перевірте числа.' });
+}
+
+export const measurementsSchema = z
+  .object({
+    height: centimetres('Зріст', 100, 230),
+    chest: centimetres('Груди', 50, 160),
+    waist: centimetres('Талія', 40, 160),
+    hips: centimetres('Стегна', 50, 170),
+  })
+  .superRefine(checkProportions, { when: isEachValid });
 
 /** Мірки дитини до 15 років включно. Імені й віку не питаємо: для розміру вони не потрібні. */
-export const childMeasurementsSchema = z.object({
-  height: centimetres('Зріст', 45, 180),
-  chest: centimetres('Груди', 30, 110),
-  waist: centimetres('Талія', 30, 100),
-  hips: centimetres('Стегна', 30, 115),
-});
+export const childMeasurementsSchema = z
+  .object({
+    height: centimetres('Зріст', 45, 180),
+    chest: centimetres('Груди', 30, 110),
+    waist: centimetres('Талія', 30, 100),
+    hips: centimetres('Стегна', 30, 115),
+  })
+  .superRefine(checkProportions, { when: isEachValid });
+const rawNumber = (label: string) => z.number({ error: `${label}: вкажіть число цифрами` });
 /** Самі числа. Межі перевіряє measurementIssues, коли відомо вік. */
 export const rawMeasurements = z.object({
-  height: centimetres('Зріст', 30, 220),
-  chest: centimetres('Груди', 30, 160),
-  waist: centimetres('Талія', 30, 160),
-  hips: centimetres('Стегна', 30, 170),
+  height: rawNumber('Зріст'),
+  chest: rawNumber('Груди'),
+  waist: rawNumber('Талія'),
+  hips: rawNumber('Стегна'),
 });
 export const measurementsSchemaFor = (audience: Audience) =>
   audience === 'child' ? childMeasurementsSchema : measurementsSchema;

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { AUDIENCES, ONE_SIZE, rentalDays, SIZES, type Audience } from './catalog.js';
 import { kyivDate, rentalPeriodIssues } from './bookings.js';
 import { closestColors, colorHex } from './colors.js';
+import { ALWAYS, clientReasonSchema, money, optionalText, requiredText } from './input.js';
 import { discountSchema } from './admin.js';
 import { measurementIssues, rawMeasurements } from './customers.js';
 import { PAYMENT_METHODS } from './payments.js';
@@ -130,11 +131,11 @@ const isoDate = z.iso.date('Виберіть дату');
 export const tailoringRequestSchema = z
   .object({
     audience: z.enum(AUDIENCES).default('adult'),
-    title: z.string().trim().min(3, 'Назва: щонайменше 3 символи').max(60, 'Назва: не довше 60 символів'),
+    title: requiredText('Назва', 3, 60),
     /** З'явиться в каталозі, коли костюм здаватимуть іншим. */
-    description: z.string().trim().min(10, 'Опишіть образ хоча б одним реченням').max(1000, 'Опис: не довше 1000 символів'),
+    description: requiredText('Опис', 1, 1000).min(10, 'Опишіть образ хоча б одним реченням'),
     /** Лише для майстра. */
-    wishes: z.string().trim().max(1000, 'Побажання: не довше 1000 символів').default(''),
+    wishes: optionalText('Побажання', 1000).default(''),
     themeSlug: z.string().max(100).nullable().default(null),
     parts: z
       .array(tailoringPartSchema)
@@ -147,20 +148,21 @@ export const tailoringRequestSchema = z
   })
   .superRefine(({ from, to, audience, parts, measurements }, ctx) => {
     for (const issue of measurementIssues(audience, measurements)) ctx.addIssue({ code: 'custom', ...issue });
-    if (parts.some(({ garment }) => !garmentsFor(audience).includes(garment)))
+    if (Array.isArray(parts) && parts.some(({ garment }) => !garmentsFor(audience).includes(garment)))
       ctx.addIssue({ code: 'custom', path: ['parts'], message: 'Корсетів для дітей не шиємо' });
+    if (from === kyivDate()) ctx.addIssue({ code: 'custom', path: ['from'], message: 'Видача має бути щонайменше завтра' });
     for (const { path, message } of rentalPeriodIssues(from, to, kyivDate()))
       ctx.addIssue({ code: 'custom', path: [path], message });
-  });
+  }, ALWAYS);
 
 /** Майстер підтверджує заявку. Якщо ціна або дата інші, клієнт має погодитися. */
 export const tailoringOfferSchema = z.object({
-  sewingFee: z.number({ error: 'Вкажіть суму' }).int().min(0, 'Не менше нуля').max(100_000_000),
+  sewingFee: money('Доплата', 0, 1_000_000),
   /** День видачі. Тривалість оренди лишається такою, як просив клієнт. */
-  startDate: isoDate,
-  note: z.string().trim().max(300).default(''),
+  startDate: isoDate.refine((date) => date > kyivDate(), 'Видача має бути щонайменше завтра'),
+  note: optionalText('Пояснення', 300).default(''),
 });
-export const tailoringReasonSchema = z.object({ reason: z.string().trim().min(3, 'Поясніть клієнтові причину').max(300) });
+export const tailoringReasonSchema = clientReasonSchema;
 /** accept: клієнт згоден із пропозицією. cancel: відмовляється від пропозиції або забирає заявку. */
 export const tailoringAnswerSchema = z.object({ answer: z.enum(['accept', 'cancel']) });
 export const tailoringStartSchema = z.object({ method: z.enum(PAYMENT_METHODS).default('cash') });

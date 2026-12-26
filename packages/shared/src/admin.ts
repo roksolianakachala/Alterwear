@@ -2,37 +2,32 @@ import { z } from 'zod';
 import { checkSchema } from './automation.js';
 import { AUDIENCES, LONGEST_RENTAL_DAYS, ONE_SIZE, SIZES } from './catalog.js';
 import { ROLES } from './customers.js';
+import { money, requiredText, searchText, whole } from './input.js';
 
 const id = z.number().int().positive();
-const name = (label: string, max = 80) =>
-  z.string().trim().min(2, `${label}: щонайменше 2 символи`).max(max, `${label}: не довше ${max} символів`);
-const kopecks = (label: string) =>
-  z
-    .number({ error: `${label}: вкажіть суму` })
-    .int()
-    .nonnegative(`${label}: не менше нуля`)
-    .max(100_000_000);
+const name = (label: string, max = 80) => requiredText(label, 2, max);
 
 // Костюми
 
 /** Або картинка із сайту, або завантажена адміністратором. */
 const imageUrl = z.string().regex(/^\/(costumes\/(?:child\/)?[\w-]+\.\w+|api\/v1\/files\/[0-9a-f-]{36})$/, 'Невідома картинка');
 
+export const MAX_COSTUME_PHOTOS = 10;
 export const costumeInputSchema = z.object({
   title: name('Назва'),
   audience: z.enum(AUDIENCES).default('adult'),
   description: name('Опис', 2000),
   rentalTerms: name('Умови прокату', 2000),
-  dailyPrice: kopecks('Ціна').min(100, 'Ціна: щонайменше 1 грн'),
-  deposit: kopecks('Застава'),
+  dailyPrice: money('Ціна', 1, 100_000),
+  deposit: money('Застава', 0, 1_000_000),
   isPublished: z.boolean(),
-  themeIds: z.array(id).max(20),
+  themeIds: z.array(id).max(20, 'Не більше 20 тематик'),
   components: z
     .array(z.object({ componentTypeId: id, isRequired: z.boolean() }))
-    .max(20)
+    .max(20, 'Не більше 20 речей')
     .refine((list) => list.some((item) => item.isRequired), 'Додайте хоча б одну обов’язкову річ')
     .refine((list) => new Set(list.map((item) => item.componentTypeId)).size === list.length, 'Річ додано двічі'),
-  images: z.array(imageUrl).max(10),
+  images: z.array(imageUrl).max(MAX_COSTUME_PHOTOS, `Не більше ${MAX_COSTUME_PHOTOS} фото`),
   /** Завантажена 3D-модель у форматі GLB. */
   modelUrl: z
     .string()
@@ -66,16 +61,12 @@ export const ruleInputSchema = z
   .object({ firstTypeId: id, firstColor: color, secondTypeId: id, secondColor: color, reason: name('Пояснення', 200) })
   .refine((rule) => rule.firstTypeId !== rule.secondTypeId, { path: ['secondTypeId'], message: 'Виберіть дві різні речі' });
 export const discountSchema = z.object({
-  fromDays: z
-    .number({ error: 'Вкажіть кількість діб' })
-    .int()
-    .min(2, 'Щонайменше 2 доби')
-    .max(LONGEST_RENTAL_DAYS, `Не більше ${LONGEST_RENTAL_DAYS} діб`),
-  percent: z.number({ error: 'Вкажіть відсоток' }).int().min(1, 'Щонайменше 1%').max(90, 'Не більше 90%'),
+  fromDays: whole(2, LONGEST_RENTAL_DAYS),
+  percent: whole(1, 90),
 });
 export const discountsSchema = z
   .array(discountSchema)
-  .max(10)
+  .max(10, 'Не більше 10 знижок')
   .refine(
     (list) => new Set(list.map((item) => item.fromDays)).size === list.length,
     'Для однієї тривалості може бути лише одна знижка',
@@ -98,21 +89,19 @@ export const itemInputSchema = z.object({
   name: name('Назва'),
   color,
   size: z.enum([...SIZES, ONE_SIZE], 'Виберіть розмір'),
-  dailyPrice: kopecks('Ціна'),
+  dailyPrice: money('Ціна', 0, 100_000),
 });
+/** Код на бирці речі. */
+export const ITEM_CODE = /^[A-ZА-ЯІЇЄҐ0-9-]{2,20}$/;
 export const newItemSchema = itemInputSchema.extend({
   componentTypeId: z.number({ error: 'Виберіть вид речі' }).int().positive(),
-  code: z
-    .string()
-    .trim()
-    .toUpperCase()
-    .regex(/^[A-ZА-ЯІЇЄҐ0-9-]{2,20}$/, 'Код: літери, цифри й дефіс, від 2 до 20'),
+  code: z.string().trim().toUpperCase().regex(ITEM_CODE, 'Код: літери, цифри й дефіс, від 2 до 20 символів'),
 });
 
 // Користувачі й журнал
 
 export const usersQuerySchema = z.object({
-  q: z.string().trim().max(80).optional(),
+  q: searchText.optional(),
   page: z.coerce.number().int().min(1).max(1000).default(1),
 });
 export const adminUserSchema = z.object({

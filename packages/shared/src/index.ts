@@ -1,3 +1,4 @@
+export * from './input.js';
 export * from './catalog.js';
 export * from './colors.js';
 export * from './rules.js';

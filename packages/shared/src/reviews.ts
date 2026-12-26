@@ -1,10 +1,11 @@
 import { z } from 'zod';
+import { optionalText } from './input.js';
 
 export const REVIEW_STATUSES = ['pending', 'published', 'rejected'] as const;
 
 export const reviewRequestSchema = z.object({
   rating: z.number({ error: 'Поставте оцінку' }).int().min(1, 'Поставте оцінку').max(5),
-  text: z.string().trim().max(1000, 'Не більше 1000 символів').default(''),
+  text: optionalText('Відгук', 1000).default(''),
 });
 
 /** Відгук автора разом зі станом перевірки. */

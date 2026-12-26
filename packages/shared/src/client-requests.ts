@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { optionalText } from './input.js';
 
 export const REQUEST_KINDS = ['extension', 'replacement'] as const;
 export const REQUEST_STATUSES = ['pending', 'accepted', 'declined', 'cancelled'] as const;
@@ -17,26 +18,28 @@ export const clientRequestSchema = z.object({
   answer: z.string().nullable(),
 });
 
-const comment = z.string().trim().max(300, 'Коментар задовгий').default('');
-export const newClientRequestSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('extension'), endDate: z.iso.date('Виберіть дату'), comment }),
-  z.object({
-    kind: z.literal('replacement'),
-    itemId: z.number({ error: 'Виберіть річ' }).int().positive(),
-    /** Річ із запропонованих: таку заміну система робить одразу. */
-    newItemId: z.number().int().positive().optional(),
-    comment,
-  }),
-]).superRefine((request, ctx) => {
-  if (request.kind === 'replacement' && !request.newItemId && request.comment.length < 3) {
-    ctx.addIssue({ code: 'custom', path: ['comment'], message: 'Напишіть, що не так із річчю' });
-  }
-});
+const comment = optionalText('Коментар', 300).default('');
+export const newClientRequestSchema = z
+  .discriminatedUnion('kind', [
+    z.object({ kind: z.literal('extension'), endDate: z.iso.date('Виберіть дату'), comment }),
+    z.object({
+      kind: z.literal('replacement'),
+      itemId: z.number({ error: 'Виберіть річ' }).int().positive(),
+      /** Річ із запропонованих: таку заміну система робить одразу. */
+      newItemId: z.number().int().positive().optional(),
+      comment,
+    }),
+  ])
+  .superRefine((request, ctx) => {
+    if (request.kind === 'replacement' && !request.newItemId && !/\p{L}{2}/u.test(request.comment)) {
+      ctx.addIssue({ code: 'custom', path: ['comment'], message: 'Напишіть словами, що не так із річчю' });
+    }
+  });
 
 /** Менеджер погоджує або відхиляє, клієнт може відкликати. */
 export const clientRequestDecisionSchema = z.object({
   status: z.enum(['accepted', 'declined', 'cancelled']),
-  answer: z.string().trim().max(300).default(''),
+  answer: optionalText('Відповідь', 300).default(''),
 });
 
 /** Дні, до яких можна продовжити оренду, і доплата за кожен варіант. */
