@@ -1977,6 +1977,98 @@ const en: Record<string, string> = {
   'Шиємо для вас': 'Being made for you',
   'Виберіть фасон': 'Choose a style',
   'Не більше {0} речей': 'No more than {0} pieces',
+  'Знімайте мірки м’якою стрічкою. Їх бачите лише ви та працівники прокату.':
+    'Take measurements with a soft tape. Only you and the rental staff can see them.',
+  'Чиї мірки': 'Whose measurements',
+  Мої: 'Mine',
+  Дитини: 'My child’s',
+  'До 15 років включно. Ім’я та вік дитини не потрібні, вистачить чотирьох чисел.':
+    'Up to and including age 15. We do not need the child’s name or age, four numbers are enough.',
+  'Для дитини, зріст {0}–{1} см': 'For a child, height {0}–{1} cm',
+  'Розміри: {0} та дитячі': 'Sizes: {0} and children’s',
+  Вік: 'Age',
+  'Обирайте за зростом, вік лише для орієнтиру. Від 16 років діє доросла таблиця.':
+    'Choose by height, the age is only a guide. From age 16 the adult chart applies.',
+  'Для кого': 'Who it is for',
+  'Для кого костюм': 'Who is the costume for',
+  'Для дорослого': 'For an adult',
+  'Для дитини': 'For a child',
+  'Цей костюм лише для дитини.': 'This costume is for children only.',
+  'Цей костюм лише для дорослого.': 'This costume is for adults only.',
+  'Від цього залежать розміри, ціна й вільні дати.': 'Sizes, price and free dates depend on this.',
+  Дорослому: 'Adult',
+  Дитині: 'Child',
+  'Спершу виберіть, для кого костюм: сітка розмірів у дорослих і дітей різна.':
+    'First choose who the costume is for: adults and children have different size charts.',
+  'Розмір дитини': 'Your child’s size',
+  'Вкажіть мірки дитини': 'Enter your child’s measurements',
+  'Мірки дитини': 'Child’s measurements',
+  'Для дітей до 15 років включно. Ім’я та вік дитини не потрібні.':
+    'For children up to and including age 15. We do not need the child’s name or age.',
+  'Дитяча королівська сукня': 'Children’s royal gown',
+  'Дитяча корона': 'Children’s crown',
+  'Дитячий оксамитовий плащ': 'Children’s velvet cloak',
+  'Дитяча карнавальна маска': 'Children’s carnival mask',
+  'Дитячий піратський камзол': 'Children’s pirate coat',
+  'Дитячий трикутний капелюх': 'Children’s tricorn hat',
+  'М’яка шабля': 'Soft sabre',
+  'М’який капюшон лицаря': 'Soft knight’s hood',
+  'Дитяча лісова діадема': 'Children’s forest diadem',
+  'Дитячий гостроверхий капелюх': 'Children’s pointed hat',
+  'Легкий посох': 'Light staff',
+  'Дитяча сукня з бахромою': 'Children’s fringed dress',
+  'Дитяча пов’язка з пір’ям': 'Children’s feather headband',
+  '0–3 міс.': '0–3 months',
+  '4–11 міс.': '4–11 months',
+  '12–23 міс.': '12–23 months',
+  '2–3 роки': '2–3 years',
+  '4–5 років': '4–5 years',
+  '6–7 років': '6–7 years',
+  '8–9 років': '8–9 years',
+  '10–11 років': '10–11 years',
+  '12–13 років': '12–13 years',
+  '14–15 років': '14–15 years',
+  'Корсетів для дітей не шиємо': 'We do not make corsets for children',
+  'Дитячий плащ доміно': 'Children’s domino cloak',
+  'Дитяча лицарська туніка': 'Children’s knight tunic',
+  'Дитяча ельфійська сукня': 'Children’s elven dress',
+  'Дитяча мантія чарівника': 'Children’s wizard robe',
+  'Дитячий смокінг': 'Children’s tuxedo',
+  'Дитяча сукня відьми': 'Children’s witch dress',
+  'Дитячий скафандр': 'Children’s spacesuit',
+  'Легкий шолом скафандра': 'Light spacesuit helmet',
+  'Дитячий жупан': 'Children’s zhupan',
+  'Дитячі шаровари': 'Children’s sharovary trousers',
+  'Бордова сукня із закритим верхом і пишною спідницею, легка корона та плащ. Для маленьких королев на балу чи ранку.':
+    'A burgundy gown with a closed top and a full skirt, a light crown and a cloak. For little queens at a ball or a school party.',
+  'Синій камзол із великими ґудзиками та трикутний капелюх. М’яку шаблю можна додати, нею не вколешся.':
+    'A blue coat with big buttons and a tricorn hat. You can add a soft sabre that cannot hurt anyone.',
+  'Довгий чорний плащ і маска з широкими прорізами для очей. Вдягається за хвилину.':
+    'A long black cloak and a mask with wide eye openings. Goes on in a minute.',
+  'Туніка з гербом і м’який капюшон, схожий на кольчугу. Нічого важкого, тож можна бігати.':
+    'A tunic with a coat of arms and a soft hood that looks like chain mail. Nothing heavy, so it is fine to run around.',
+  'Зелена сукня з довгими рукавами та м’яка діадема. Для казкових свят і фото в лісі.':
+    'A green dress with long sleeves and a soft diadem. For fairy-tale parties and photos in the woods.',
+  'Синя мантія із зорями та гостроверхий капелюх. Легкий посох додається за бажанням.':
+    'A blue robe with stars and a pointed hat. A light staff is optional.',
+  'Золотиста сукня з бахромою поверх закритої блузи та пов’язка з пір’ям. У ній усе блищить під час танцю.':
+    'A golden fringed dress over a closed blouse and a feather headband. Everything sparkles when you dance.',
+  'Чорний смокінг із сорочкою та метеликом на гумці. Для свят, виступів і весіль.':
+    'A black tuxedo with a shirt and an elastic bow tie. For parties, performances and weddings.',
+  'Смокінг і плащ із високим коміром. Страшно рівно настільки, щоб було весело.':
+    'A tuxedo and a cloak with a high collar. Just scary enough to be fun.',
+  'Фіолетова сукня з нерівним подолом і гостроверхий капелюх. Для Гелловіну й шкільних вистав.':
+    'A purple dress with a ragged hem and a pointed hat. For Halloween and school plays.',
+  'Білий скафандр із нашивками та легкий шолом із відкидним склом. Усередині не спекотно.':
+    'A white spacesuit with patches and a light helmet with a flip-up visor. It does not get hot inside.',
+  'Червоний жупан і сині шаровари за зразками XVII століття. М’яку шаблю можна додати окремо.':
+    'A red zhupan and blue sharovary trousers in the 17th-century style. A soft sabre can be added separately.',
+  'У костюмі є дрібні деталі, тому дітей до трьох років не лишайте в ньому без нагляду.':
+    'The costume has small parts, so do not leave children under three in it unattended.',
+  '{0} (для дітей)': '{0} (for children)',
+  'Мінімальний строк оренди: одна доба.': 'Minimum rental: one day.',
+  'Заставу повертаємо після огляду речей.': 'The deposit is returned after the pieces are inspected.',
+  'Дитячий костюм «{0}»': 'Children’s costume “{0}”',
 };
 
 export default en;

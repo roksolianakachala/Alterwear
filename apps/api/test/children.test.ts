@@ -32,15 +32,14 @@ const get = async <T>(path: string) => (await request(test.app.getHttpServer()).
 async function as(userId: string = randomUUID()) {
   const auth = `Bearer ${await test.token(userId)}`;
   return (method: 'get' | 'post' | 'put' | 'delete', path: string, body?: object) =>
-    request(test.app.getHttpServer())
-      [method](`/api/v1${path}`)
+    request(test.app.getHttpServer())[method](`/api/v1${path}`)
       .set('Authorization', auth)
       .set('Idempotency-Key', randomUUID())
       .send(body);
 }
 const childOf = async (title: string) => {
   const { items } = await get<CatalogPage>('/costumes?audience=child');
-  return items.find((item) => item.title === `${title} (дитячий)`)!;
+  return items.find((item) => item.title === `${title} (для дітей)`)!;
 };
 
 describe('дитячі костюми', () => {
@@ -54,7 +53,7 @@ describe('дитячі костюми', () => {
     const seeded = adults.items.filter(({ title }) => costumes.some((costume) => costume.title === title));
     expect(seeded).toHaveLength(costumes.length);
     for (const { id, title, dailyPrice, deposit } of seeded) {
-      const pair = children.items.find((item) => item.title === `${title} (дитячий)`)!;
+      const pair = children.items.find((item) => item.title === `${title} (для дітей)`)!;
       expect(pair.sizes).toEqual([...CHILD_SIZES]);
       expect(pair.dailyPrice).toBeLessThan(dailyPrice);
       expect(pair.deposit).toBeLessThan(deposit);
@@ -126,7 +125,7 @@ describe('мірки дитини', () => {
     const { matches } = (await post({ audience: 'child', measurements: child })).body as MatchingResult;
     expect(matches.length).toBeGreaterThan(0);
     for (const match of matches) {
-      expect(match.costume.title).toContain('(дитячий)');
+      expect(match.costume.title).toContain('(для дітей)');
       expect(match.items.every(({ size }) => ['116-122', 'ONE'].includes(size))).toBe(true);
     }
     await post({ measurements: toddler }, 400);

@@ -1,8 +1,8 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { measurementsSchema, type Measurements } from '@alterwear/shared';
+import { measurementsSchemaFor, type Audience, type Measurements } from '@alterwear/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
-import type { MeasurementsResponse } from '@/entities/session/measurements';
+import { measurementsPath, type MeasurementsResponse } from '@/entities/session/measurements';
 import { api } from '@/shared/api/http';
 import { Button } from '@/shared/ui/button';
 import { Field } from '@/shared/ui/field';
@@ -14,19 +14,21 @@ const fields = [
   { name: 'hips', label: 'Стегна, см', hint: 'По найширшій частині' },
 ] as const;
 
-export function MeasurementsForm({ initial, queryKey }: { initial: Measurements | null; queryKey: readonly unknown[] }) {
+type Props = { audience: Audience; initial: Measurements | null; queryKey: readonly unknown[] };
+
+export function MeasurementsForm({ audience, initial, queryKey }: Props) {
   const queryClient = useQueryClient();
   const { register, handleSubmit, formState, reset } = useForm<Measurements>({
-    resolver: zodResolver(measurementsSchema),
+    resolver: zodResolver(measurementsSchemaFor(audience)),
     defaultValues: initial ?? undefined,
   });
   const save = useMutation({
-    mutationFn: (body: Measurements) => api<MeasurementsResponse>('/me/measurements', { method: 'PUT', body }),
+    mutationFn: (body: Measurements) => api<MeasurementsResponse>(measurementsPath(audience), { method: 'PUT', body }),
     onSuccess: (saved) => queryClient.setQueryData(queryKey, saved),
   });
 
   const remove = useMutation({
-    mutationFn: () => api<void>('/me/measurements', { method: 'DELETE' }),
+    mutationFn: () => api<void>(measurementsPath(audience), { method: 'DELETE' }),
     onSuccess: () => {
       reset({ height: NaN, chest: NaN, waist: NaN, hips: NaN });
       save.reset();

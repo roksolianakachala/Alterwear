@@ -1,7 +1,9 @@
-import { kyivDate, SIZES } from '@alterwear/shared';
+import { AUDIENCES, kyivDate, sizesFor } from '@alterwear/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { colorsOptions, themesOptions } from '@/entities/costume/queries';
+import { SizeChips } from '@/entities/costume/size-chips';
+import { AudienceChoice } from '@/shared/ui/audience-choice';
 import { formatPrice } from '@/shared/lib/format';
 import { inputClass } from '@/shared/ui/field';
 import { ColorPalette } from './color-palette';
@@ -18,7 +20,8 @@ export function CatalogFilters({ filters }: { filters: ReturnType<typeof useCata
   const colors = useQuery(colorsOptions);
   const value = (key: string) => params.get(key) ?? '';
   const [isOpen, setIsOpen] = useState(false);
-  const active = ['theme', 'maxPrice', 'size', 'shade', 'from'].filter((key) => params.has(key)).length;
+  const audience = AUDIENCES.find((item) => item === value('audience'));
+  const active = ['audience', 'theme', 'maxPrice', 'size', 'shade', 'from'].filter((key) => params.has(key)).length;
 
   return (
     <form role="search" onSubmit={(event) => event.preventDefault()} className="panel space-y-6 p-4 sm:p-5">
@@ -33,6 +36,11 @@ export function CatalogFilters({ filters }: { filters: ReturnType<typeof useCata
         {isOpen ? 'Сховати фільтри' : active > 0 ? `Фільтри: ${active}` : 'Фільтри'}
       </button>
       <div id="filters" className={`space-y-6 sm:block ${isOpen ? '' : 'hidden'}`}>
+        <AudienceChoice
+          value={audience}
+          labels={{ adult: 'Дорослому', child: 'Дитині' }}
+          onChange={(next) => update({ audience: next, size: '' })}
+        />
         <ColorPalette shade={value('shade')} available={colors.data ?? []} onChange={(shade) => update({ shade })} />
         <fieldset>
           <legend className={labelClass}>Тематика</legend>
@@ -53,19 +61,15 @@ export function CatalogFilters({ filters }: { filters: ReturnType<typeof useCata
         <PriceRange key={value('maxPrice')} value={value('maxPrice')} onChange={(maxPrice) => update({ maxPrice })} />
         <fieldset>
           <legend className={labelClass}>Розмір</legend>
-          <div className="flex flex-wrap gap-2">
-            {SIZES.map((size) => (
-              <button
-                key={size}
-                type="button"
-                aria-pressed={value('size') === size}
-                onClick={() => update({ size: value('size') === size ? '' : size })}
-                className="size-11 chip"
-              >
-                {size}
-              </button>
-            ))}
-          </div>
+          {audience ? (
+            <SizeChips
+              sizes={sizesFor(audience)}
+              value={value('size')}
+              onPick={(size) => update({ size: value('size') === size ? '' : size })}
+            />
+          ) : (
+            <p className="text-sm text-muted">Спершу виберіть, для кого костюм: сітка розмірів у дорослих і дітей різна.</p>
+          )}
         </fieldset>
         <fieldset>
           <legend className={labelClass}>Вільний на дати</legend>

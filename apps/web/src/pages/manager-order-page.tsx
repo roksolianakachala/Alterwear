@@ -79,7 +79,7 @@ export function ManagerOrderPage() {
                 </p>
               )}
               <OrderDetails order={order}>
-                <OrderModel parts={order.parts} />
+                <OrderModel audience={order.audience} parts={order.parts} />
               </OrderDetails>
             </>
           )}

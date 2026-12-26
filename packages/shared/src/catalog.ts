@@ -86,6 +86,8 @@ export const costumeCardSchema = z.object({
   id: z.number().int(),
   title: z.string(),
   audience: z.enum(AUDIENCES),
+  /** Той самий костюм для іншого віку: у дорослого це дитячий, у дитячого дорослий. */
+  pairId: z.number().int().nullable(),
   dailyPrice: z.number().int(),
   deposit: z.number().int(),
   imageUrl: z.string().nullable(),
@@ -108,8 +110,6 @@ export const catalogPageSchema = z.object({
 export const costumeDetailsSchema = costumeCardSchema.extend({
   description: z.string(),
   rentalTerms: z.string(),
-  /** Той самий костюм для іншого віку: у дорослого це дитячий, у дитячого дорослий. */
-  pairId: z.number().int().nullable(),
   images: z.array(z.object({ url: z.string(), alt: z.string() })),
   modelUrl: z.string().nullable(),
   components: z.array(

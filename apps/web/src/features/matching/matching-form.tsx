@@ -1,14 +1,18 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
+  ageOf,
   kyivDate,
   matchingRequestSchema,
-  SIZES,
+  sizesFor,
+  type Audience,
   type MatchingRequest,
   type Measurements,
   type Theme,
 } from '@alterwear/shared';
 import { useForm, useWatch } from 'react-hook-form';
 import type { z } from 'zod';
+import type { SavedMeasurements } from '@/entities/session/measurements';
+import { AudienceChoice } from '@/shared/ui/audience-choice';
 import { Button } from '@/shared/ui/button';
 import { Field, inputClass } from '@/shared/ui/field';
 
@@ -19,6 +23,11 @@ const measurementFields = [
   { name: 'hips', label: 'Стегна, см' },
 ] as const;
 
+/** Найходовіший розмір, з якого починає список. */
+const USUAL = { adult: 'M', child: '116-122' } as const;
+
+const emptyMeasurements = { height: NaN, chest: NaN, waist: NaN, hips: NaN } satisfies Measurements;
+
 const labelClass = 'mb-1.5 block text-sm font-semibold';
 const checkboxClass = 'flex min-h-11 cursor-pointer items-center gap-3';
 
@@ -26,7 +35,7 @@ type FormValues = z.input<typeof matchingRequestSchema>;
 type Props = {
   /** Попередній запит: форма відновлюється після входу або кнопки «Назад». */
   initial: MatchingRequest | null;
-  savedMeasurements: Measurements | null;
+  savedMeasurements: SavedMeasurements;
   themes: Theme[];
   colors: string[];
   isPending: boolean;
@@ -43,29 +52,36 @@ export function MatchingForm({ initial, savedMeasurements, themes, colors, isPen
     // Поля вибраного способу (мірки або розмір) зникають разом зі своїми значеннями.
     shouldUnregister: true,
     defaultValues: {
+      audience: 'adult',
       from: '',
       to: '',
       strictBudget: true,
       withExtras: true,
       ...(initial
         ? { ...initial, budget: initial.budget && initial.budget / 100 }
-        : savedMeasurements
-          ? { measurements: savedMeasurements }
-          : { size: 'M' }),
+        : savedMeasurements.adult
+          ? { measurements: savedMeasurements.adult }
+          : { size: USUAL.adult }),
     },
   });
-  const [from, measurements] = useWatch({ control, name: ['from', 'measurements'] });
+  const [from, measurements, chosen] = useWatch({ control, name: ['from', 'measurements', 'audience'] });
+  const audience: Audience = chosen ?? 'adult';
   const byMeasurements = measurements !== undefined;
   const { errors } = formState;
 
-  const switchTo = (useMeasurements: boolean) => {
+  const switchTo = (useMeasurements: boolean, forWhom = audience) => {
     if (useMeasurements) {
       setValue('size', undefined);
-      setValue('measurements', savedMeasurements ?? ({} as Measurements));
+      setValue('measurements', savedMeasurements[forWhom] ?? emptyMeasurements);
     } else {
       setValue('measurements', undefined);
-      setValue('size', 'M');
+      setValue('size', USUAL[forWhom]);
     }
+  };
+  // Мірки й сітка в дитини інші, тому посадку починаємо спочатку.
+  const setAudience = (next: Audience) => {
+    setValue('audience', next);
+    switchTo(byMeasurements, next);
   };
 
   // Клієнт вводить гривні, а сервер рахує в копійках.
@@ -73,6 +89,9 @@ export function MatchingForm({ initial, savedMeasurements, themes, colors, isPen
 
   return (
     <form onSubmit={handleSubmit(submit)} noValidate className="space-y-6">
+      <input type="hidden" {...register('audience')} />
+      <AudienceChoice value={audience} onChange={setAudience} />
+
       <fieldset>
         <legend className="mb-2 font-semibold">Коли потрібен костюм</legend>
         <div className="grid gap-3 min-[22.5rem]:grid-cols-2">
@@ -123,9 +142,11 @@ export function MatchingForm({ initial, savedMeasurements, themes, colors, isPen
         ) : (
           <label>
             <span className={labelClass}>Розмір</span>
-            <select className={inputClass} {...register('size')}>
-              {SIZES.map((size) => (
-                <option key={size}>{size}</option>
+            <select className={inputClass} key={audience} {...register('size')}>
+              {sizesFor(audience).map((size) => (
+                <option key={size} value={size}>
+                  {ageOf(size) ? `${size}, ${ageOf(size)}` : size}
+                </option>
               ))}
             </select>
           </label>

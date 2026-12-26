@@ -103,7 +103,7 @@ export function OrderPage() {
                 )}
               </div>
               <OrderDetails order={order}>
-                <OrderModel parts={order.parts} />
+                <OrderModel audience={order.audience} parts={order.parts} />
               </OrderDetails>
               {['accepted', 'fitting'].includes(order.status) && <PickupPoint className="mt-10" />}
             </>

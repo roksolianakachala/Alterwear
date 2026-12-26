@@ -1,4 +1,4 @@
-import { costumeInputSchema, type AdminCostume, type CostumeInput, type References } from '@alterwear/shared';
+import { costumeInputSchema, type Audience, type AdminCostume, type CostumeInput, type References } from '@alterwear/shared';
 import { useMutation } from '@tanstack/react-query';
 import { lazy, Suspense, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
@@ -7,7 +7,7 @@ import { modelOf, usePictureOf } from '@/entities/costume/models';
 import { uploadImage } from '@/shared/lib/upload-image';
 import { fieldErrors } from '@/shared/lib/zod-errors';
 import { Button } from '@/shared/ui/button';
-import { Field, inputClass, TextArea } from '@/shared/ui/field';
+import { Field, inputClass, SelectField, TextArea } from '@/shared/ui/field';
 import { MoneyField } from '@/shared/ui/money-field';
 import { uploadModel } from './upload-model';
 
@@ -15,6 +15,7 @@ const CostumeModel = lazy(() => import('@/widgets/showroom/costume-model'));
 
 const empty: CostumeInput = {
   title: '',
+  audience: 'adult',
   description: '',
   rentalTerms:
     'Мінімальний строк оренди: одна доба. Заставу повертаємо після огляду речей. Прати й чистити костюм не потрібно, це робимо ми.',
@@ -65,6 +66,10 @@ export function CostumeForm({ references, costume }: Props) {
       <h1 className="text-5xl">{costume ? values.title || 'Костюм' : 'Новий костюм'}</h1>
       <div className="space-y-5">
         <Field label="Назва" error={errors.title} value={values.title} onChange={(event) => set({ title: event.target.value })} />
+        <SelectField label="Для кого" value={values.audience} onChange={(audience) => set({ audience: audience as Audience })}>
+          <option value="adult">Для дорослого</option>
+          <option value="child">Для дитини</option>
+        </SelectField>
         <TextArea
           label="Опис"
           rows={4}
@@ -138,7 +143,7 @@ export function CostumeForm({ references, costume }: Props) {
         {values.modelUrl && (
           <div className="mb-4 max-w-sm">
             <Suspense fallback={<div className="aspect-5/6 rounded-3xl bg-ground" />}>
-              <CostumeModel key={values.modelUrl} source={values.modelUrl}>
+              <CostumeModel key={values.modelUrl} source={values.modelUrl} audience={values.audience}>
                 <div className="aspect-5/6 rounded-3xl bg-ground" />
               </CostumeModel>
             </Suspense>

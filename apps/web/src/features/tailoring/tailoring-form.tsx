@@ -1,11 +1,13 @@
 import {
   addDays,
   discountPercentFor,
+  garmentsFor,
   kyivDate,
   MAX_TAILORING_PHOTOS,
   rentalDays,
   tailoringPrice,
   tailoringRequestSchema,
+  type Audience,
   type Measurements,
   type TailoringOrder,
   type TailoringRequest,
@@ -15,12 +17,15 @@ import {
 import { useMutation } from '@tanstack/react-query';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
+import { SizeTable } from '@/entities/costume/size-table';
+import type { SavedMeasurements } from '@/entities/session/measurements';
 import { useRules } from '@/entities/rules/rules';
 import { useSession } from '@/entities/session/session';
 import { PaymentPlan } from '@/entities/tailoring/payment-plan';
 import { api } from '@/shared/api/http';
 import { formatDate, formatPrice, plural } from '@/shared/lib/format';
 import { fieldErrors } from '@/shared/lib/zod-errors';
+import { AudienceChoice } from '@/shared/ui/audience-choice';
 import { Button } from '@/shared/ui/button';
 import { Field, SelectField, TextArea } from '@/shared/ui/field';
 import { PartsField } from './parts-field';
@@ -38,6 +43,7 @@ const measures = [
 type Draft = Omit<TailoringRequest, 'measurements'> & { measurements: Partial<Measurements> };
 
 const empty: Draft = {
+  audience: 'adult',
   title: '',
   description: '',
   wishes: '',
@@ -58,7 +64,7 @@ function readDraft(): Draft | null {
   }
 }
 
-type Props = { themes: Theme[]; terms: TailoringTerms; savedMeasurements: Measurements | null };
+type Props = { themes: Theme[]; terms: TailoringTerms; savedMeasurements: SavedMeasurements };
 
 export function TailoringForm({ themes, terms, savedMeasurements }: Props) {
   const { status } = useSession();
@@ -66,7 +72,7 @@ export function TailoringForm({ themes, terms, savedMeasurements }: Props) {
   const navigate = useNavigate();
   const [values, setValues] = useState<Draft>(() => {
     const draft = readDraft() ?? empty;
-    return { ...draft, measurements: { ...savedMeasurements, ...draft.measurements } };
+    return { ...draft, measurements: { ...savedMeasurements[draft.audience], ...draft.measurements } };
   });
   const [errors, setErrors] = useState<Record<string, string | undefined>>({});
   const [hasAgreed, setHasAgreed] = useState(false);
@@ -82,6 +88,16 @@ export function TailoringForm({ themes, terms, savedMeasurements }: Props) {
   const set = (changes: Partial<Draft>) => {
     setValues((current) => ({ ...current, ...changes }));
     send.reset();
+  };
+
+  const setAudience = (audience: Audience) => {
+    setErrors({});
+    set({
+      audience,
+      // Мірки в дитини свої, а корсетів дітям не шиємо.
+      measurements: { ...savedMeasurements[audience] },
+      parts: values.parts.filter(({ garment }) => garmentsFor(audience).includes(garment)),
+    });
   };
 
   const submit = (event: FormEvent) => {
@@ -100,7 +116,7 @@ export function TailoringForm({ themes, terms, savedMeasurements }: Props) {
     if (parsed.success) send.mutate(parsed.data);
   };
 
-  const price = tailoringPrice(values.parts, rules);
+  const price = tailoringPrice(values.parts, rules, values.audience);
   const days = values.from && values.to >= values.from ? rentalDays(values.from, values.to) : 0;
   const discount = discountPercentFor(days, terms.discounts);
   const rent = price.dailyPrice * days - Math.round((price.dailyPrice * days * discount) / 100);
@@ -111,6 +127,7 @@ export function TailoringForm({ themes, terms, savedMeasurements }: Props) {
     <form onSubmit={submit} noValidate className="grid items-start gap-10 lg:grid-cols-[1fr_22rem]">
       <div className="space-y-10">
         <Section title="Який це образ">
+          <AudienceChoice value={values.audience} onChange={setAudience} />
           <Field
             label="Назва"
             placeholder="Мальвіна"
@@ -140,12 +157,25 @@ export function TailoringForm({ themes, terms, savedMeasurements }: Props) {
 
         <Section title="Одягніть манекен">
           {terms.canReadPhoto && (
-            <PhotoLook isSignedIn={status === 'signed-in'} parts={values.parts} onChange={(parts) => set({ parts })} />
+            <PhotoLook
+              isSignedIn={status === 'signed-in'}
+              parts={values.parts}
+              onChange={(parts) => set({ parts: parts.filter(({ garment }) => garmentsFor(values.audience).includes(garment)) })}
+            />
           )}
-          <PartsField parts={values.parts} error={errors.parts} onChange={(parts) => set({ parts })} />
+          <PartsField audience={values.audience} parts={values.parts} error={errors.parts} onChange={(parts) => set({ parts })} />
         </Section>
 
-        <Section title="Ваші мірки">
+        <Section title={values.audience === 'child' ? 'Мірки дитини' : 'Ваші мірки'}>
+          {values.audience === 'child' && (
+            <>
+              <p className="text-muted">Для дітей до 15 років включно. Ім’я та вік дитини не потрібні.</p>
+              <details>
+                <summary className="min-h-11 cursor-pointer py-2 font-semibold">Таблиця розмірів</summary>
+                <SizeTable audience="child" />
+              </details>
+            </>
+          )}
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
             {measures.map(({ name, label }) => (
               <Field

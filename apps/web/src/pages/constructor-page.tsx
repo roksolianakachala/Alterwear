@@ -1,8 +1,9 @@
-import { lookRequestSchema, SIZES, type LookChoice, type LookResult } from '@alterwear/shared';
+import { lookRequestSchema, SIZES, type Audience, type LookChoice, type LookResult } from '@alterwear/shared';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { lazy, Suspense } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { modelOf, usePictureOf } from '@/entities/costume/models';
+import { SizeChips } from '@/entities/costume/size-chips';
 import { catalogOptions } from '@/entities/costume/queries';
 import { decodeChoices, encodeChoices } from '@/entities/look/looks';
 import { useRules } from '@/entities/rules/rules';
@@ -15,6 +16,7 @@ import { SaveLook } from '@/features/look-builder/save-look';
 import { api } from '@/shared/api/http';
 import { plural } from '@/shared/lib/format';
 import { usePageTitle } from '@/shared/lib/use-page-title';
+import { AudienceChoice } from '@/shared/ui/audience-choice';
 import { Button } from '@/shared/ui/button';
 import { inputClass } from '@/shared/ui/field';
 import { Message } from '@/shared/ui/message';
@@ -32,10 +34,15 @@ export function ConstructorPage() {
   const navigate = useNavigate();
   const hold = useHold();
   const { holdMinutes } = useRules();
-  const catalog = useQuery(catalogOptions('pageSize=48'));
+  const adults = useQuery(catalogOptions('audience=adult&pageSize=48'));
+  const children = useQuery(catalogOptions('audience=child&pageSize=48'));
+  const catalog = adults.isError ? adults : children;
 
-  const costumes = catalog.data?.items.filter((item) => item.sizes.length > 0) ?? [];
-  const costume = costumes.find((item) => item.id === Number(params.get('costume'))) ?? costumes[0];
+  const everything = [...(adults.data?.items ?? []), ...(children.data?.items ?? [])].filter((item) => item.sizes.length > 0);
+  const requested = everything.find((item) => item.id === Number(params.get('costume')));
+  const audience: Audience = requested?.audience ?? 'adult';
+  const costumes = everything.filter((item) => item.audience === audience);
+  const costume = requested ?? costumes[0];
   const size = SIZES.find((item) => item === params.get('size') && costume?.sizes.includes(item)) ?? costume?.sizes[0];
   const from = params.get('from') ?? '';
   const to = params.get('to') ?? '';
@@ -82,12 +89,19 @@ export function ConstructorPage() {
       </Message>
     );
   }
-  if (!catalog.data) {
+  if (!adults.data || !children.data) {
     return (
       <div role="status" aria-label="Завантажуємо конструктор" className="mt-6 h-[36rem] animate-pulse rounded-3xl bg-line" />
     );
   }
   if (!costume || !size) return <Message title="Зараз немає жодного повного комплекту" />;
+
+  /** Той самий костюм для іншого віку, а якщо його немає, то перший із доступних. */
+  const setAudience = (next: Audience) => {
+    const others = everything.filter((item) => item.audience === next);
+    const other = others.find((item) => item.id === costume.pairId) ?? others[0];
+    if (other) update({ costume: String(other.id), size: '', parts: '' });
+  };
 
   const { data } = composed;
   const problems = data?.problems ?? [];
@@ -128,7 +142,7 @@ export function ConstructorPage() {
         <div className="lg:sticky lg:top-6">
           {model ? (
             <Suspense fallback={picture}>
-              <CostumeModel key={model} source={model} colors={colors}>
+              <CostumeModel key={costume.id} source={model} audience={audience} colors={colors}>
                 {picture}
               </CostumeModel>
             </Suspense>
@@ -140,6 +154,7 @@ export function ConstructorPage() {
 
         <div>
           <div className="grid gap-4 sm:grid-cols-2">
+            <AudienceChoice value={audience} onChange={setAudience} className="sm:col-span-2" />
             <label className="sm:col-span-2">
               <span className={labelClass}>Основа</span>
               <select
@@ -156,19 +171,7 @@ export function ConstructorPage() {
             </label>
             <fieldset className="sm:col-span-2">
               <legend className={labelClass}>Розмір</legend>
-              <div className="flex flex-wrap gap-2">
-                {costume.sizes.map((item) => (
-                  <button
-                    key={item}
-                    type="button"
-                    aria-pressed={item === size}
-                    onClick={() => update({ size: item })}
-                    className="size-11 chip"
-                  >
-                    {item}
-                  </button>
-                ))}
-              </div>
+              <SizeChips sizes={costume.sizes} value={size} onPick={(item) => update({ size: item })} />
             </fieldset>
           </div>
 

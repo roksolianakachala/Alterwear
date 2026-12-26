@@ -1,5 +1,6 @@
+import type { Audience } from '@alterwear/shared';
 import { useQuery } from '@tanstack/react-query';
-import { Link, useParams, useSearchParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { FavoriteButton } from '@/entities/costume/favorite-button';
 import { costumeOptions } from '@/entities/costume/queries';
 import { RatingLine } from '@/entities/costume/rating';
@@ -27,7 +28,13 @@ function lookParams(costumeId: number, params: URLSearchParams) {
 export function CostumePage() {
   const { id = '' } = useParams();
   const [params, setParams] = useSearchParams();
-  const { data: costume, error, refetch } = useQuery(costumeOptions(id));
+  const navigate = useNavigate();
+  const { data, error, refetch } = useQuery({
+    ...costumeOptions(id),
+    // Поки вантажиться версія для іншого віку, лишаємо попередню, щоб сторінка не блимала.
+    placeholderData: (previous) => (previous?.pairId === Number(id) ? previous : undefined),
+  });
+  const costume = data;
   usePageTitle(costume?.title);
 
   if (error) {
@@ -52,14 +59,26 @@ export function CostumePage() {
   if (!costume)
     return <div role="status" aria-label="Завантажуємо костюм" className="mt-4 h-[36rem] animate-pulse rounded-3xl bg-line" />;
 
+  // Каталог показує один запис на костюм, а дитяча версія має власні речі, ціну й календар.
+  const adultId = costume.audience === 'child' ? costume.pairId : costume.id;
+  const isChosen = costume.pairId === null || costume.audience === 'child' || params.has('size') || params.get('for') === 'adult';
+  const audience = isChosen ? costume.audience : undefined;
+  const chooseAudience = (next: Audience) => {
+    const search = new URLSearchParams(params);
+    for (const key of ['size', 'extras']) search.delete(key);
+    search.set('for', next);
+    const id = next === costume.audience ? costume.id : costume.pairId;
+    void navigate(`/costumes/${id}?${search}`, { replace: true, preventScrollReset: true });
+  };
+
   return (
     <>
-      <CostumeNav costumeId={costume.id} />
+      <CostumeNav costumeId={adultId ?? costume.id} />
       <article className="mt-2 grid items-start gap-8 lg:grid-cols-2 lg:gap-14">
-        <div className="lg:sticky lg:top-6">
-          <CostumeGallery key={costume.id} images={costume.images} modelUrl={costume.modelUrl} />
+        <div className="min-w-0 lg:sticky lg:top-6">
+          <CostumeGallery key={costume.id} audience={costume.audience} images={costume.images} modelUrl={costume.modelUrl} />
         </div>
-        <div>
+        <div className="min-w-0">
           <ul className="flex flex-wrap gap-x-4 gap-y-1">
             {costume.themes.map((theme) => (
               <li key={theme.slug}>
@@ -85,22 +104,21 @@ export function CostumePage() {
               <dt className="text-sm text-muted">Застава, повертається</dt>
               <dd className="text-2xl font-bold">{formatPrice(costume.deposit)}</dd>
             </div>
-            <div>
-              <dt className="text-sm text-muted">Розміри комплекту</dt>
-              <dd className="text-2xl font-bold">{costume.sizes.join(', ') || 'немає'}</dd>
-            </div>
           </dl>
 
-          <BookingForm key={costume.id} costume={costume} />
+          <BookingForm key={costume.id} costume={costume} audience={audience} onAudience={chooseAudience} />
 
-          <SmartFit
-            costumeId={costume.id}
-            onPick={(size) => {
-              const next = new URLSearchParams(params);
-              next.set('size', size);
-              setParams(next, { replace: true, preventScrollReset: true });
-            }}
-          />
+          {audience && (
+            <SmartFit
+              costumeId={costume.id}
+              audience={audience}
+              onPick={(size) => {
+                const next = new URLSearchParams(params);
+                next.set('size', size);
+                setParams(next, { replace: true, preventScrollReset: true });
+              }}
+            />
+          )}
 
           <h2 className="mt-10 text-3xl">Що входить</h2>
           <ul className="mt-3 divide-y divide-line">

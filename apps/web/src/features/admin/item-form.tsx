@@ -1,4 +1,4 @@
-import { itemInputSchema, newItemSchema, ONE_SIZE, SIZES, type InventoryItem } from '@alterwear/shared';
+import { ageOf, itemInputSchema, newItemSchema, ONE_SIZE, SIZES, type InventoryItem } from '@alterwear/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { referencesOptions, useAdminChange } from '@/entities/admin/admin-queries';
@@ -72,7 +72,9 @@ export function ItemForm({ item, onClose }: { item?: InventoryItem; onClose: () 
         <select className={inputClass} value={values.size} onChange={(event) => set({ size: event.target.value })}>
           <option value="">Виберіть</option>
           {SIZES.map((size) => (
-            <option key={size}>{size}</option>
+            <option key={size} value={size}>
+              {ageOf(size) ? `${size}, ${ageOf(size)}` : size}
+            </option>
           ))}
           <option value={ONE_SIZE}>Без розміру</option>
         </select>

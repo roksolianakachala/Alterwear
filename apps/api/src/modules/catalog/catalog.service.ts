@@ -30,6 +30,10 @@ const cardColumns = (period?: SQL): SQL => sql`
   c.id::int as "id",
   c.title as "title",
   c.audience as "audience",
+  (
+    select p.id::int from costumes p
+    where p.is_published and p.audience <> c.audience and (p.adult_id = c.id or c.adult_id = p.id) limit 1
+  ) as "pairId",
   c.daily_price as "dailyPrice",
   c.deposit as "deposit",
   (
@@ -110,10 +114,6 @@ export class CatalogService {
       select ${cardColumns()},
         c.description as "description",
         c.rental_terms as "rentalTerms",
-        (
-          select p.id::int from costumes p
-          where p.is_published and p.audience <> c.audience and (p.adult_id = c.id or c.adult_id = p.id) limit 1
-        ) as "pairId",
         (
           select coalesce(json_agg(json_build_object('url', m.url, 'alt', m.alt) order by m.position, m.id), '[]')
           from media_assets m where m.costume_id = c.id and m.kind = 'photo'

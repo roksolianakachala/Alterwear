@@ -105,8 +105,8 @@ async function seedCostumes(tx: Transaction, typeId: Map<string, number>): Promi
 }
 
 const childSlug = (slug: string) => `child-${slug}`;
-/** Ціни дитячих речей округлюємо до гривні. */
-const childPrice = (price: number) => Math.round((price * CHILD_PRICE) / 100) * 100;
+/** Дитячі ціни округлюємо до десяти гривень. */
+const childPrice = (price: number) => Math.round((price * CHILD_PRICE) / 1000) * 1000;
 
 /**
  * Додає дитячу версію до кожного костюма з каталогу. Якщо хоч одна вже є, нічого не робить:
@@ -155,7 +155,7 @@ export async function seedChildren(tx: Transaction): Promise<void> {
       where m.url like ${`/costumes/${image}.%`} order by c.id limit 1`);
     const adult = rows[0];
     if (!adult) continue;
-    const title = `${adult.title} (дитячий)`;
+    const title = `${adult.title} (для дітей)`;
     const [child] = await tx
       .insert(t.costumes)
       .values({
@@ -164,7 +164,7 @@ export async function seedChildren(tx: Transaction): Promise<void> {
         adultId: adult.id,
         description: childDescriptions[image]!,
         rentalTerms: childRentalTerms,
-        dailyPrice: Math.max(100, childPrice(adult.dailyPrice)),
+        dailyPrice: Math.max(1000, childPrice(adult.dailyPrice)),
         deposit: childPrice(adult.deposit),
         isPublished: adult.isPublished,
       })

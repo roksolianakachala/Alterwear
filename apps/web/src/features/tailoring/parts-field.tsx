@@ -1,13 +1,14 @@
 import {
   FABRIC_NAMES,
   FABRICS,
-  GARMENT_NAMES,
+  garmentsFor,
   GARMENTS,
   hasFabric,
   MAX_TAILORING_PARTS,
   styleOf,
   stylesOf,
   TAILORING_COLORS,
+  type Audience,
   type Fabric,
   type Garment,
   type TailoringPart,
@@ -32,10 +33,15 @@ const START: Partial<Record<Garment, Omit<TailoringPart, 'garment'>>> = {
   cloak: { fabric: 'velvet', color: 'чорний' },
 };
 
-type Props = { parts: TailoringPart[]; error?: string | undefined; onChange: (parts: TailoringPart[]) => void };
+type Props = {
+  audience: Audience;
+  parts: TailoringPart[];
+  error?: string | undefined;
+  onChange: (parts: TailoringPart[]) => void;
+};
 
 /** Манекен і речі на ньому: елемент додають дотиком, а крій, тканину й колір вибирають нижче. */
-export function PartsField({ parts, error, onChange }: Props) {
+export function PartsField({ audience, parts, error, onChange }: Props) {
   const change = (index: number, changes: Partial<TailoringPart>) =>
     onChange(parts.map((part, position) => (position === index ? { ...part, ...changes } : part)));
   const freeStyle = (garment: Garment) =>
@@ -55,14 +61,14 @@ export function PartsField({ parts, error, onChange }: Props) {
     <div className="xl:grid xl:grid-cols-2 xl:items-start xl:gap-6">
       <div className="sticky top-2 z-10 rounded-3xl shadow-xl xl:top-6 xl:shadow-none">
         <Suspense fallback={<div className={`rounded-3xl bg-ground ${size}`} />}>
-          <CustomModel parts={parts} className={size} />
+          <CustomModel audience={audience} parts={parts} className={size} />
         </Suspense>
       </div>
       <div className="mt-6 space-y-5 xl:mt-0">
         <div role="group" aria-label="Елементи костюма">
           <p className="mb-2 text-muted">Торкніться елемента, щоб одягнути його на манекен або зняти.</p>
           <div className="flex flex-wrap gap-2">
-            {GARMENT_NAMES.map((garment) => {
+            {garmentsFor(audience).map((garment) => {
               const isWorn = parts.some((part) => part.garment === garment);
               const isFull = parts.length >= MAX_TAILORING_PARTS || !freeStyle(garment);
               const isAccessory = garment === 'accessory';

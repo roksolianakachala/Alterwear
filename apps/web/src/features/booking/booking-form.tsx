@@ -1,23 +1,42 @@
-import { bookingRequestSchema, PICKUP_ADDRESS, SIZES, type CostumeDetails, type Quote, type Size } from '@alterwear/shared';
+import {
+  audienceOf,
+  bookingRequestSchema,
+  PICKUP_ADDRESS,
+  SIZES,
+  type Audience,
+  type CostumeDetails,
+  type Quote,
+} from '@alterwear/shared';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
+import { SizeChips } from '@/entities/costume/size-chips';
+import { SizeTable } from '@/entities/costume/size-table';
 import { useRules } from '@/entities/rules/rules';
 import { useSession } from '@/entities/session/session';
 import { api, ApiError } from '@/shared/api/http';
 import { formatPrice, plural } from '@/shared/lib/format';
+import { AudienceChoice } from '@/shared/ui/audience-choice';
 import { Button } from '@/shared/ui/button';
 import { AvailabilityPanel } from './availability-panel';
 import { PriceSummary } from './price-summary';
 import { useHold } from './use-hold';
 
 /** Вибір живе в адресі, тому не губиться, коли гість іде на сторінку входу. */
-export function BookingForm({ costume }: { costume: CostumeDetails }) {
+type Props = {
+  costume: CostumeDetails;
+  /** Порожньо, доки не вибрано, для кого костюм. */
+  audience: Audience | undefined;
+  onAudience: (audience: Audience) => void;
+};
+
+export function BookingForm({ costume, audience, onAudience }: Props) {
   const [params, setParams] = useSearchParams();
   const { status } = useSession();
   const location = useLocation();
   const navigate = useNavigate();
 
-  const size = SIZES.find((item) => item === params.get('size'));
+  // Розмір з іншої сітки не підходить: спершу вік, тоді розмір.
+  const size = audience && SIZES.find((item) => item === params.get('size') && audienceOf(item) === audience);
   const from = params.get('from') ?? '';
   const to = params.get('to') ?? '';
   const extras = (params.get('extras') ?? '').split(',').filter(Boolean).map(Number);
@@ -62,34 +81,35 @@ export function BookingForm({ costume }: { costume: CostumeDetails }) {
     }
   };
 
-  if (costume.sizes.length === 0) {
-    return <p className="mt-8 rounded-2xl bg-line p-4">Зараз немає повного комплекту цього костюма.</p>;
-  }
-
   const optional = costume.components.filter((component) => !component.required);
 
   return (
     <section className="mt-8 panel p-5 sm:p-7">
       <h2 className="text-3xl">Забронювати</h2>
 
-      <fieldset className="mt-5">
-        <legend className="mb-2 font-semibold">Розмір</legend>
-        <div className="flex flex-wrap gap-2">
-          {costume.sizes.map((item: Size) => (
-            <button
-              key={item}
-              type="button"
-              aria-pressed={item === size}
-              onClick={() => change({ size: item })}
-              className="size-11 chip"
-            >
-              {item}
-            </button>
-          ))}
-        </div>
-      </fieldset>
+      {costume.pairId !== null ? (
+        <AudienceChoice value={audience} onChange={onAudience} className="mt-5" />
+      ) : (
+        <p className="mt-5 text-muted">
+          {costume.audience === 'child' ? 'Цей костюм лише для дитини.' : 'Цей костюм лише для дорослого.'}
+        </p>
+      )}
 
-      {!size && <p className="mt-4 text-muted">Виберіть розмір, і ми покажемо вільні дати.</p>}
+      {!audience ? (
+        <p className="mt-4 text-muted">Від цього залежать розміри, ціна й вільні дати.</p>
+      ) : costume.sizes.length === 0 ? (
+        <p className="mt-6 rounded-2xl bg-line p-4">Зараз немає повного комплекту цього костюма.</p>
+      ) : (
+        <fieldset className="mt-6 min-w-0">
+          <legend className="mb-2 font-semibold">Розмір</legend>
+          <SizeChips sizes={costume.sizes} value={size} onPick={(item) => change({ size: item })} />
+          <details className="mt-3" open={!size}>
+            <summary className="min-h-11 cursor-pointer py-2 font-semibold">Таблиця розмірів</summary>
+            <SizeTable audience={audience} marked={size} sizes={costume.sizes} onPick={(item) => change({ size: item })} />
+          </details>
+          {!size && <p className="mt-4 text-muted">Виберіть розмір, і ми покажемо вільні дати.</p>}
+        </fieldset>
+      )}
 
       {size && (
         <>

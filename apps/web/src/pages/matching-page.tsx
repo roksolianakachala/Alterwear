@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { themesOptions } from '@/entities/costume/queries';
-import { measurementsOptions } from '@/entities/session/measurements';
+import { useSavedMeasurements } from '@/entities/session/measurements';
 import { useRules } from '@/entities/rules/rules';
 import { useSession } from '@/entities/session/session';
 import { useHold } from '@/features/booking/use-hold';
@@ -17,8 +17,8 @@ import { Message } from '@/shared/ui/message';
 
 export function MatchingPage() {
   usePageTitle('Підбір образу');
-  const { status, userId } = useSession();
-  const saved = useQuery(measurementsOptions(userId));
+  const { status } = useSession();
+  const { saved, isLoading } = useSavedMeasurements();
   const themes = useQuery(themesOptions);
   const options = useQuery({
     queryKey: ['matching-options'],
@@ -44,7 +44,7 @@ export function MatchingPage() {
   }, [result.data]);
 
   // Списки тем і кольорів потрібні до появи форми, інакше вона не відновить попередній вибір.
-  const isReady = status !== 'loading' && !saved.isLoading && !themes.isPending && !options.isPending;
+  const isReady = status !== 'loading' && !isLoading && !themes.isPending && !options.isPending;
 
   return (
     <div className="mt-6">
@@ -56,7 +56,7 @@ export function MatchingPage() {
         {isReady ? (
           <MatchingForm
             initial={request}
-            savedMeasurements={saved.data?.measurements ?? null}
+            savedMeasurements={saved}
             themes={themes.data ?? []}
             colors={options.data?.colors ?? []}
             isPending={result.isFetching}

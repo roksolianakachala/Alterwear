@@ -6,6 +6,13 @@ import { usePictureOf } from './models';
 import { NoPhoto } from './no-photo';
 import { RatingLine } from './rating';
 
+/** Дитячих розмірів багато, тому показуємо лише межі зросту. */
+function sizesText({ audience, sizes, pairId }: Costume): string {
+  if (audience === 'child') return `Для дитини, зріст ${sizes[0]!.split('-')[0]}–${sizes.at(-1)!.split('-')[1]} см`;
+  const list = sizes.join(', ');
+  return pairId === null ? `Розміри: ${list}` : `Розміри: ${list} та дитячі`;
+}
+
 export function CostumeCard({ costume }: { costume: Costume }) {
   const pictureOf = usePictureOf();
   return (
@@ -50,7 +57,7 @@ export function CostumeCard({ costume }: { costume: Costume }) {
       )}
       <RatingLine rating={costume.rating} count={costume.reviewCount} />
       <p className="mt-0.5 text-sm text-muted">
-        {costume.sizes.length > 0 ? `Розміри: ${costume.sizes.join(', ')}` : 'Зараз немає повного комплекту'}
+        {costume.sizes.length > 0 ? sizesText(costume) : 'Зараз немає повного комплекту'}
       </p>
       <FavoriteButton costume={costume} className="absolute top-2 right-2 z-1 sm:top-3 sm:right-3" />
     </article>
