@@ -11,7 +11,7 @@ import {
 import type { Vec } from '../cloth';
 import { button, leather, skirt } from '../garments';
 import { CROWNS, type CrownColor } from '../looks';
-import { armPath, createMannequin, skull, sleeve, torso } from '../mannequin';
+import { armPath, blouseSleeve, createMannequin, skull, sleeve, torso } from '../mannequin';
 import { canvas } from '../materials';
 import type { Outfit } from '../outfit';
 import { cord, ring, solid, surface } from '../shapes';
@@ -192,6 +192,7 @@ export function createFlapper(): Outfit<FlapperLook> {
         lacquer,
       ),
       hand(side, lacquer),
+      ...blouseSleeve(side, arm),
     );
     for (const at of [0.88, 0.92, 0.96]) {
       wearer.add(

@@ -22,12 +22,14 @@ export function modelOf(imageUrl: string | null | undefined): ModelName | undefi
   return MODELS.find((model) => model === name);
 }
 
+const isChildPicture = (imageUrl: string) => imageUrl.startsWith('/costumes/child/');
+
 /** Для костюма з моделлю показуємо її знімок, у світлій темі денний. Завантажені фото віддає сервер. */
 export function usePictureOf(): (imageUrl: string) => string {
-  const folder = useTheme() === 'light' ? '/costumes/light' : '/costumes';
+  const theme = useTheme() === 'light' ? '/light' : '';
   return (imageUrl) => {
     const model = modelOf(imageUrl);
-    return model ? `${folder}/${model}.webp` : fileUrl(imageUrl);
+    return model ? `/costumes${isChildPicture(imageUrl) ? '/child' : ''}${theme}/${model}.webp` : fileUrl(imageUrl);
   };
 }
 

@@ -28,7 +28,7 @@ import {
   skirt,
   staff,
 } from '../garments';
-import { armPath, createMannequin, sleeve, torso } from '../mannequin';
+import { armPath, blouseSleeve, createMannequin, sleeve, torso } from '../mannequin';
 import { createBrocade, createLace, pileTexture } from '../materials';
 import type { Fabric, Outfit } from '../outfit';
 import { cord, ring, solid, surface } from '../shapes';
@@ -192,6 +192,7 @@ export function createCustom(parts: TailoringPart[]): Outfit<CustomLook> {
         lacquer,
       ),
       isHolding ? fist(side, skin) : hand(side, skin),
+      ...(coat || shirt ? [] : blouseSleeve(side, arm)),
     );
     if (gloves)
       wearer.add(

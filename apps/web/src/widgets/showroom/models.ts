@@ -7,6 +7,23 @@ export type Look = Record<string, string>;
 type Part = { label: string; item: string; options: Record<string, { swatch: string }> };
 export type Model = { create: () => Outfit<Look>; parts: Record<string, Part>; look: Look };
 
+/** Ті самі речі дитячого складу. */
+const CHILD_ITEMS: Record<string, string> = {
+  'Королівська сукня': 'Дитяча королівська сукня',
+  Корона: 'Дитяча корона',
+  'Оксамитовий плащ': 'Дитячий оксамитовий плащ',
+  'Венеційська маска': 'Дитяча карнавальна маска',
+  'Піратський камзол': 'Дитячий піратський камзол',
+  'Трикутний капелюх': 'Дитячий трикутний капелюх',
+  'Бутафорська шабля': 'М’яка шабля',
+  'Кольчужний капюшон': 'М’який капюшон лицаря',
+  'Лісова діадема': 'Дитяча лісова діадема',
+  'Гостроверхий капелюх': 'Дитячий гостроверхий капелюх',
+  Посох: 'Легкий посох',
+  'Сукня з бахромою': 'Дитяча сукня з бахромою',
+  'Пов’язка з пір’ям': 'Дитяча пов’язка з пір’ям',
+};
+
 /** Річ за бажанням можна зняти. */
 const NONE = 'немає';
 const optional = (options: Part['options']): Part['options'] => ({
@@ -110,7 +127,7 @@ export async function loadModel(source: string): Promise<Model> {
 export function withColors({ look, parts }: Model, colors: ReadonlyMap<string, string>): Look {
   return Object.fromEntries(
     Object.entries(parts).map(([part, { item, options }]) => {
-      const chosen = colors.get(item);
+      const chosen = colors.get(item) ?? colors.get(CHILD_ITEMS[item] ?? '');
       if (chosen && chosen in options) return [part, chosen];
       return [part, NONE in options ? NONE : look[part]!];
     }),

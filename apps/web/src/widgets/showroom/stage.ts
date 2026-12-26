@@ -26,7 +26,9 @@ import {
   type Object3D,
   type Texture,
 } from 'three';
+import type { Audience } from '@alterwear/shared';
 import type { Theme } from '@/shared/lib/theme';
+import { CHILD_HEIGHT, shapeAsChild } from './child-figure';
 import type { Pose, Vec } from './cloth';
 import type { Outfit } from './outfit';
 import { createBeam, createScenery, gradientTexture, SCENERY } from './scenery';
@@ -37,7 +39,7 @@ const MAX_TURN = 0.055;
 
 export type Stage<Look> = {
   /** Перевдягає манекен. Старий костюм видно, доки тканина нового вляжеться. */
-  wear: (outfit: Outfit<Look>) => void;
+  wear: (outfit: Outfit<Look>, figure?: Audience) => void;
   setLook: (look: Look) => void;
   /** Темна тема це вечірня сцена, світла це денна гримерка. */
   setTheme: (theme: Theme) => void;
@@ -51,7 +53,7 @@ export type Stage<Look> = {
 };
 
 /** Розвішує костюм: тканину, речі на тілі та відбиття в підлозі. */
-function hang<Look>(outfit: Outfit<Look>) {
+function hang<Look>(outfit: Outfit<Look>, figure: Audience) {
   const garment = new Group();
   for (const { cloth, materials } of outfit.fabrics) {
     for (const material of materials) {
@@ -70,7 +72,8 @@ function hang<Look>(outfit: Outfit<Look>) {
     item.castShadow = false;
     item.receiveShadow = false;
   });
-  return { outfit, garment, reflection, wearers: [outfit.wearer, reflection.children.at(-1)!] };
+  if (figure === 'child') shapeAsChild(garment, reflection);
+  return { outfit, figure, garment, reflection, wearers: [outfit.wearer, reflection.children.at(-1)!] };
 }
 
 function release(root: Object3D) {
@@ -93,6 +96,8 @@ type StageOptions = {
   theme: Theme;
   /** page: сцена за текстом, костюм повертає прокручування. viewer: костюм посередині, його крутять рукою. */
   view: 'page' | 'viewer';
+  /** Чия фігура на сцені. */
+  figure?: Audience;
   /** Як костюм стоїть до глядача, у радіанах. */
   angle?: number;
   /** Перший кадр намальовано, можна прибрати знімок. */
@@ -102,7 +107,7 @@ type StageOptions = {
 export function createStage<Look>(
   canvas: HTMLCanvasElement,
   first: Outfit<Look>,
-  { isStill, view, theme: firstTheme, angle = -0.35, onReady = () => {} }: StageOptions,
+  { isStill, view, figure = 'adult', theme: firstTheme, angle = -0.35, onReady = () => {} }: StageOptions,
 ): Stage<Look> {
   const isViewer = view === 'viewer';
   const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -141,7 +146,10 @@ export function createStage<Look>(
   floor.receiveShadow = true;
   scene.add(floor);
 
-  let worn = hang(first);
+  // Камера стоїть ближче й нижче, коли на сцені дитина.
+  const scaleOf = (who: Audience) => (who === 'child' ? CHILD_HEIGHT : 1);
+  let tall = scaleOf(figure);
+  let worn = hang(first, figure);
   scene.add(worn.garment, worn.reflection);
   const beam = createBeam();
   const dustPositions = new Float32Array(260 * 3).map((_, index) =>
@@ -295,8 +303,8 @@ export function createStage<Look>(
     // Наближаємося до грудей, там найбільше деталей. Курсор трохи зсуває погляд.
     const eye = mix(1.28, 1.36, shownZoom) + pointer.y * mix(0.06, 0.02, shownZoom);
     const target = mix(0.98, 1.2 + pointer.y * 0.34, shownZoom);
-    camera.position.set(pointer.x * 0.14, eye, distance * mix(1, 0.36, shownZoom));
-    camera.lookAt(0, target, 0);
+    camera.position.set(pointer.x * 0.14, eye * tall, distance * mix(1, tall, 0.8) * mix(1, 0.36, shownZoom));
+    camera.lookAt(0, target * tall, 0);
     // Зсуваємо кадр, щоб костюм стояв поруч із текстом, а не під ним.
     const shiftX = isViewer ? 0 : isWide ? mix(-0.2, 0.2, amount) : 0;
     const shiftY = isWide || isViewer ? 0 : mix(0.13, 0.17, amount);
@@ -322,6 +330,7 @@ export function createStage<Look>(
     const y = 1 - ((event.clientY - box.top) / box.height) * 2;
     const point = new Vector3(x, y, 0.5).unproject(camera).sub(camera.position);
     point.multiplyScalar((0.2 - camera.position.z) / point.z).add(camera.position);
+    point.y /= tall;
     const limit = (value: number) => Math.max(-45, Math.min(45, value));
     pointer.pushX = limit(pointer.pushX + (point.x - pointer.worldX) * 130);
     pointer.pushY = limit(pointer.pushY + (point.y - pointer.worldY) * 90);
@@ -377,6 +386,7 @@ export function createStage<Look>(
     drop(worn);
     worn = chosen;
     next = undefined;
+    tall = scaleOf(worn.figure);
     scene.add(worn.garment, worn.reflection);
     draw();
   };
@@ -430,9 +440,9 @@ export function createStage<Look>(
   void open();
 
   return {
-    wear: (outfit) => {
+    wear: (outfit, nextFigure = figure) => {
       if (next) release(next.garment);
-      next = hang(outfit);
+      next = hang(outfit, nextFigure);
       if (isReady) void change(next);
     },
     setLook: (look) => {

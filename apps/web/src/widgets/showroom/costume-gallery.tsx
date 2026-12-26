@@ -6,7 +6,7 @@ import { NoPhoto } from '@/entities/costume/no-photo';
 const CostumeModel = lazy(() => import('./costume-model'));
 
 /** Костюм у 3D і на фото. Перемикач з'являється, коли є з чого вибирати. */
-export function CostumeGallery({ images, modelUrl }: Pick<CostumeDetails, 'images' | 'modelUrl'>) {
+export function CostumeGallery({ audience, images, modelUrl }: Pick<CostumeDetails, 'audience' | 'images' | 'modelUrl'>) {
   const pictureOf = usePictureOf();
   const modelImage = images.find(({ url }) => modelOf(url));
   /** Завантажена адміністратором модель важливіша за готову. */
@@ -29,7 +29,9 @@ export function CostumeGallery({ images, modelUrl }: Pick<CostumeDetails, 'image
     <>
       {is3d && source ? (
         <Suspense fallback={picture}>
-          <CostumeModel source={source}>{picture}</CostumeModel>
+          <CostumeModel source={source} audience={audience}>
+            {picture}
+          </CostumeModel>
         </Suspense>
       ) : (
         picture

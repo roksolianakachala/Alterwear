@@ -1,4 +1,5 @@
-import { CatmullRomCurve3, Group, MeshPhysicalMaterial, Vector3 } from 'three';
+import { CatmullRomCurve3, Group, MeshPhysicalMaterial, MeshStandardMaterial, Vector3 } from 'three';
+import type { Audience } from '@alterwear/shared';
 import type { Vec } from './cloth';
 import { profile, solid, surface } from './shapes';
 
@@ -19,14 +20,31 @@ const trunk = profile([
   [1.62, 0.045, 0.047, 0.006],
 ]);
 
+/** На кого зараз кроять. Дитячий тулуб рівний: без грудей і вузької талії. */
+let cutFor: Audience = 'adult';
+
+/** Створює вбрання за дорослою або дитячою фігурою. */
+export function cutting<T>(audience: Audience, create: () => T): T {
+  cutFor = audience;
+  try {
+    return create();
+  } finally {
+    cutFor = 'adult';
+  }
+}
+
 /** Точка на тілі. Кут 0 дивиться на глядача. grow відсуває точку від тіла, у метрах. */
 export function torso(angle: number, y: number, grow = 0, bustSize = 1): Vec {
-  const [width = 0, depth = 0, shift = 0] = trunk(y);
+  const [adultWidth = 0, adultDepth = 0, shift = 0] = trunk(y);
+  const isChild = cutFor === 'child';
+  const middle = isChild ? Math.exp(-(((y - 1.1) / 0.09) ** 2)) : 0;
+  const width = adultWidth + 0.02 * middle;
+  const depth = adultDepth + 0.018 * middle;
   const sin = Math.sin(angle);
   const cos = Math.cos(angle);
   const bust =
     0.036 *
-    bustSize *
+    (isChild ? 0 : bustSize) *
     Math.exp(-(((Math.abs(sin) - 0.46) / 0.3) ** 2)) *
     Math.exp(-(((y - 1.275) / 0.062) ** 2)) *
     (cos > 0 ? cos : 0);
@@ -94,6 +112,19 @@ export function sleeve(
   });
 }
 
+const blouse = () => new MeshStandardMaterial({ color: '#efe6d8', roughness: 0.9 });
+
+/** Рукави дитячої блузи під річ, яка на дорослому відкриває руки. */
+export const blouseSleeve = (side: number, arm: CatmullRomCurve3) =>
+  cutFor === 'child'
+    ? [
+        solid(
+          sleeve(side, 0, 0.88, (_, v) => 0.049 - 0.0155 * v + 0.0015 * Math.sin(v * 40), arm),
+          blouse(),
+        ),
+      ]
+    : [];
+
 /** Чорний лакований манекен: тулуб, шия й голова без обличчя. */
 export function createMannequin(bustSize = 1) {
   const lacquer = new MeshPhysicalMaterial({
@@ -110,6 +141,15 @@ export function createMannequin(bustSize = 1) {
       lacquer,
     ),
   );
+  // Під дитячим костюмом завжди закрита блуза, хоч який у нього виріз.
+  if (cutFor === 'child') {
+    mannequin.add(
+      solid(
+        surface(72, 60, (u, v) => torso(u * Math.PI * 2, 1.478 - v * 0.42, 0.0045)),
+        blouse(),
+      ),
+    );
+  }
   mannequin.add(
     solid(
       surface(72, 60, (u, v) => {
