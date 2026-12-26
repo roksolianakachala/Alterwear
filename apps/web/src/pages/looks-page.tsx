@@ -1,3 +1,4 @@
+import { ONE_SIZE } from '@alterwear/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { usePictureOf } from '@/entities/costume/models';
@@ -46,7 +47,7 @@ export function LooksPage() {
         <ul className="divide-y divide-line border-y border-line">
           {data.map((look) => (
             <li key={look.id} className="flex gap-4 py-5 sm:gap-6">
-              {look.costume.imageUrl && (
+              {look.costume?.imageUrl && (
                 <img
                   src={pictureOf(look.costume.imageUrl)}
                   alt=""
@@ -56,10 +57,23 @@ export function LooksPage() {
               <div className="min-w-0 flex-1">
                 <h2 className="text-3xl break-words">{look.name}</h2>
                 <p className="mt-1 text-muted">
-                  {look.costume.title}, розмір {look.size}
+                  {look.costume ? (
+                    <>
+                      {look.costume.title}, розмір {look.size}
+                    </>
+                  ) : look.audience === 'child' ? (
+                    'Власний образ для дитини'
+                  ) : (
+                    'Власний образ'
+                  )}
                 </p>
                 <p className="mt-1">
-                  {look.choices.map((choice) => `${choice.name.toLowerCase()} (${choice.color})`).join(', ')}
+                  {look.choices
+                    .map(
+                      ({ name, color, size }) =>
+                        `${name.toLowerCase()} (${color}${size && size !== ONE_SIZE ? `, ${size}` : ''})`,
+                    )
+                    .join(', ')}
                 </p>
                 <div className="mt-2 flex flex-wrap gap-x-6">
                   <Link

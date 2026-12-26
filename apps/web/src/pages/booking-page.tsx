@@ -3,7 +3,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { cancelQuestion, cancelTermsText } from '@/entities/booking/cancel-terms';
+import { ItemPrice } from '@/entities/booking/item-price';
 import { describeItem } from '@/entities/booking/item-text';
+import { mixLink } from '@/entities/look/looks';
 import { usePictureOf } from '@/entities/costume/models';
 import { bookingOptions, bookingsOptions } from '@/entities/booking/queries';
 import { SettlementSummary } from '@/entities/booking/settlement-summary';
@@ -81,11 +83,11 @@ export function BookingPage() {
       </p>
     );
 
-  const again = `/costumes/${booking.costume.id}?${new URLSearchParams({
-    size: booking.size ?? '',
-    from: booking.startDate,
-    to: booking.endDate,
-  })}`;
+  const period = { from: booking.startDate, to: booking.endDate };
+  const isOwn = booking.costume.id === null;
+  const again = isOwn
+    ? mixLink(booking.audience, booking.items, { ...period, name: booking.costume.title })
+    : `/costumes/${booking.costume.id}?${new URLSearchParams({ size: booking.size ?? '', ...period })}`;
   // Сервер відмовив у підтвердженні й пояснив, що саме не так.
   const reasons = action.error instanceof ApiError ? action.error.details.reasons : undefined;
   const isRefused = Array.isArray(reasons);
@@ -191,7 +193,7 @@ export function BookingPage() {
           <ReplacementDecision key={replacement.id} replacement={replacement} onDecided={showUpdated} onError={reload} />
         ))}
       {booking.settlement && <SettlementSummary settlement={booking.settlement} items={booking.items} />}
-      {booking.status === 'returned' && <ReviewForm booking={booking} onSaved={showUpdated} />}
+      {booking.status === 'returned' && !isOwn && <ReviewForm booking={booking} onSaved={showUpdated} />}
       {action.isError && (
         <div role="alert" className="mt-4 rounded-2xl bg-accent/15 p-4">
           <p className="font-semibold">{action.error.message}</p>
@@ -210,7 +212,7 @@ export function BookingPage() {
         </div>
       )}
 
-      <div className="mt-8 grid gap-8 sm:grid-cols-[12rem_1fr]">
+      <div className={`mt-8 grid gap-8 ${booking.costume.imageUrl ? 'sm:grid-cols-[12rem_1fr]' : ''}`}>
         {booking.costume.imageUrl && (
           <img
             src={pictureOf(booking.costume.imageUrl)}
@@ -221,7 +223,7 @@ export function BookingPage() {
         <div>
           <h2 className="text-3xl">
             {isListed ? (
-              <Link to={`/costumes/${booking.costume.id}`} className="hover:underline">
+              <Link to={isOwn ? again : `/costumes/${booking.costume.id}`} className="hover:underline">
                 {booking.costume.title}
               </Link>
             ) : (
@@ -236,7 +238,10 @@ export function BookingPage() {
             {booking.items.map((item) => (
               <li key={item.code} className="flex justify-between gap-4 py-3">
                 <span className="font-semibold">{item.name}</span>
-                <span className="text-right text-muted">{describeItem(item)}</span>
+                <span className="text-right text-muted">
+                  {describeItem(item)}
+                  <ItemPrice item={item} />
+                </span>
               </li>
             ))}
           </ul>

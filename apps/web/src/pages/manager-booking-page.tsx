@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
 import { DecisionList } from '@/entities/booking/decision-list';
+import { ItemPrice } from '@/entities/booking/item-price';
 import { describeItem, problemLabels } from '@/entities/booking/item-text';
 import { managerBookingOptions, managerKey } from '@/entities/booking/manager-queries';
 import { SettlementSummary } from '@/entities/booking/settlement-summary';
@@ -111,6 +112,11 @@ export function ManagerBookingPage() {
             <Link to={`/manager/orders/${booking.tailoring.id}`} className="underline">
               {costume.title}, пошиття №{booking.tailoring.id}
             </Link>
+          ) : costume.id === null ? (
+            <>
+              {costume.title}
+              <span className="block text-base text-muted">Власний образ із речей різних костюмів</span>
+            </>
           ) : (
             <Link to={`/costumes/${costume.id}`} className="underline">
               {costume.title}
@@ -197,7 +203,10 @@ export function ManagerBookingPage() {
                     <span>
                       <span className="font-semibold">{item.name}</span>
                       {problem && <span className="font-semibold text-accent"> · {problemLabels[problem]}</span>}
-                      <span className="block text-sm text-muted">{describeItem(item)}</span>
+                      <span className="block text-sm text-muted">
+                        {describeItem(item)}
+                        <ItemPrice item={item} />
+                      </span>
                     </span>
                     {isReplaceable && replacing !== item.id && (
                       <button

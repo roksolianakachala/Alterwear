@@ -79,7 +79,7 @@ function Month({ month, rows }: { month: string; rows: Calendar }) {
             })}
           </div>
           {rows.map(({ costumeId, title, bookings }) => (
-            <section key={costumeId} className="border-t border-line py-2">
+            <section key={costumeId ?? 'own'} className="border-t border-line py-2">
               <h2 className="sticky left-0 w-max font-sans text-base font-semibold">{title}</h2>
               {lanesOf(bookings).map((lane) => (
                 <div key={lane[0]!.id} className="mt-1 grid" style={columns}>
