@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { MatchingOptions, MatchingRequest, MatchingResult } from '@alterwear/shared';
+import { closestColors, type MatchingRequest, type MatchingResult } from '@alterwear/shared';
 import { sql } from 'drizzle-orm';
 import type { Database } from '../../db/client.js';
 import { DB } from '../../db/database.module.js';
@@ -19,13 +19,14 @@ export class MatchingService {
 
   async match(request: MatchingRequest): Promise<MatchingResult> {
     checkPeriod(await loadRules(this.db), request.from, request.to);
-    const [costumes, charts, conflicts, discounts] = await Promise.all([
+    const [costumes, charts, conflicts, discounts, colors] = await Promise.all([
       this.loadCostumes(request),
       this.db.select().from(sizeCharts),
       loadConflicts(this.db),
       this.db.select().from(discountsTable),
+      this.colorsNear(request.shade),
     ]);
-    const context = { charts: new Map(charts.map((chart) => [chart.size, chart as SizeChart])), conflicts, discounts };
+    const context = { charts: new Map(charts.map((chart) => [chart.size, chart as SizeChart])), conflicts, discounts, colors };
 
     const ranked = costumes
       .flatMap((costume) => matchCostume(costume, request, context) ?? [])
@@ -33,10 +34,12 @@ export class MatchingService {
     return { matches: ranked.slice(0, MAX_MATCHES).map(({ match }) => match) };
   }
 
-  async options(): Promise<MatchingOptions> {
+  /** Кольори речей, найближчі до відтінку з палітри. Перший найсхожіший. */
+  private async colorsNear(shade: string | undefined): Promise<string[]> {
+    if (!shade) return [];
     const { rows } = await this.db.execute<{ color: string }>(sql`
       select distinct color from inventory_items where condition = 'available' order by color`);
-    return { colors: rows.map((row) => row.color) };
+    return closestColors(shade, rows.map((row) => row.color)).names;
   }
 
   private async loadCostumes({ audience, from, to }: MatchingRequest): Promise<MatchingCostume[]> {

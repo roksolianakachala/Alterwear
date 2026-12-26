@@ -42,6 +42,9 @@ export const rentalDays = (from: string, to: string) =>
   Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000) + 1;
 
 /** Одна схема описує фільтри і для адресного рядка сайту, і для запиту до API. */
+/** Відтінок із палітри, наприклад #8f1428. */
+export const shade = z.string().regex(/^#[0-9a-f]{6}$/, 'Виберіть колір на палітрі');
+
 export const catalogQuerySchema = z
   .object({
     q: searchText.optional(),
@@ -49,11 +52,8 @@ export const catalogQuerySchema = z
     audience: z.enum(AUDIENCES).optional(),
     theme: optionalText('Тематика', 100).optional(),
     size: z.enum(SIZES).optional(),
-    /** Відтінок із палітри, наприклад #8f1428. Шукаємо костюми з найближчими кольорами. */
-    shade: z
-      .string()
-      .regex(/^#[0-9a-f]{6}$/, 'Виберіть колір на палітрі')
-      .optional(),
+    /** Шукаємо костюми з найближчими кольорами. */
+    shade: shade.optional(),
     minPrice: kopecks.optional(),
     maxPrice: kopecks.optional(),
     from: isoDate.optional(),

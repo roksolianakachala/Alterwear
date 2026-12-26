@@ -1,10 +1,15 @@
 import { useQuery } from '@tanstack/react-query';
+import { useRef } from 'react';
 import { CostumeGrid, CostumeGridSkeleton } from '@/entities/costume/costume-grid';
 import { catalogOptions } from '@/entities/costume/queries';
 import { familiesOptions } from '@/entities/family/families';
 import { FamilyCard } from '@/entities/family/family-card';
+import { useSavedMeasurements } from '@/entities/session/measurements';
+import { useSession } from '@/entities/session/session';
 import { CatalogFilters } from '@/features/catalog-filters/catalog-filters';
 import { useCatalogFilters } from '@/features/catalog-filters/use-catalog-filters';
+import { Matches } from '@/features/matching/matches';
+import { budgetOf, matchingOf, type Missing } from '@/features/matching/request';
 import { translate } from '@/shared/i18n/translate';
 import { plural } from '@/shared/lib/format';
 import { usePageTitle } from '@/shared/lib/use-page-title';
@@ -13,21 +18,87 @@ import { inputClass } from '@/shared/ui/field';
 import { Message } from '@/shared/ui/message';
 import { Pager } from '@/shared/ui/pager';
 
+const MISSING: Record<Missing, string> = { audience: 'для кого костюм', dates: 'дати', fit: 'розмір або мірки' };
+
+/** Панель їде разом зі сторінкою. Якщо вона вища за екран, прилипає нижнім краєм, тож власної прокрутки не має. */
+function keepInView(panel: HTMLElement) {
+  const observer = new ResizeObserver(() =>
+    panel.style.setProperty('--top', `min(var(--header) + 0.75rem, 100svh - ${panel.offsetHeight}px - 1rem)`),
+  );
+  observer.observe(panel);
+  return () => observer.disconnect();
+}
+
 export function CatalogPage() {
   usePageTitle('Каталог');
   const filters = useCatalogFilters();
-  const { params, isFamily, update, reset, error } = filters;
-  const catalog = useQuery({ ...catalogOptions(params.toString()), enabled: error === null && !isFamily });
+  const { params, isFamily, isMatching, update, reset, error } = filters;
+  const { status } = useSession();
+  const { saved, isLoading } = useSavedMeasurements();
+  const { audience } = filters;
+  const matching = matchingOf({
+    params,
+    audience,
+    measurements: filters.measurements ?? (audience ? saved[audience] : null),
+  });
+  const results = useRef<HTMLDivElement>(null);
+  const isWaiting = status === 'loading' || isLoading;
+  const catalog = useQuery({ ...catalogOptions(params.toString()), enabled: error === null && !isFamily && !isMatching });
   const data = catalog.data;
 
   return (
     <>
       <h1 className="mt-6 text-5xl sm:text-6xl">Каталог костюмів</h1>
-      <div className="mt-6 grid items-start gap-6 lg:mt-8 lg:gap-10 lg:grid-cols-[19rem_1fr]">
-        <aside className="lg:sticky lg:top-[calc(var(--header)+0.75rem)] lg:max-h-[calc(100svh-var(--header)-1.5rem)] lg:overflow-y-auto lg:rounded-3xl lg:pr-1.5 lg:[scrollbar-color:var(--color-gold)_transparent] lg:[scrollbar-width:thin]">
-          <CatalogFilters filters={filters} />
+      <div className="mt-6 grid items-start gap-6 lg:mt-8 lg:gap-10 lg:grid-cols-[20rem_1fr]">
+        <aside ref={keepInView} className="lg:sticky lg:top-(--top)">
+          {isMatching && isWaiting ? (
+            <div role="status" aria-label="Завантажуємо форму" className="h-[36rem] animate-pulse rounded-3xl bg-line" />
+          ) : (
+            <CatalogFilters
+              key={String(isMatching)}
+              filters={filters}
+              matching={
+                isMatching
+                  ? {
+                      savedMeasurements: saved,
+                      budget: budgetOf(params),
+                      budgetError: matching.budgetError,
+                      needsDates: matching.missing.includes('dates'),
+                      needsFit: matching.missing.includes('fit'),
+                      isReady: matching.request !== null,
+                      onShow: () => requestAnimationFrame(() => results.current?.scrollIntoView({ block: 'start' })),
+                    }
+                  : undefined
+              }
+            />
+          )}
         </aside>
-        {isFamily ? (
+        {isMatching ? (
+          <section ref={results} aria-labelledby="matching" className="min-w-0 scroll-mt-[calc(var(--header)+0.75rem)]">
+            <div className="mb-6 flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
+              <div className="max-w-xl">
+                <h2 id="matching" className="text-4xl">
+                  Підбір за вас
+                </h2>
+                <p className="mt-1 text-muted">
+                  Скажіть, коли свято і що вам до вподоби. Складемо комплекти з речей, які вільні саме на ці дати.
+                </p>
+              </div>
+              <Button variant="secondary" onClick={() => filters.setMatching(false)}>
+                Усі костюми
+              </Button>
+            </div>
+            {isWaiting ? null : matching.request ? (
+              <Matches request={matching.request} />
+            ) : matching.error ? (
+              <Message title="Перевірте фільтри">{matching.error}</Message>
+            ) : (
+              <Message title="Ще трохи, і підберемо">
+                Лишилося вказати: {matching.missing.map((item) => MISSING[item]).join(', ')}. Решта за бажанням.
+              </Message>
+            )}
+          </section>
+        ) : isFamily ? (
           <FamilySets query={params.get('q') ?? ''} onReset={reset} />
         ) : (
           <section aria-label="Знайдені костюми">

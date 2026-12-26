@@ -7,7 +7,7 @@ type Props = {
   legend?: string;
   labels?: Record<Audience, string>;
   className?: string;
-  /** Додаткова кнопка під двома основними. */
+  /** Третя кнопка в тому самому ряду. */
   children?: ReactNode;
 };
 
@@ -26,14 +26,14 @@ export function AudienceChoice({
       <p id={id} className="mb-2 font-semibold">
         {legend}
       </p>
-      <div className="grid max-w-md grid-cols-2 gap-2">
+      <div className={`grid max-w-md gap-2 ${children ? 'grid-cols-3' : 'grid-cols-2'}`}>
         {AUDIENCES.map((audience) => (
           <button
             key={audience}
             type="button"
             aria-pressed={value === audience}
             onClick={() => value !== audience && onChange(audience)}
-            className="chip min-h-12 px-3"
+            className={`chip min-h-12 ${children ? 'px-1 text-sm' : 'px-3'}`}
           >
             {labels[audience]}
           </button>

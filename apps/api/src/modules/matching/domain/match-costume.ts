@@ -6,7 +6,7 @@ import { solveKit } from '../../inventory/domain/kit-solver.js';
 import { deviations, fitPenalty, type MeasurementName, type SizeChart } from './fit.js';
 
 /** Ваги м'яких побажань. Одиниця приблизно дорівнює одному сантиметру поганої посадки. */
-const PENALTY = { theme: 6, color: 3, missingExtra: 1, overBudget: 20 };
+const PENALTY = { theme: 6, color: 3, nextShade: 0.1, missingExtra: 1, overBudget: 20 };
 /** Обмежує перебір, якщо речей одного виду стане дуже багато. */
 const MAX_CANDIDATES = 20;
 
@@ -25,6 +25,8 @@ export type MatchingContext = {
   charts: ReadonlyMap<string, SizeChart>;
   conflicts: (a: KitItem, b: KitItem) => boolean;
   discounts: Discount[];
+  /** Кольори, близькі до вибраного відтінку, від найсхожішого. Порожньо: колір не важливий. */
+  colors: string[];
 };
 
 export type RankedMatch = { match: Match; penalty: number };
@@ -35,7 +37,7 @@ type Candidate = { id: number; cost: number; penalty: number; item: KitItem | nu
 export function matchCostume(
   costume: MatchingCostume,
   request: MatchingRequest,
-  { charts, conflicts, discounts }: MatchingContext,
+  { charts, conflicts, discounts, colors }: MatchingContext,
 ): RankedMatch | null {
   const days = rentalDays(request.from, request.to);
   const positions = costume.positions.filter(({ isRequired }) => isRequired || request.withExtras);
@@ -45,12 +47,11 @@ export function matchCostume(
       .flatMap((item): Candidate[] => {
         const fit = fitOf(item, request, charts);
         if (fit === null) return [];
-        const isWrongColor = request.color !== undefined && item.color !== request.color;
         return [
           {
             id: item.id,
             cost: isRequired ? item.surcharge : item.dailyPrice,
-            penalty: fit + (isWrongColor ? PENALTY.color / positions.length : 0),
+            penalty: fit + colorPenalty(item.color, colors) / positions.length,
             item,
           },
         ];
@@ -73,8 +74,7 @@ export function matchCostume(
       budget !== undefined && request.strictBudget
         ? Math.floor((budget * 100) / (days * percentToPay)) - costume.dailyPrice
         : undefined,
-    costPenalty:
-      budget === undefined ? undefined : (cost) => (Math.max(0, totalOf(cost) - budget) / budget) * PENALTY.overBudget,
+    costPenalty: budget === undefined ? undefined : (cost) => (Math.max(0, totalOf(cost) - budget) / budget) * PENALTY.overBudget,
   });
   if (!solution) return null;
 
@@ -95,9 +95,16 @@ export function matchCostume(
       costume: { id: costume.id, title: costume.title, imageUrl: costume.imageUrl },
       items: items.map(({ id, code, name, color, size }) => ({ id, code, name, color, size })),
       price,
-      ...explain(costume, request, items, price.total, hasTheme, charts),
+      ...explain(costume, request, items, price.total, hasTheme, charts, colors),
     },
   };
+}
+
+/** Найсхожіший колір кращий за просто близький, а чужий найгірший. */
+function colorPenalty(color: string, wanted: string[]): number {
+  if (wanted.length === 0) return 0;
+  const place = wanted.indexOf(color);
+  return place < 0 ? PENALTY.color : Math.min(place * PENALTY.nextShade, PENALTY.color);
 }
 
 /** 0: підходить ідеально. null: річ не можна пропонувати. */
@@ -125,6 +132,7 @@ function explain(
   total: number,
   hasTheme: boolean,
   charts: MatchingContext['charts'],
+  colors: string[],
 ): Pick<Match, 'reasons' | 'warnings'> {
   const reasons = ['Усі речі вільні на ваші дати'];
   const warnings: string[] = [];
@@ -142,10 +150,10 @@ function explain(
     else warnings.push(`Інша тема: ${costume.themes.map(({ name }) => name).join(', ')}`);
   }
 
-  if (request.color) {
-    const colored = items.filter((item) => item.color === request.color);
-    if (colored.length > 0) reasons.push(`Колір «${request.color}»: ${listNames(colored)}`);
-    else warnings.push(`Немає речей кольору «${request.color}»`);
+  if (colors.length > 0) {
+    const found = colors.filter((color) => items.some((item) => item.color === color));
+    for (const color of found) reasons.push(`Колір «${color}»: ${listNames(items.filter((item) => item.color === color))}`);
+    if (found.length === 0) warnings.push('Немає речей вибраного кольору');
   }
 
   const extras = items.filter((item) => !item.isRequired);
@@ -165,7 +173,9 @@ function misfitsOf(body: Measurements, items: KitItem[], charts: MatchingContext
     const chart = charts.get(size);
     const found = chart ? deviations(body, chart) : [];
     if (found.length === 0) return [];
-    const details = found.map(({ name, value }) => `${MEASUREMENT_LABELS[name]} на ${Math.abs(value)} см ${value > 0 ? 'більше' : 'менше'}`);
+    const details = found.map(
+      ({ name, value }) => `${MEASUREMENT_LABELS[name]} на ${Math.abs(value)} см ${value > 0 ? 'більше' : 'менше'}`,
+    );
     return [`Розмір ${size} трохи не за мірками: ${details.join(', ')}`];
   });
 }

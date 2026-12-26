@@ -2569,6 +2569,23 @@ const en: Record<string, string> = {
     'Combine ready items from different rental costumes, such as a pirate coat and a queen’s crown, and rent them together.',
   'Опишіть костюм, якого немає в каталозі: ми його пошиємо, а ви доплатите частину вартості й візьмете в оренду першими.':
     'Describe a costume the catalogue does not have: we will sew it, and you pay part of the cost and are the first to rent it.',
+  'для кого костюм': 'who the costume is for',
+  дати: 'the dates',
+  'розмір або мірки': 'a size or measurements',
+  'Підбір за вас': 'Picked for you',
+  'Усі костюми': 'All costumes',
+  'Лишилося вказати: {0}. Решта за бажанням.': 'Still needed: {0}. The rest is optional.',
+  'Ще трохи, і підберемо': 'Almost there',
+  'Підібрати за мене': 'Pick for me',
+  'Показати образи': 'Show the looks',
+  'Бюджет: вкажіть суму цифрами': 'Budget: enter the amount in digits',
+  'Немає речей вибраного кольору': 'No items in the chosen colour',
+  'Складемо готові комплекти за вашим вибором': 'We will put together complete sets from your choices',
+  вкажіть: 'needed',
+  'за мірками': 'by measurements',
+  'Показати фільтри': 'Show filters',
+  'Показати фільтри: {0}': 'Show filters: {0}',
+  'Пошук, наприклад пірат': 'Search, for example pirate',
 };
 
 export default en;

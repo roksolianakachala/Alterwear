@@ -112,7 +112,7 @@ function Hero() {
             Прокат костюмів цілими комплектами: від маски до плаща, на дати, які потрібні вам.
           </p>
           <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-1">
-            <Link to="/matching" className={buttonClass()}>
+            <Link to="/catalog?for=me" className={buttonClass()}>
               Підібрати образ
             </Link>
             <Link to="/catalog" className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4">

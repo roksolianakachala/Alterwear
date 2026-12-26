@@ -1,5 +1,6 @@
 import { closestColors, colorHex } from '@alterwear/shared';
 import { useState, type CSSProperties } from 'react';
+import { translate } from '@/shared/i18n/translate';
 import { ColorCurtain } from '@/shared/ui/color-curtain';
 
 /** Готові гами: один дотик замість пошуку на палітрі. */
@@ -24,7 +25,7 @@ export function ColorPalette({ shade, available, onChange }: Props) {
 
   return (
     <fieldset>
-      <legend className="mb-3 block w-full font-semibold">Колір</legend>
+      <legend className="sr-only">Колір</legend>
       <ColorCurtain value={shade} valueText={valueText} onDraft={setDraft} onChange={onChange} />
 
       {closest && closest.names.length > 0 ? (
@@ -48,7 +49,7 @@ export function ColorPalette({ shade, available, onChange }: Props) {
         <p className="mt-3 text-sm text-muted">Торкніться будь-якого відтінку, і ми знайдемо найближчі.</p>
       )}
 
-      <div className="mt-2 grid grid-cols-2 gap-2">
+      <div className="mt-4 grid grid-cols-6 gap-2">
         {MOODS.map((mood) => (
           <button
             key={mood.name}
@@ -56,10 +57,10 @@ export function ColorPalette({ shade, available, onChange }: Props) {
             aria-pressed={shade === mood.shade}
             onClick={() => onChange(shade === mood.shade ? '' : mood.shade)}
             style={{ '--cloth': mood.shade } as CSSProperties}
-            className="cloth flex min-h-14 items-end px-2.5 py-1.5 text-left text-sm leading-tight font-semibold"
-          >
-            {mood.name}
-          </button>
+            title={translate(mood.name)}
+            aria-label={translate(mood.name)}
+            className="cloth aspect-square min-w-0"
+          />
         ))}
       </div>
     </fieldset>

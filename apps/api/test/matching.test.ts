@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { addDays, kyivDate, type Match } from '@alterwear/shared';
+import { addDays, colorHex, kyivDate, type Match } from '@alterwear/shared';
 import { sql } from 'drizzle-orm';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -15,8 +15,12 @@ const bodyM = { height: 170, chest: 94, waist: 74, hips: 100 };
 
 const http = () => request(test.app.getHttpServer());
 const match = async (changes: object = {}) =>
-  (await http().post('/api/v1/matching').send({ from, to, measurements: bodyM, ...changes }).expect(200)).body
-    .matches as Match[];
+  (
+    await http()
+      .post('/api/v1/matching')
+      .send({ from, to, measurements: bodyM, ...changes })
+      .expect(200)
+  ).body.matches as Match[];
 const hold = async (body: object, userId: string = randomUUID()) =>
   http()
     .post('/api/v1/bookings')
@@ -61,9 +65,17 @@ describe('підбір образу', () => {
   });
 
   it('вибирає потрібний колір', async () => {
-    const [first] = await match({ color: 'смарагдовий' });
-    expect(first!.items.some(({ color }) => color === 'смарагдовий')).toBe(true);
-    expect(first!.price.surcharge).toBe(7000);
+    const matches = await match({ shade: colorHex('смарагдовий') });
+    expect(matches[0]!.reasons.join()).toContain('Колір «');
+    const gown = matches.find((found) => itemOf(found, 'Королівська сукня'))!;
+    expect(itemOf(gown, 'Королівська сукня')!.color).toBe('смарагдовий');
+    expect(gown.price.surcharge).toBe(7000);
+  });
+
+  it('розуміє будь-який відтінок палітри, а не лише точну назву', async () => {
+    const [first] = await match({ shade: '#0b6b4a' });
+    expect(first!.reasons.join()).toMatch(/Колір «(смарагдовий|зелений)»/);
+    await http().post('/api/v1/matching').send({ from, to, size: 'M', shade: 'зелений' }).expect(400);
   });
 
   it('дотримується бюджету разом зі знижкою або попереджає про перевищення', async () => {
@@ -82,30 +94,31 @@ describe('підбір образу', () => {
     const rules = await test.db.select().from(t.compatibilityRules);
     const types = new Map((await test.db.select().from(t.inventoryItems)).map((item) => [item.id, item.componentTypeId]));
     for (const color of ['срібний', 'золотий', 'смарагдовий', 'бордовий']) {
-      for (const { items } of await match({ color, withExtras: true })) {
+      for (const { items } of await match({ shade: colorHex(color), withExtras: true })) {
         const has = (type: number, itemColor: string) =>
           items.some((item) => types.get(item.id) === type && item.color === itemColor);
-        expect(rules.some((rule) => has(rule.firstTypeId, rule.firstColor) && has(rule.secondTypeId, rule.secondColor))).toBe(false);
+        expect(rules.some((rule) => has(rule.firstTypeId, rule.firstColor) && has(rule.secondTypeId, rule.secondColor))).toBe(
+          false,
+        );
       }
     }
 
     const tuxedo = idOf('Джентльмен у смокінгу');
-    const before = await match({ color: 'чорний', size: 'M' });
+    const before = await match({ shade: colorHex('чорний'), size: 'M' });
     expect(before.some(({ costume }) => costume.id === tuxedo)).toBe(true);
     expect((await hold({ costumeId: tuxedo, size: 'M' })).status).toBe(200);
-    const after = await match({ measurements: undefined, size: 'M', color: 'чорний' });
+    const after = await match({ measurements: undefined, size: 'M', shade: colorHex('чорний') });
     expect(after.some(({ costume }) => costume.id === tuxedo)).toBe(false);
   });
 
   it('вимагає розмір або мірки', async () => {
     await http().post('/api/v1/matching').send({ from, to }).expect(400);
-    expect((await http().get('/api/v1/matching/options').expect(200)).body.colors).toContain('бордовий');
   });
 });
 
 describe('бронювання підібраних речей', () => {
   it('резервує саме їх і за показаною ціною', async () => {
-    const [best] = await match({ color: 'смарагдовий', withExtras: true });
+    const [best] = await match({ shade: colorHex('смарагдовий'), withExtras: true });
     const items = best!.items.map(({ id }) => id);
     const { status, body } = await hold({ costumeId: best!.costume.id, items });
     expect(status).toBe(200);
@@ -119,7 +132,7 @@ describe('бронювання підібраних речей', () => {
   });
 
   it('відхиляє неповний, чужий або подвійний набір', async () => {
-    const [best] = await match({ color: 'смарагдовий' });
+    const best = (await match({ shade: colorHex('смарагдовий') })).find((found) => itemOf(found, 'Королівська сукня'));
     const costumeId = best!.costume.id;
     const items = best!.items.map(({ id }) => id);
     const helmet = (await test.db.select().from(t.inventoryItems)).find((item) => item.code === 'SH-001')!;

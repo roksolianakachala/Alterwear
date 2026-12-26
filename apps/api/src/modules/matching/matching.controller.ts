@@ -1,10 +1,8 @@
-import { Body, Controller, Get, HttpCode, Inject, Post } from '@nestjs/common';
+import { Body, Controller, HttpCode, Inject, Post } from '@nestjs/common';
 import { ApiBody, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import {
-  matchingOptionsSchema,
   matchingRequestSchema,
   matchingResultSchema,
-  type MatchingOptions,
   type MatchingRequest,
   type MatchingResult,
 } from '@alterwear/shared';
@@ -25,11 +23,5 @@ export class MatchingController {
   @ApiOkResponse({ schema: openApi(matchingResultSchema) })
   match(@Body(new ZodPipe(matchingRequestSchema)) request: MatchingRequest): Promise<MatchingResult> {
     return this.matching.match(request);
-  }
-
-  @Get('options')
-  @ApiOkResponse({ schema: openApi(matchingOptionsSchema) })
-  options(): Promise<MatchingOptions> {
-    return this.matching.options();
   }
 }

@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { createBrowserRouter, RouterProvider } from 'react-router';
+import { Navigate, createBrowserRouter, RouterProvider } from 'react-router';
 import { RequireRole } from '@/entities/session/require-role';
 import { RequireSession } from '@/entities/session/require-session';
 import { SessionProvider } from '@/entities/session/session';
@@ -36,7 +36,6 @@ import { ManagerOrderPage } from '@/pages/manager-order-page';
 import { ManagerOrdersPage } from '@/pages/manager-orders-page';
 import { ManagerOverviewPage } from '@/pages/manager-overview-page';
 import { ManagerReviewsPage } from '@/pages/manager-reviews-page';
-import { MatchingPage } from '@/pages/matching-page';
 import { MeasurementsPage } from '@/pages/measurements-page';
 import { NewPasswordPage } from '@/pages/new-password-page';
 import { NotFoundPage } from '@/pages/not-found-page';
@@ -70,7 +69,7 @@ const router = createBrowserRouter([
       { index: true, element: <HomePage /> },
       { path: 'catalog', element: <CatalogPage /> },
       { path: 'costumes/:id', element: <CostumePage /> },
-      { path: 'matching', element: <MatchingPage /> },
+      { path: 'matching', element: <Navigate replace to="/catalog?for=me" /> },
       { path: 'constructor', element: <ConstructorPage /> },
       { path: 'family', element: <FamilyPage /> },
       { path: 'tailoring', element: <TailoringPage /> },
