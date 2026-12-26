@@ -200,7 +200,6 @@
 /* Кнопка-квиток: з боків вирізи, як на театральному квитку. */
 @utility ticket {
   --cut: 0.42rem;
-  --tile: calc(50% + 5px) calc(100% + 4px);
   position: relative;
   isolation: isolate;
   border-radius: 0.7rem;
@@ -215,12 +214,42 @@
     inset: 0;
     z-index: -1;
     border-radius: inherit;
-    mask:
-      radial-gradient(circle at 2px 50%, transparent var(--cut), #000 calc(var(--cut) + 0.5px)) -2px 50% / var(--tile),
-      radial-gradient(circle at calc(100% - 2px) 50%, transparent var(--cut), #000 calc(var(--cut) + 0.5px)) calc(100% + 2px)
-        50% / var(--tile);
-    mask-repeat: no-repeat;
-    mask-clip: no-clip;
+    clip-path: polygon(
+      -2px -2px,
+      calc(100% + 2px) -2px,
+      calc(100% + 2px) calc(50% - var(--cut)),
+      100% calc(50% - var(--cut)),
+      calc(100% - var(--cut) * 0.259) calc(50% - var(--cut) * 0.966),
+      calc(100% - var(--cut) * 0.5) calc(50% - var(--cut) * 0.866),
+      calc(100% - var(--cut) * 0.707) calc(50% - var(--cut) * 0.707),
+      calc(100% - var(--cut) * 0.866) calc(50% - var(--cut) * 0.5),
+      calc(100% - var(--cut) * 0.966) calc(50% - var(--cut) * 0.259),
+      calc(100% - var(--cut)) 50%,
+      calc(100% - var(--cut) * 0.966) calc(50% + var(--cut) * 0.259),
+      calc(100% - var(--cut) * 0.866) calc(50% + var(--cut) * 0.5),
+      calc(100% - var(--cut) * 0.707) calc(50% + var(--cut) * 0.707),
+      calc(100% - var(--cut) * 0.5) calc(50% + var(--cut) * 0.866),
+      calc(100% - var(--cut) * 0.259) calc(50% + var(--cut) * 0.966),
+      100% calc(50% + var(--cut)),
+      calc(100% + 2px) calc(50% + var(--cut)),
+      calc(100% + 2px) calc(100% + 2px),
+      -2px calc(100% + 2px),
+      -2px calc(50% + var(--cut)),
+      0% calc(50% + var(--cut)),
+      calc(var(--cut) * 0.259) calc(50% + var(--cut) * 0.966),
+      calc(var(--cut) * 0.5) calc(50% + var(--cut) * 0.866),
+      calc(var(--cut) * 0.707) calc(50% + var(--cut) * 0.707),
+      calc(var(--cut) * 0.866) calc(50% + var(--cut) * 0.5),
+      calc(var(--cut) * 0.966) calc(50% + var(--cut) * 0.259),
+      var(--cut) 50%,
+      calc(var(--cut) * 0.966) calc(50% - var(--cut) * 0.259),
+      calc(var(--cut) * 0.866) calc(50% - var(--cut) * 0.5),
+      calc(var(--cut) * 0.707) calc(50% - var(--cut) * 0.707),
+      calc(var(--cut) * 0.5) calc(50% - var(--cut) * 0.866),
+      calc(var(--cut) * 0.259) calc(50% - var(--cut) * 0.966),
+      0% calc(50% - var(--cut)),
+      -2px calc(50% - var(--cut))
+    );
   }
   &:active:not(:disabled) {
     translate: 0 1px;
@@ -339,8 +368,6 @@
   --cut: 0.5rem;
   --edge: var(--color-gold);
   --face: var(--color-surface);
-  --tile: calc(50% + 5px) calc(50% + 5px);
-  --corner: #0000 calc(var(--cut) - 0.5px), #000 var(--cut);
   --bend: #0000 var(--cut), var(--edge) calc(var(--cut) + 0.4px) calc(var(--cut) + 1px), #0000 calc(var(--cut) + 1.5px);
   border: 1px solid var(--edge);
   background:
@@ -350,15 +377,49 @@
     radial-gradient(circle at 100% 100%, var(--bend)) border-box,
     var(--glow-spot, linear-gradient(#0000 0 0)) border-box,
     var(--face);
-  /* Маска виходить за край на 2px. Якби вона закінчувалася рівно на рамці, то за масштабу 125 чи 150 % зрізала б її лінію. */
-  mask:
-    radial-gradient(circle at 2px 2px, var(--corner)) -2px -2px / var(--tile),
-    radial-gradient(circle at calc(100% - 2px) 2px, var(--corner)) calc(100% + 2px) -2px / var(--tile),
-    radial-gradient(circle at 2px calc(100% - 2px), var(--corner)) -2px calc(100% + 2px) / var(--tile),
-    radial-gradient(circle at calc(100% - 2px) calc(100% - 2px), var(--corner)) calc(100% + 2px) calc(100% + 2px) / var(--tile);
-  mask-repeat: no-repeat;
-  mask-clip: no-clip;
-  /* Маска зрізала б обводку ззовні, тому фокус показуємо всередині. */
+  /*
+   * Увігнуті кути вирізає контур, а не маска: маску браузер округлює до цілих пікселів екрана, і після прокрутки
+   * за масштабу 125 % вона зрізала нижню лінію рамки. Контур виходить за край на 2px, тож рівних сторін не торкається.
+   */
+  clip-path: polygon(
+    -2px var(--cut),
+    0% var(--cut),
+    calc(var(--cut) * 0.259) calc(var(--cut) * 0.966),
+    calc(var(--cut) * 0.5) calc(var(--cut) * 0.866),
+    calc(var(--cut) * 0.707) calc(var(--cut) * 0.707),
+    calc(var(--cut) * 0.866) calc(var(--cut) * 0.5),
+    calc(var(--cut) * 0.966) calc(var(--cut) * 0.259),
+    var(--cut) 0%,
+    var(--cut) -2px,
+    calc(100% - var(--cut)) -2px,
+    calc(100% - var(--cut)) 0%,
+    calc(100% - var(--cut) * 0.966) calc(var(--cut) * 0.259),
+    calc(100% - var(--cut) * 0.866) calc(var(--cut) * 0.5),
+    calc(100% - var(--cut) * 0.707) calc(var(--cut) * 0.707),
+    calc(100% - var(--cut) * 0.5) calc(var(--cut) * 0.866),
+    calc(100% - var(--cut) * 0.259) calc(var(--cut) * 0.966),
+    100% var(--cut),
+    calc(100% + 2px) var(--cut),
+    calc(100% + 2px) calc(100% - var(--cut)),
+    100% calc(100% - var(--cut)),
+    calc(100% - var(--cut) * 0.259) calc(100% - var(--cut) * 0.966),
+    calc(100% - var(--cut) * 0.5) calc(100% - var(--cut) * 0.866),
+    calc(100% - var(--cut) * 0.707) calc(100% - var(--cut) * 0.707),
+    calc(100% - var(--cut) * 0.866) calc(100% - var(--cut) * 0.5),
+    calc(100% - var(--cut) * 0.966) calc(100% - var(--cut) * 0.259),
+    calc(100% - var(--cut)) 100%,
+    calc(100% - var(--cut)) calc(100% + 2px),
+    var(--cut) calc(100% + 2px),
+    var(--cut) 100%,
+    calc(var(--cut) * 0.966) calc(100% - var(--cut) * 0.259),
+    calc(var(--cut) * 0.866) calc(100% - var(--cut) * 0.5),
+    calc(var(--cut) * 0.707) calc(100% - var(--cut) * 0.707),
+    calc(var(--cut) * 0.5) calc(100% - var(--cut) * 0.866),
+    calc(var(--cut) * 0.259) calc(100% - var(--cut) * 0.966),
+    0% calc(100% - var(--cut)),
+    -2px calc(100% - var(--cut))
+  );
+  /* Контур зрізав би обводку ззовні, тому фокус показуємо всередині. */
   &:focus-visible {
     outline: 2px solid var(--color-accent);
     outline-offset: -5px;
