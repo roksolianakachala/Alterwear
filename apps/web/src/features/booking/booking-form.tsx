@@ -1,4 +1,4 @@
-import { bookingRequestSchema, SIZES, type CostumeDetails, type Quote, type Size } from '@alterwear/shared';
+import { bookingRequestSchema, PICKUP_ADDRESS, SIZES, type CostumeDetails, type Quote, type Size } from '@alterwear/shared';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { useRules } from '@/entities/rules/rules';
@@ -163,7 +163,7 @@ export function BookingForm({ costume }: { costume: CostumeDetails }) {
                 ? `Зарезервувати на ${plural(holdMinutes, 'хвилину', 'хвилини', 'хвилин')}`
                 : 'Увійти й забронювати'}
           </Button>
-          <p className="mt-3 text-center text-sm text-muted">Оплата під час видачі костюма.</p>
+          <p className="mt-3 text-center text-sm text-muted">Оплата й видача в прокаті: {PICKUP_ADDRESS}.</p>
         </>
       )}
     </section>

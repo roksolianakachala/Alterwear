@@ -1,4 +1,4 @@
-import type { BookingStatus } from '@alterwear/shared';
+import { PICKUP_ADDRESS, type BookingStatus } from '@alterwear/shared';
 
 export type BookingFacts = {
   id: number;
@@ -47,15 +47,19 @@ export function messageFor({ type, payload }: OutboxEvent, booking: BookingFacts
       const withReason = (text: string) => (payload.reason ? `${text} ${payload.reason}.` : text);
       const fee = payload.cancelFee ? ` Плата за скасування: ${moneyText(payload.cancelFee)}.` : '';
       const texts: Partial<Record<BookingStatus, Message | null>> = {
-        pending: client('Бронь перевіряємо', `${withReason(`«${costume}» закріплено за вами.`)} Напишемо, щойно все буде готово.`),
-        confirmed: client('Бронь підтверджено', `«${costume}» чекатиме на вас ${dayText(booking.startDate)}.`),
+        pending: client(
+          'Бронь перевіряємо',
+          `${withReason(`«${costume}» закріплено за вами.`)} Напишемо, щойно все буде готово.`,
+        ),
+        confirmed: client(
+          'Бронь підтверджено',
+          `«${costume}» чекатиме на вас ${dayText(booking.startDate)}. Адреса: ${PICKUP_ADDRESS}.`,
+        ),
         rejected: client(
           'Бронь відхилено',
           `${withReason(`Прокат не зможе видати «${costume}».`)} Спробуйте інші дати або інший костюм.`,
         ),
-        cancelled: byClient
-          ? null
-          : client('Бронь скасовано', `${withReason(`Бронь костюма «${costume}» скасовано.`)}${fee}`),
+        cancelled: byClient ? null : client('Бронь скасовано', `${withReason(`Бронь костюма «${costume}» скасовано.`)}${fee}`),
         issued: client('Костюм у вас', `Гарного свята! «${costume}» поверніть до ${dayText(booking.endDate)}.`),
         returned: client(
           'Костюм повернено',
@@ -100,8 +104,11 @@ export type ReminderKind = 'issue' | 'return' | 'overdue';
 
 export function reminderFor(kind: ReminderKind, { costume, startDate, endDate }: BookingFacts): Message {
   const texts = {
-    issue: { title: 'Скоро свято', body: `${dayText(startDate)} заберіть «${costume}» у прокаті.` },
-    return: { title: 'Час повертати костюм', body: `«${costume}» чекаємо до ${dayText(endDate)} включно.` },
+    issue: { title: 'Скоро свято', body: `${dayText(startDate)} заберіть «${costume}» у прокаті. Адреса: ${PICKUP_ADDRESS}.` },
+    return: {
+      title: 'Час повертати костюм',
+      body: `«${costume}» чекаємо до ${dayText(endDate)} включно. Адреса: ${PICKUP_ADDRESS}.`,
+    },
     overdue: {
       title: 'Ви запізнюєтеся з поверненням',
       body: `«${costume}» мали повернути ${dayText(endDate)}. Зв’яжіться з прокатом.`,

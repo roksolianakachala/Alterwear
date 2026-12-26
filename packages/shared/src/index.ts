@@ -13,3 +13,4 @@ export * from './admin.js';
 export * from './reviews.js';
 export * from './fitting.js';
 export * from './looks.js';
+export * from './contacts.js';

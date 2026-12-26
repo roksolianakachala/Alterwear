@@ -17,6 +17,7 @@ import { BookingPage } from '@/pages/booking-page';
 import { BookingsPage } from '@/pages/bookings-page';
 import { CatalogPage } from '@/pages/catalog-page';
 import { ConstructorPage } from '@/pages/constructor-page';
+import { ContactsPage } from '@/pages/contacts-page';
 import { CostumePage } from '@/pages/costume-page';
 import { ErrorPage } from '@/pages/error-page';
 import { FavoritesPage } from '@/pages/favorites-page';
@@ -64,6 +65,7 @@ const router = createBrowserRouter([
       { path: 'matching', element: <MatchingPage /> },
       { path: 'constructor', element: <ConstructorPage /> },
       { path: 'login', element: <LoginPage /> },
+      { path: 'contacts', element: <ContactsPage /> },
       { path: 'privacy', element: <PrivacyPage /> },
       { path: 'new-password', element: <NewPasswordPage /> },
       {

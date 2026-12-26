@@ -8,6 +8,7 @@ import { pictureOf } from '@/entities/costume/models';
 import { bookingOptions, bookingsOptions } from '@/entities/booking/queries';
 import { SettlementSummary } from '@/entities/booking/settlement-summary';
 import { StatusBadge } from '@/entities/booking/status-badge';
+import { PickupPoint } from '@/entities/pickup/pickup-point';
 import { useSession } from '@/entities/session/session';
 import { HoldCountdown } from '@/features/booking/hold-countdown';
 import { ClientRequests } from '@/features/rental/client-requests';
@@ -131,12 +132,12 @@ export function BookingPage() {
         </div>
       )}
       {booking.status === 'confirmed' && !hasQuestion && (
-        <p className="mt-6 rounded-2xl bg-emerald-400/15 p-4">
+        <p className="mt-6 rounded-2xl bg-good/15 p-4">
           Усе перевірено, комплект чекає на вас {formatDate(booking.startDate)}. {cancelTermsText(booking.cancelTerms)}
         </p>
       )}
       {booking.status === 'issued' && (
-        <p className={`mt-6 rounded-2xl p-4 ${daysLate > 0 ? 'bg-accent/15' : 'bg-emerald-400/15'}`}>
+        <p className={`mt-6 rounded-2xl p-4 ${daysLate > 0 ? 'bg-accent/15' : 'bg-good/15'}`}>
           {daysLate > 0
             ? `Костюм мали повернути ${formatDate(booking.endDate)}. Запізнення: ${plural(daysLate, 'день', 'дні', 'днів')}. Поверніть його якнайшвидше, щоб утримали менше із застави.`
             : `Костюм у вас. Поверніть його до ${formatDate(booking.endDate)} включно.`}
@@ -229,6 +230,7 @@ export function BookingPage() {
           )}
         </div>
       </div>
+      {['hold', 'pending', 'confirmed', 'issued'].includes(booking.status) && <PickupPoint className="mt-10" />}
     </div>
   );
 }
