@@ -79,7 +79,7 @@ type Leg = (angle: number, y: number) => { x: number; z: number; wide: number; d
 const straight =
   (hem: number): Leg =>
   (angle, y) => {
-    const v = Math.max(0, (0.94 - y) / (0.94 - hem));
+    const v = Math.min(1, Math.max(0, (0.94 - y) / (0.94 - hem)));
     const wide = 0.062 + 0.036 * (1 - v) ** 1.5;
     const crease = 0.009 * Math.abs(Math.cos(angle)) ** 14;
     // Над черевиком тканина лягає невеликим заломом.

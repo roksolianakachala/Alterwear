@@ -1,5 +1,6 @@
+import { colorHex } from '@alterwear/shared';
 import { fileUrl, type ModelName } from '@/entities/costume/models';
-import { CLOAKS, CLOTHS, CROWNS, FELTS, GOWNS, MASKS } from './looks';
+import { CLOAKS, CLOTHS, CROWNS, FELTS, GOWNS, MASKS, WINTER_METALS } from './looks';
 import type { Outfit } from './outfit';
 
 export type Look = Record<string, string>;
@@ -22,6 +23,21 @@ const CHILD_ITEMS: Record<string, string> = {
   Посох: 'Легкий посох',
   'Сукня з бахромою': 'Дитяча сукня з бахромою',
   'Пов’язка з пір’ям': 'Дитяча пов’язка з пір’ям',
+  'Сукня-зірка з обручем': 'Дитяча сукня-зірка',
+  'Біла борода': 'Дитяча біла борода',
+  'Костюм ельфа Санти': 'Дитячий костюм ельфа Санти',
+  'Ковпак ельфа з дзвіночком': 'Дитячий ковпак ельфа',
+  'Зірка на верхівку': 'Дитяча зірка на верхівку',
+  'Мантія з горностаєм': 'Дитяча мантія царя',
+  'Святкові шаровари': 'Дитячі святкові шаровари',
+  'Жилетка з метеликом': 'Дитяча жилетка з метеликом',
+  'Костюм писанки': 'Дитячий костюм писанки',
+  'Лялькова сукня з панталонами': 'Дитяча лялькова сукня',
+  'Золотий ключик': 'Легкий золотий ключик',
+  'Кошик із пиріжками': 'Дитячий кошик із пиріжками',
+  'Бальна сукня Попелюшки': 'Дитяча бальна сукня',
+  'Мушкетерський плащ': 'Дитячий мушкетерський плащ',
+  'Капелюх із пером': 'Дитячий капелюх із пером',
 };
 
 /** Річ за бажанням можна зняти. */
@@ -32,6 +48,9 @@ const optional = (options: Part['options']): Part['options'] => ({
 });
 const pick = <T extends object, K extends keyof T>(options: T, ...names: K[]) =>
   Object.fromEntries(names.map((name) => [name, options[name]])) as Pick<T, K>;
+
+/** Кружечки за назвами кольорів. */
+const named = (...names: string[]) => Object.fromEntries(names.map((name) => [name, { swatch: colorHex(name) }]));
 
 /** Назви кольорів у списках і в моделі однакові, тому тип вигляду тут можна послабити. */
 const model = <T extends object>(create: () => Outfit<T>, look: T & Look, parts: { [K in keyof T]: Part }): Model => ({
@@ -114,6 +133,109 @@ const modelLoaders: Record<ModelName, () => Promise<Model>> = {
     ),
   'space-explorer': async () => model((await import('./outfits/space-explorer')).createSpaceExplorer, {}, {}),
   cossack: async () => model((await import('./outfits/cossack')).createCossack, { sabre: 'срібний' }, { sabre }),
+  'fox-boy': async () => model((await import('./outfits/animals')).createAnimal('fox', false), {}, {}),
+  'fox-girl': async () => model((await import('./outfits/animals')).createAnimal('fox', true), {}, {}),
+  'wolf-boy': async () => model((await import('./outfits/animals')).createAnimal('wolf', false), {}, {}),
+  'wolf-girl': async () => model((await import('./outfits/animals')).createAnimal('wolf', true), {}, {}),
+  'hare-boy': async () => model((await import('./outfits/animals')).createAnimal('hare', false), {}, {}),
+  'hare-girl': async () => model((await import('./outfits/animals')).createAnimal('hare', true), {}, {}),
+  'bear-boy': async () => model((await import('./outfits/animals')).createAnimal('bear', false), {}, {}),
+  'bear-girl': async () => model((await import('./outfits/animals')).createAnimal('bear', true), {}, {}),
+  'cat-boy': async () => model((await import('./outfits/animals')).createAnimal('cat', false), {}, {}),
+  'cat-girl': async () => model((await import('./outfits/animals')).createAnimal('cat', true), {}, {}),
+  'lion-boy': async () => model((await import('./outfits/animals')).createAnimal('lion', false), {}, {}),
+  'lion-girl': async () => model((await import('./outfits/animals')).createAnimal('lion', true), {}, {}),
+
+  starlet: async () =>
+    model(
+      (await import('./outfits/winter')).createStarlet,
+      { dress: 'золотий' },
+      { dress: { label: 'Сукня', item: 'Сукня-зірка з обручем', options: WINTER_METALS } },
+    ),
+  angel: async () => model((await import('./outfits/winter')).createAngel, {}, {}),
+  santa: async () =>
+    model(
+      (await import('./outfits/winter')).createSanta,
+      { beard: 'білий' },
+      { beard: { label: 'Борода', item: 'Біла борода', options: optional(named('білий')) } },
+    ),
+  helper: async () =>
+    model(
+      (await import('./outfits/winter')).createHelper,
+      { suit: 'зелений', hat: 'червоний' },
+      {
+        suit: { label: 'Жакет', item: 'Костюм ельфа Санти', options: named('зелений', 'червоний') },
+        hat: { label: 'Ковпак', item: 'Ковпак ельфа з дзвіночком', options: named('зелений', 'червоний') },
+      },
+    ),
+  'fir-tree': async () =>
+    model(
+      (await import('./outfits/winter')).createFirTree,
+      { star: 'золотий' },
+      { star: { label: 'Зірка', item: 'Зірка на верхівку', options: WINTER_METALS } },
+    ),
+  mary: async () => model((await import('./outfits/nativity')).createMary, {}, {}),
+  joseph: async () => model((await import('./outfits/nativity')).createJoseph, {}, {}),
+  magus: async () =>
+    model(
+      (await import('./outfits/nativity')).createMagus,
+      { cloak: 'бордовий' },
+      { cloak: { label: 'Мантія', item: 'Мантія з горностаєм', options: named('бордовий', 'синій') } },
+    ),
+  shepherd: async () => model((await import('./outfits/nativity')).createShepherd, {}, {}),
+  'star-bearer': async () =>
+    model(
+      (await import('./outfits/nativity')).createStarBearer,
+      { sharovary: 'синій' },
+      { sharovary: { label: 'Шаровари', item: 'Святкові шаровари', options: named('синій', 'червоний') } },
+    ),
+  'easter-bunny': async () =>
+    model(
+      (await import('./outfits/easter')).createEasterBunny,
+      { vest: 'блакитний' },
+      { vest: { label: 'Жилетка', item: 'Жилетка з метеликом', options: named('блакитний', 'рожевий') } },
+    ),
+  chick: async () => model((await import('./outfits/easter')).createChick, {}, {}),
+  'easter-egg': async () =>
+    model(
+      (await import('./outfits/easter')).createEasterEgg,
+      { egg: 'червоний' },
+      { egg: { label: 'Писанка', item: 'Костюм писанки', options: named('червоний', 'синій') } },
+    ),
+  malvina: async () =>
+    model(
+      (await import('./outfits/tales')).createMalvina,
+      { dress: 'рожевий' },
+      { dress: { label: 'Сукня', item: 'Лялькова сукня з панталонами', options: named('рожевий', 'білий') } },
+    ),
+  buratino: async () =>
+    model(
+      (await import('./outfits/tales')).createBuratino,
+      { key: 'золотий' },
+      { key: { label: 'Ключик', item: 'Золотий ключик', options: optional(named('золотий')) } },
+    ),
+  'red-hood': async () =>
+    model(
+      (await import('./outfits/tales')).createRedHood,
+      { basket: 'коричневий' },
+      { basket: { label: 'Кошик', item: 'Кошик із пиріжками', options: optional(named('коричневий')) } },
+    ),
+  cinderella: async () =>
+    model(
+      (await import('./outfits/tales')).createCinderella,
+      { gown: 'блакитний' },
+      { gown: { label: 'Сукня', item: 'Бальна сукня Попелюшки', options: named('блакитний', 'рожевий') } },
+    ),
+  'puss-in-boots': async () =>
+    model(
+      (await import('./outfits/tales')).createPussInBoots,
+      { cloak: 'червоний', hat: 'коричневий', sabre: 'срібний' },
+      {
+        cloak: { label: 'Плащ', item: 'Мушкетерський плащ', options: named('червоний', 'чорний') },
+        hat: { label: 'Капелюх', item: 'Капелюх із пером', options: named('коричневий', 'чорний') },
+        sabre,
+      },
+    ),
 };
 
 /** Готова модель із сайту або файл, який завантажив адміністратор. */

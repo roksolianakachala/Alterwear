@@ -9,7 +9,7 @@ import {
   type CatmullRomCurve3,
   type Material,
 } from 'three';
-import { styleOf, type Fabric as FabricName, type Garment, type TailoringPart, colorHex } from '@alterwear/shared';
+import { styleOf, type Fabric as FabricName, type Garment, colorHex as sharedHex } from '@alterwear/shared';
 import type { Ellipsoid, Vec } from '../cloth';
 import {
   boots,
@@ -40,6 +40,8 @@ import { createTricorn } from './pirate-captain';
 import { corset, createCrown } from './royal-gown';
 
 const TURN = Math.PI * 2;
+/** Крім назв зі списку, готові костюми мають і власні відтінки. */
+const colorHex = (color: string) => (color.startsWith('#') ? color : sharedHex(color));
 const WAIST = 1.06;
 
 /** Колір кожної речі, у тому самому порядку, що й самі речі. */
@@ -125,15 +127,31 @@ const SKIRTS: Record<string, { length: number; fan: number; flare: number; folds
 /** Виріз сукні: плечі прикрито, спереду м'який V. */
 const neckline = (angle: number) => 1.405 - 0.08 * Math.max(0, Math.cos(angle)) ** 5 - 0.02 * Math.max(0, -Math.cos(angle)) ** 3;
 
+/** Річ на манекені. Готові костюми мають кілька фасонів, яких немає у «Своєму костюмі»: smooth, tunic, robe, breeches, mittens. */
+export type Wear = { garment: Garment; style?: string; fabric: FabricName };
+export type CustomOptions = {
+  /** Колготи: чим обтягнуто ноги манекена. */
+  legs?: Material;
+  /** Рукави плюшевого костюма під коротким рукавом сукні. */
+  arms?: Material;
+  /** Наскільки руки відведено від тіла, у метрах. */
+  reach?: number;
+  /** Права рука піднята й щось тримає. */
+  isHolding?: boolean;
+};
+
 /** Манекен, одягнений у вибрані речі. Те, чого під іншими речами не видно, не малюємо. */
-export function createCustom(parts: TailoringPart[]): Outfit<CustomLook> {
+export function createCustom(
+  parts: Wear[],
+  { legs, arms: plush, reach = 0, isHolding: holds = false }: CustomOptions = {},
+): Outfit<CustomLook> {
   const wearer = new Group();
   const fabrics: Fabric[] = [];
   const paints: ((color: string) => void)[] = parts.map(() => () => {});
 
   const find = (garment: Garment) => {
     const index = parts.findIndex((part) => part.garment === garment);
-    return index < 0 ? undefined : { index, style: styleOf(parts[index]!), fabric: parts[index]!.fabric };
+    return index < 0 ? undefined : { index, style: styleOf(parts[index]!) as string, fabric: parts[index]!.fabric };
   };
   const accessory = (style: string) => {
     const index = parts.findIndex((part) => part.garment === 'accessory' && styleOf(part) === style);
@@ -161,7 +179,8 @@ export function createCustom(parts: TailoringPart[]): Outfit<CustomLook> {
   const mask = find('mask');
   const wig = find('wig');
   const rod = accessory('staff');
-  const gloves = accessory('gloves');
+  const mittens = accessory('mittens');
+  const gloves = accessory('gloves') ?? mittens;
 
   // Під каптаном і сорочкою прямий крій, у сукні, корсеті й спідниці видно талію.
   const isFitted = !coat && Boolean(dress || bodice || lower);
@@ -179,22 +198,25 @@ export function createCustom(parts: TailoringPart[]): Outfit<CustomLook> {
   const skin = gloves ? register(gloves.index, polished(leather('#000000'))) : lacquer;
   const arms = new Map<number, CatmullRomCurve3>();
   for (const side of [1, -1]) {
-    const isHolding = Boolean(rod) && side < 0;
+    const isHolding = (holds || Boolean(rod)) && side < 0;
     const arm = isHolding
       ? raisedArm(side)
       : coat || (shirt && !isFitted)
         ? jacketArm(side)
         : armPath(side, [0.287, 0.925, 0.072]);
+    if (reach && !isHolding) arm.points.forEach((point, index) => (point.x += side * reach * Math.max(0, index - 1) * (1 / 3)));
+    const palm = isHolding ? fist(side, skin) : hand(side, skin);
+    if (!isHolding) palm.position.x += side * reach;
     arms.set(side, arm);
     wearer.add(
       solid(
-        sleeve(side, 0, 1, (_, v) => 0.04 - 0.016 * v + 0.003 * Math.sin(v * TURN), arm),
-        lacquer,
+        sleeve(side, 0, 1, (_, v) => (plush ? 0.05 : 0.04) - 0.016 * v + 0.003 * Math.sin(v * TURN), arm),
+        plush ?? lacquer,
       ),
-      isHolding ? fist(side, skin) : hand(side, skin),
-      ...(coat || shirt || (dress && dress.style !== 'short') ? [] : blouseSleeve(side, arm)),
+      palm,
+      ...(coat || shirt || plush || (dress && dress.style !== 'short') ? [] : blouseSleeve(side, arm)),
     );
-    if (gloves)
+    if (gloves && !mittens)
       wearer.add(
         solid(
           sleeve(side, 0.56, 1, (_, v) => 0.041 - 0.012 * v + 0.003 * Math.exp(-v * 30), arm),
@@ -206,7 +228,8 @@ export function createCustom(parts: TailoringPart[]): Outfit<CustomLook> {
   // Ноги
   const isWide = legwear?.style === 'wide';
   const hasBoots = footwear !== undefined && footwear.style !== 'shoes';
-  if (!legwear || isWide || hasBoots) {
+  const isShort = legwear?.style === 'breeches';
+  if (!legwear || isWide || isShort || hasBoots) {
     for (const side of [1, -1]) {
       wearer.add(
         solid(
@@ -218,7 +241,7 @@ export function createCustom(parts: TailoringPart[]): Outfit<CustomLook> {
             const reach = legwear ? Math.min(0.06, thigh + calf) : thigh + calf;
             return [side * (0.078 + 0.032 * v) + Math.sin(angle) * reach, y, Math.cos(angle) * reach + 0.012 * v - calf * 0.6];
           }),
-          lacquer,
+          legs ?? lacquer,
         ),
       );
     }
@@ -228,7 +251,7 @@ export function createCustom(parts: TailoringPart[]): Outfit<CustomLook> {
     const top: Shell = isFitted
       ? (angle, y, grow = 0) => figure(angle, y, grow + 0.004)
       : (angle, y, grow = 0) => jacket(angle, y, grow - 0.014);
-    wearer.add(isWide ? trousers(cloth, 0.27, top, baggy) : trousers(cloth, hasBoots ? 0.4 : 0.065, top));
+    wearer.add(isWide ? trousers(cloth, 0.27, top, baggy) : trousers(cloth, isShort ? 0.46 : hasBoots ? 0.4 : 0.065, top));
     if (!coat && !lower)
       wearer.add(
         solid(
@@ -388,7 +411,7 @@ export function createCustom(parts: TailoringPart[]): Outfit<CustomLook> {
             lace,
           ),
         );
-    } else
+    } else if (shirt.style !== 'smooth')
       for (let index = 0; index < 5; index += 1) wearer.add(button(shirtBody(0, 1.4 - index * 0.06, 0.003), 0.0055, goldMetal()));
   }
 
@@ -436,9 +459,11 @@ export function createCustom(parts: TailoringPart[]): Outfit<CustomLook> {
   if (coat) {
     const cloth = register(coat.index, dyed(coat.fabric, [4, 1.6]));
     const gold = goldMetal();
-    const isClosed = coat.style === 'closed';
-    const hem = coat.style === 'short' ? 1.0 : WAIST - 0.02;
-    const open = (y: number) => (isClosed ? 0.012 : 0.3 + 0.16 * Math.max(0, (y - WAIST) / (1.468 - WAIST)) ** 1.4);
+    const isRobe = coat.style === 'robe';
+    const isPlain = isRobe || coat.style === 'tunic';
+    const isClosed = isPlain || coat.style === 'closed';
+    const hem = coat.style === 'short' ? 1.0 : coat.style === 'tunic' ? 0.86 : WAIST - 0.02;
+    const open = (y: number) => (isPlain ? 0 : isClosed ? 0.012 : 0.3 + 0.16 * Math.max(0, (y - WAIST) / (1.468 - WAIST)) ** 1.4);
     const heights = Array.from({ length: 24 }, (_, index) => hem + (index / 23) * (1.468 - hem));
     wearer.add(
       solid(
@@ -450,7 +475,7 @@ export function createCustom(parts: TailoringPart[]): Outfit<CustomLook> {
         cloth,
       ),
     );
-    for (const side of isClosed ? [1] : [1, -1]) {
+    for (const side of isPlain ? [] : isClosed ? [1] : [1, -1]) {
       wearer.add(
         cord(
           heights.map((y) => jacket(side * open(y), y, 0.0095)),
@@ -498,14 +523,14 @@ export function createCustom(parts: TailoringPart[]): Outfit<CustomLook> {
       );
     }
     // Поли з живої тканини. Поверх спідниці їм немає де лягти.
-    if (coat.style !== 'short' && !lower)
+    if (coat.style !== 'short' && coat.style !== 'tunic' && !lower)
       fabrics.push({
         cloth: skirt({
           waist: (angle, y, grow = 0) => jacket(angle, y, grow + 0.004),
           y: WAIST,
-          length: 0.48,
-          fan: 3.8,
-          gap: isClosed ? 0.16 : 0.34,
+          length: isRobe ? 1.02 : 0.48,
+          fan: isRobe ? 3 : 3.8,
+          gap: isRobe ? 0 : isClosed ? 0.16 : 0.34,
           folds: 10,
           body: [
             { center: [0, 0.95, 0], radius: [0.205, 0.2, 0.17] },
@@ -577,7 +602,9 @@ export function createCustom(parts: TailoringPart[]): Outfit<CustomLook> {
         ? { center: [0, -0.25, -0.02], radius: [0.64, 1.42, 0.62] }
         : lower?.style === 'short'
           ? { center: [0, 0.4, -0.04], radius: [0.5, 0.75, 0.44] }
-          : undefined;
+          : coat?.style === 'robe'
+            ? { center: [0, 0.05, -0.02], radius: [0.44, 1.0, 0.42] }
+            : undefined;
     fabrics.push({ cloth: createCape(line, under, under ? 2.2 : 3.5), materials: [cloth], wind: 0.7 });
     const edge = (index: number) => Math.PI - CAPE_SPREAD + (index / 39) * CAPE_SPREAD * 2;
     wearer.add(

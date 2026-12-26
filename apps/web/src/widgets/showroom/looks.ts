@@ -40,3 +40,8 @@ export const FELTS = {
 export type FeltColor = keyof typeof FELTS;
 export type GownColor = keyof typeof GOWNS;
 export type CrownColor = keyof typeof CROWNS;
+/** Блискучі зірки й парча до свят. */
+export const WINTER_METALS = {
+  золотий: { metal: '#e0a035', cloth: '#d99a2b', swatch: '#d99a2b' },
+  срібний: { metal: '#cfd2d6', cloth: '#aeb4bf', swatch: '#c4c8cd' },
+} as const;
