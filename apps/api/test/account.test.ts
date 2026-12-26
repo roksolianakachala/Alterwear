@@ -48,11 +48,12 @@ afterAll(() => test?.app.close());
 
 describe('сповіщення', () => {
   it('приходять клієнту один раз, а менеджера звичайна бронь не турбує і позначаються прочитаними', async () => {
+    const before = (await manager.news()).items;
     const { client } = await confirmed(addDays(today, 5), addDays(today, 5));
     const mine = await client.news();
     expect(mine.items.map(({ title }) => title)).toEqual(['Бронь підтверджено']);
     expect(mine.unread).toBe(1);
-    expect((await manager.news()).items).toEqual([]);
+    expect((await manager.news()).items).toEqual(before);
     expect((await client.news()).items).toHaveLength(1);
 
     await client.send('put', '/me/notifications/read', { upTo: mine.items[0]!.id }).expect(204);

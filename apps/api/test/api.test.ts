@@ -91,6 +91,7 @@ describe('каталог', () => {
 
 describe('доступність на дати', () => {
   const helmetDates = { from: '2027-03-10', to: '2027-03-12' };
+  const booked: number[] = [];
 
   /** Єдиний шолом скафандра зайнятий, тому недоступний увесь комплект. */
   const book = async (status: 'confirmed' | 'hold', holdExpiresAt: Date | null) => {
@@ -104,6 +105,7 @@ describe('доступність на дати', () => {
         status, holdExpiresAt, totalPrice: 1, deposit: 1,
       })
       .returning();
+    booked.push(booking!.id);
     const allocation = {
       bookingId: booking!.id,
       inventoryItemId: helmet!.id,
@@ -112,9 +114,12 @@ describe('доступність на дати', () => {
     await db.insert(t.inventoryAllocations).values(allocation);
     return { booking: booking!, allocation };
   };
+  /** Прибирає лише власні бронювання: базою користуються й інші файли тестів. */
   const clear = async () => {
-    await db.delete(t.inventoryAllocations);
-    await db.delete(t.bookings);
+    for (const id of booked.splice(0)) {
+      await db.delete(t.inventoryAllocations).where(eq(t.inventoryAllocations.bookingId, id));
+      await db.delete(t.bookings).where(eq(t.bookings.id, id));
+    }
   };
   const spaceIsFree = async (from: string, to: string) =>
     titles(await search({ q: 'Космічна', from, to })).includes('Космічна дослідниця');
