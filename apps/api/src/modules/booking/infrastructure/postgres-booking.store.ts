@@ -10,6 +10,7 @@ import { itemIsOverdue } from '../../inventory/infrastructure/availability.sql.j
 import { loadConflictReasons } from '../../inventory/infrastructure/kit-candidates.js';
 import { PostgresInventory } from '../../inventory/infrastructure/postgres-inventory.js';
 import { rentDue } from '../../rental/payments.js';
+import { closeCancelledTailoring } from '../../tailoring/cancelled-booking.js';
 import { discountsJson } from './discounts.sql.js';
 import { loadRules } from '../../rules/rules.store.js';
 import type { BookingState, BookingStore, BookingTransaction, KitState, StatusChange, Tariff } from '../application/booking.ports.js';
@@ -29,8 +30,14 @@ export const currentStatus = sql`case when b.status = 'hold' and b.hold_expires_
 /** Скільки коштує скасувати бронь b зараз. Для скасованої: скільки вже утримано. */
 export const cancelFeeNow = sql`(case
   when b.status = 'cancelled' then b.cancel_fee
-  when b.status = 'confirmed' and b.start_date - (now() at time zone 'Europe/Kyiv')::date < b.free_cancel_days
-    then round(b.total_price * b.late_cancel_percent / 100.0)
+  when b.status = 'confirmed' then (
+    case when b.start_date - (now() at time zone 'Europe/Kyiv')::date < b.free_cancel_days
+      then round((b.total_price - b.sewing_fee) * b.late_cancel_percent / 100.0) else 0 end
+    -- Пошиття вже почалося: доплату за нього не повертаємо.
+    + case when exists (
+        select 1 from tailoring_orders t where t.booking_id = b.id and t.status in ('sewing', 'fitting', 'ready')
+      ) then b.sewing_fee else 0 end
+  )
   else 0
 end)::int`;
 
@@ -50,7 +57,7 @@ const SETTLED_BY: Partial<Record<BookingState['status'], ExceptionKind[]>> = {
   hold: [],
   pending: [],
   confirmed: ['confirmation'],
-  issued: ['confirmation', 'replacement', 'no_show', 'failure'],
+  issued: ['confirmation', 'replacement', 'no_show', 'failure', 'sewing'],
 };
 
 const itemJson = (alias: SQL) => sql`json_build_object(
@@ -71,6 +78,11 @@ export const bookingColumns = sql`
   to_char(b.end_date, 'YYYY-MM-DD') as "endDate",
   b.total_price as "totalPrice",
   b.deposit as "deposit",
+  b.sewing_fee as "sewingFee",
+  (
+    select json_build_object('id', t.id, 'status', t.status, 'isPublished', c.is_published)
+    from tailoring_orders t where t.booking_id = b.id
+  ) as "tailoring",
   ${rentDue} as "rentDue",
   case when b.status = 'hold' and b.hold_expires_at > now()
     then ceil(extract(epoch from b.hold_expires_at - now()))::int
@@ -255,6 +267,7 @@ export class PostgresBookingTransaction implements BookingTransaction {
         update replacement_requests set status = 'cancelled', decided_at = now()
         where booking_id = ${id} and status = 'pending'`);
     }
+    if (status === 'cancelled') await closeCancelledTailoring(this.tx, id, change.changedBy);
     // Прохання, які після зміни статусу втратили сенс.
     await this.tx.execute(sql`
       update client_requests set status = 'cancelled', decided_at = now()

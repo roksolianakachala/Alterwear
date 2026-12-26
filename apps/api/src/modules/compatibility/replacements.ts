@@ -16,6 +16,7 @@ export const PROBLEM_TEXTS: Record<string, string> = {
   cleaning: 'ще на чищенні',
   repair: 'у ремонті',
   retired: 'більше не здається',
+  sewing: 'ще шиється',
   overdue: 'попередній клієнт вчасно не повернув',
 };
 

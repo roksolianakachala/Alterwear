@@ -30,6 +30,7 @@ export const accountExportSchema = z.object({
   measurements: z.unknown(),
   bookings: z.array(z.unknown()),
   favorites: z.array(z.unknown()),
+  tailoring: z.array(z.unknown()),
   looks: z.array(z.unknown()),
   notifications: z.array(z.unknown()),
 });

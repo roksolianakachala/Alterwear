@@ -1,4 +1,4 @@
-import type { Discount, Price } from '@alterwear/shared';
+import { discountPercentFor, type Discount, type Price } from '@alterwear/shared';
 
 /** Знижки, з якими починає новий прокат. Далі їх змінює адміністратор. */
 export const DEFAULT_DISCOUNTS: Discount[] = [
@@ -8,12 +8,6 @@ export const DEFAULT_DISCOUNTS: Discount[] = [
 ];
 
 const sumOf = (prices: number[]) => prices.reduce((sum, price) => sum + price, 0);
-
-/** Діє знижка за найдовший строк, якого досягла оренда. */
-export function discountPercentFor(days: number, discounts: Discount[]): number {
-  const reached = discounts.filter(({ fromDays }) => days >= fromDays);
-  return reached.sort((a, b) => b.fromDays - a.fromDays)[0]?.percent ?? 0;
-}
 
 export function calculatePrice(input: {
   days: number;

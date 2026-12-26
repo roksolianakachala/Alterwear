@@ -1,4 +1,4 @@
-import { EXCEPTION_KINDS, PAYMENT_KINDS, PAYMENT_METHODS, type Check } from '@alterwear/shared';
+import { EXCEPTION_KINDS, PAYMENT_KINDS, PAYMENT_METHODS, TAILORING_STATUSES, type Check, type Measurements, type TailoringPart } from '@alterwear/shared';
 import { sql } from 'drizzle-orm';
 import {
   bigint,
@@ -38,7 +38,7 @@ const tstzrange = customType<{ data: string }>({ dataType: () => 'tstzrange' });
 
 export const userRole = pgEnum('user_role', ['client', 'manager', 'admin']);
 export const mediaKind = pgEnum('media_kind', ['photo', 'model']);
-export const itemCondition = pgEnum('item_condition', ['available', 'cleaning', 'repair', 'retired']);
+export const itemCondition = pgEnum('item_condition', ['available', 'cleaning', 'repair', 'retired', 'sewing']);
 export const bookingStatus = pgEnum('booking_status', [
   'hold',
   'pending',
@@ -55,6 +55,7 @@ export const returnState = pgEnum('return_state', ['ok', 'damaged', 'lost']);
 export const requestKind = pgEnum('request_kind', ['extension', 'replacement']);
 export const reviewStatus = pgEnum('review_status', ['pending', 'published', 'rejected']);
 
+export const tailoringStatus = pgEnum('tailoring_status', TAILORING_STATUSES);
 export const exceptionKind = pgEnum('exception_kind', EXCEPTION_KINDS);
 
 // Користувачі
@@ -130,11 +131,13 @@ export const costumeThemes = pgTable(
   (t) => [primaryKey({ columns: [t.costumeId, t.themeId] }), index('costume_themes_theme').on(t.themeId)],
 ).enableRLS();
 
-/** Фото, які завантажив адміністратор. Окремого сховища файлів у проєкту немає, а фото невеликі. */
+/** Фото костюмів і приклади до заявок на пошиття. Окремого сховища файлів у проєкту немає, а фото невеликі. */
 export const uploadedImages = pgTable('uploaded_images', {
   id: uuid().primaryKey().defaultRandom(),
   mimeType: text().notNull(),
   content: bytea().notNull(),
+  /** Хто завантажив: клієнт може додати до заявки лише власні фото. */
+  ownerId: uuid().references(() => profiles.id),
   createdAt: createdAt(),
 }).enableRLS();
 
@@ -276,6 +279,8 @@ export const bookings = pgTable(
     /** Ціна копіюється сюди, щоб новий тариф не змінив старих замовлень. */
     totalPrice: integer().notNull(),
     deposit: integer().notNull(),
+    /** Доплата за пошиття, входить у total_price. Щойно пошиття почалося, її не повертають. */
+    sewingFee: integer().notNull().default(0),
     holdExpiresAt: timestamp({ withTimezone: true }),
     /** Умови скасування, з якими погодився клієнт. Порожні в броней, створених до появи цих правил. */
     freeCancelDays: integer(),
@@ -287,7 +292,7 @@ export const bookings = pgTable(
   (t) => [
     check('bookings_size', sql`${t.size} in ('XS', 'S', 'M', 'L', 'XL')`),
     check('bookings_dates', sql`${t.endDate} >= ${t.startDate}`),
-    check('bookings_money', sql`${t.totalPrice} >= 0 and ${t.deposit} >= 0 and ${t.cancelFee} >= 0`),
+    check('bookings_money', sql`${t.totalPrice} >= 0 and ${t.deposit} >= 0 and ${t.cancelFee} >= 0 and ${t.sewingFee} between 0 and ${t.totalPrice}`),
     check('bookings_hold_expiry', sql`${t.status} <> 'hold' or ${t.holdExpiresAt} is not null`),
     index('bookings_customer').on(t.customerId, t.createdAt),
   ],
@@ -457,6 +462,55 @@ export const payments = pgTable(
     check('payments_amount', sql`${t.amount} <> 0`),
     index('payments_booking').on(t.bookingId),
     index('payments_created').on(t.createdAt),
+  ],
+).enableRLS();
+
+// Пошиття
+
+/**
+ * Костюм на замовлення. Коли заявку прийнято, з неї створюються прихований костюм,
+ * його речі та бронь клієнта, а після першої оренди костюм з'являється в каталозі.
+ */
+export const tailoringOrders = pgTable(
+  'tailoring_orders',
+  {
+    id: id(),
+    customerId: uuid()
+      .notNull()
+      .references(() => profiles.id),
+    status: tailoringStatus().notNull().default('review'),
+    title: text().notNull(),
+    description: text().notNull(),
+    wishes: text().notNull().default(''),
+    themeId: bigint({ mode: 'number' }).references(() => themes.id, { onDelete: 'set null' }),
+    parts: jsonb().$type<TailoringPart[]>().notNull(),
+    measurements: jsonb().$type<Measurements>(),
+    size: text().notNull(),
+    photos: jsonb().$type<string[]>().notNull().default([]),
+    startDate: date().notNull(),
+    endDate: date().notNull(),
+    sewingFee: integer().notNull(),
+    rent: integer().notNull(),
+    dailyPrice: integer().notNull(),
+    deposit: integer().notNull(),
+    /** Пояснення майстра: чому інша ціна чи дата або чому відмовили. */
+    note: text(),
+    costumeId: bigint({ mode: 'number' })
+      .unique()
+      .references(() => costumes.id),
+    bookingId: bigint({ mode: 'number' })
+      .unique()
+      .references(() => bookings.id),
+    /** Коли система показала костюм у каталозі. Удруге вона цього не робить: далі вирішує адміністратор. */
+    publishedAt: timestamp({ withTimezone: true }),
+    statusChangedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check('tailoring_orders_dates', sql`${t.endDate} >= ${t.startDate}`),
+    check('tailoring_orders_money', sql`${t.sewingFee} >= 0 and ${t.rent} >= 0 and ${t.dailyPrice} > 0 and ${t.deposit} >= 0`),
+    index('tailoring_orders_customer').on(t.customerId, t.createdAt),
+    index('tailoring_orders_status').on(t.status),
   ],
 ).enableRLS();
 

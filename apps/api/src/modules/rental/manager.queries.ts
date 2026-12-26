@@ -100,7 +100,7 @@ export class ManagerQueries {
     const { rows } = await this.db.execute<ManagerBookingDetails>(sql`
       select ${managerColumns},
         case when b.status = 'issued' then least(b.deposit, round(
-          greatest(0, ${today} - b.end_date) * b.total_price::numeric / (b.end_date - b.start_date + 1) * ${rules.lateFeePercent}::int / 100
+          greatest(0, ${today} - b.end_date) * (b.total_price - b.sewing_fee)::numeric / (b.end_date - b.start_date + 1) * ${rules.lateFeePercent}::int / 100
         ))::int else 0 end as "lateFee",
         (
           select coalesce(json_agg(d order by d.at desc), '[]')
@@ -209,7 +209,7 @@ export class ManagerQueries {
   async setCondition(manager: Profile, id: number, { condition }: ItemConditionChange): Promise<InventoryItem> {
     await this.db.transaction(async (tx) => {
       const { rows } = await tx.execute<{ code: string }>(sql`
-        update inventory_items set condition = ${condition} where id = ${id} and condition <> ${condition} returning code`);
+        update inventory_items set condition = ${condition} where id = ${id} and condition not in (${condition}, 'sewing') returning code`);
       const states = { available: 'справна', cleaning: 'на чистці', repair: 'у ремонті', retired: 'списана' };
       if (rows[0]) await audit(tx, manager, `Річ ${rows[0].code}: ${states[condition]}`, `/manager/items?q=${rows[0].code}`);
     });

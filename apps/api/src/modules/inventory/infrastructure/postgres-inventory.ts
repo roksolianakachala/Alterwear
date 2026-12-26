@@ -69,7 +69,7 @@ export class PostgresInventory implements InventoryReservationPort {
     return rows[0]?.start ?? null;
   }
 
-  async allocate(bookingId: number, items: KitItem[], from: string, to: string): Promise<void> {
+  async allocate(bookingId: number, items: Pick<KitItem, 'id'>[], from: string, to: string): Promise<void> {
     await this.db.execute(sql`
       insert into inventory_allocations (booking_id, inventory_item_id, occupied_period)
       values ${sql.join(

@@ -127,6 +127,10 @@ export const bookingSchema = z.object({
   endDate: z.string(),
   totalPrice: z.number().int(),
   deposit: z.number().int(),
+  /** Доплата за пошиття. Вона вже входить у totalPrice. */
+  sewingFee: z.number().int(),
+  /** Замовлення на пошиття, з якого створено бронь. */
+  tailoring: z.object({ id: z.number().int(), status: z.string(), isPublished: z.boolean() }).nullable(),
   /** Скільки оренди ще не сплачено. Від'ємне: стільки треба повернути. */
   rentDue: z.number().int(),
   /** Рахує сервер, тому неправильний годинник на комп'ютері клієнта не заважає. */

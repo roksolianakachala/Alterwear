@@ -23,7 +23,8 @@ export class AutomationService {
           count(*) filter (where status = 'issued' and end_date = ${today})::int as "toReturn",
           count(*) filter (where status = 'issued' and end_date < ${today})::int as "overdue",
           (select count(*)::int from inventory_items i where ${itemState} = 'cleaning') as "cleaning",
-          (select count(*)::int from inventory_items where condition = 'repair') as "repair"
+          (select count(*)::int from inventory_items where condition = 'repair') as "repair",
+          (select count(*)::int from tailoring_orders where status = 'review') as "tailoring"
         from bookings`),
       this.db.execute<Overview['automation']>(sql`
         select

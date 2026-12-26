@@ -4,7 +4,7 @@ import { z } from 'zod';
 export const checkSchema = z.object({ text: z.string(), passed: z.boolean() });
 
 /** Випадки, які система не може вирішити сама. */
-export const EXCEPTION_KINDS = ['confirmation', 'replacement', 'extension', 'overdue', 'no_show', 'failure'] as const;
+export const EXCEPTION_KINDS = ['confirmation', 'replacement', 'extension', 'overdue', 'no_show', 'failure', 'sewing'] as const;
 
 export const exceptionSchema = z.object({
   id: z.number().int(),
@@ -52,6 +52,8 @@ export const overviewSchema = z.object({
     overdue: z.number().int(),
     cleaning: z.number().int(),
     repair: z.number().int(),
+    /** Заявки на пошиття, які чекають на майстра. */
+    tailoring: z.number().int(),
   }),
   /** За останні 30 днів. */
   automation: z.object({

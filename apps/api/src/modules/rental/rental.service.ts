@@ -28,7 +28,7 @@ import { moneyText } from '../notifications/messages.js';
 import { loadRentDue, recordPayment, settleRent } from './payments.js';
 import { recordEvent } from '../notifications/outbox.js';
 
-type RentedItem = { id: number; code: string; name: string; isUsable: boolean };
+type RentedItem = { id: number; code: string; name: string; isUsable: boolean; isSewing: boolean };
 export type LockedBooking = { id: number; customerId: string; status: BookingStatus; startDate: string; endDate: string; deposit: number };
 
 /** Усе, що відбувається з комплектом після бронювання: заміна, видача, повернення. */
@@ -47,6 +47,7 @@ export class RentalService {
       if (today > booking.endDate) throw new ConflictException('Строк оренди вже минув');
 
       const items = await this.lockItems(tx, bookingId);
+      if (items.some((item) => item.isSewing)) throw new ConflictException('Костюм ще шиється. Спершу позначте, що він готовий.');
       const unusable = items.filter((item) => !item.isUsable);
       if (unusable.length > 0) {
         const names = unusable.map((item) => item.name).join(', ');
@@ -236,7 +237,8 @@ export class RentalService {
 
   private async lockItems(tx: DatabaseExecutor, bookingId: number): Promise<RentedItem[]> {
     const { rows } = await tx.execute<RentedItem>(sql`
-      select i.id::int as "id", i.code as "code", i.name as "name", i.condition = 'available' and not ${itemIsOverdue} as "isUsable"
+      select i.id::int as "id", i.code as "code", i.name as "name", i.condition = 'available' and not ${itemIsOverdue} as "isUsable",
+        i.condition = 'sewing' as "isSewing"
       from inventory_allocations a join inventory_items i on i.id = a.inventory_item_id
       where a.booking_id = ${bookingId} and a.released_at is null
       order by i.id

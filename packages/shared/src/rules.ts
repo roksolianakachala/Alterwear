@@ -33,6 +33,15 @@ export const rentalRulesSchema = z
     replacementAnswerHours: whole(1, 168).default(24),
     /** Доба запізнення у відсотках від звичайної ціни доби. */
     lateFeePercent: whole(0, 300).default(100),
+    /** Скільки днів шиють костюм і скільки замовлень майстерня веде одночасно. */
+    tailoringDays: whole(1, 60).default(10),
+    tailoringCapacity: whole(1, 50).default(3),
+    /** Частка вартості пошиття, яку доплачує клієнт, та ціна доби й застава від тієї самої вартості. */
+    tailoringSharePercent: whole(0, 100).default(40),
+    tailoringDailyPercent: whole(1, 100).default(6),
+    tailoringDepositPercent: whole(0, 100).default(30),
+    /** Скільки днів чекаємо на передоплату. */
+    tailoringPrepayDays: whole(1, 30).default(2),
   })
   .refine((rules) => rules.minRentalDays <= rules.maxRentalDays, {
     path: ['maxRentalDays'],

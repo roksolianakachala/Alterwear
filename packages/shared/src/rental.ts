@@ -21,7 +21,7 @@ export const managerBookingsQuerySchema = z.object({
 });
 
 /** Чому річ не можна видати. */
-export const ITEM_PROBLEMS = ['cleaning', 'repair', 'retired', 'overdue'] as const;
+export const ITEM_PROBLEMS = ['cleaning', 'repair', 'retired', 'overdue', 'sewing'] as const;
 
 export const managerBookingSchema = bookingSchema.extend({
   customer: z.object({ fullName: z.string().nullable(), email: z.string(), phone: z.string().nullable() }),
@@ -98,7 +98,8 @@ export const replacementOptionSchema = kitItemSchema.extend({
   conflict: z.string().nullable(),
 });
 
-export const ITEM_STATES = ['free', 'rented', 'overdue', 'cleaning', 'repair', 'retired'] as const;
+export const ITEM_STATES = ['free', 'rented', 'overdue', 'cleaning', 'repair', 'retired', 'sewing'] as const;
+/** Стани, які задає працівник. Річ, яку ще шиють (sewing), змінює лише замовлення на пошиття. */
 export const ITEM_CONDITIONS = ['available', 'cleaning', 'repair', 'retired'] as const;
 
 export const inventoryQuerySchema = z.object({
@@ -109,7 +110,7 @@ export const inventoryQuerySchema = z.object({
 
 export const inventoryItemSchema = kitItemSchema.extend({
   dailyPrice: z.number().int(),
-  condition: z.enum(ITEM_CONDITIONS),
+  condition: z.enum([...ITEM_CONDITIONS, 'sewing']),
   state: z.enum(ITEM_STATES),
   /** Остання примітка про пошкодження. */
   note: z.string().nullable(),

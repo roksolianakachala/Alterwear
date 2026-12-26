@@ -83,6 +83,10 @@ export class CustomersService {
           select coalesce(jsonb_agg(c.title order by f.created_at), '[]')
           from favorites f join costumes c on c.id = f.costume_id where f.profile_id = ${profile.id}
         ) as "favorites",
+        (
+          select coalesce(jsonb_agg(to_jsonb(t) - 'customer_id' order by t.id), '[]')
+          from tailoring_orders t where t.customer_id = ${profile.id}
+        ) as "tailoring",
         (select coalesce(jsonb_agg(to_jsonb(l) - 'profile_id' order by l.id), '[]') from saved_looks l where l.profile_id = ${profile.id}) as "looks",
         (
           select coalesce(jsonb_agg(jsonb_build_object('title', n.title, 'text', n.body, 'createdAt', n.created_at) order by n.id), '[]')
@@ -104,6 +108,12 @@ export class CustomersService {
       for (const table of [sql`measurements`, sql`favorites`, sql`saved_looks`, sql`notifications`]) {
         await tx.execute(sql`delete from ${table} where profile_id = ${profile.id}`);
       }
+      // Зшитий костюм лишається в прокаті, а мірки, побажання й фото-приклади зникають.
+      await tx.execute(sql`
+        update tailoring_orders set wishes = '', measurements = null, photos = '[]',
+          status = case when status in ('review', 'offered') then 'cancelled' else status end
+        where customer_id = ${profile.id}`);
+      await tx.execute(sql`delete from uploaded_images where owner_id = ${profile.id}`);
       await tx
         .update(profiles)
         .set({ email: '', fullName: null, phone: null, deletedAt: new Date() })

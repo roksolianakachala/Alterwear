@@ -24,6 +24,7 @@ import type { Database, DatabaseExecutor } from '../../db/client.js';
 import { DB } from '../../db/database.module.js';
 import { itemFits, kitIsAvailable } from '../inventory/infrastructure/availability.sql.js';
 import { audit, journal, journalColumns } from './audit.js';
+import { deleteUnusedImages } from './unused-images.js';
 import { slugOf } from './slug.js';
 
 const PAGE_SIZE = 30;
@@ -150,11 +151,7 @@ export class AdminService {
       await tx.execute(sql`
         insert into media_assets (costume_id, kind, url, alt, position) values (${id}, 'model', ${modelUrl}, ${title}, 0)`);
     }
-    // Фото й моделі, які вже ніде не використовуються. Свіжі не чіпаємо: форму з ними ще можуть зберегти.
-    await tx.execute(sql`
-      delete from uploaded_images u
-      where u.created_at < now() - interval '1 day'
-        and not exists (select 1 from media_assets m where m.url = '/api/v1/files/' || u.id)`);
+    await deleteUnusedImages(tx);
   }
 
   // Довідники

@@ -17,6 +17,7 @@ import { LooksModule } from './modules/looks/looks.module.js';
 import { NotificationsModule } from './modules/notifications/notifications.module.js';
 import { RentalModule } from './modules/rental/rental.module.js';
 import { RulesModule } from './modules/rules/rules.module.js';
+import { TailoringModule } from './modules/tailoring/tailoring.module.js';
 import { ReviewsModule } from './modules/reviews/reviews.module.js';
 
 const isProduction = process.env.NODE_ENV === 'production';
@@ -42,6 +43,7 @@ const isProduction = process.env.NODE_ENV === 'production';
     LooksModule,
     RentalModule,
     RulesModule,
+    TailoringModule,
     AutomationModule,
     ReviewsModule,
     NotificationsModule,

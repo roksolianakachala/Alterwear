@@ -25,6 +25,12 @@ const labels: Record<keyof RentalRules, string> = {
   replaceWithinDays: 'шукати заміну, за днів',
   replacementAnswerHours: 'відповідь на заміну, год',
   lateFeePercent: 'доба запізнення, %',
+  tailoringDays: 'пошиття, днів',
+  tailoringCapacity: 'замовлень на пошиття одночасно',
+  tailoringSharePercent: 'частка клієнта в пошитті, %',
+  tailoringDailyPercent: 'доба оренди від вартості пошиття, %',
+  tailoringDepositPercent: 'застава від вартості пошиття, %',
+  tailoringPrepayDays: 'чекати на передоплату, днів',
 };
 const show = (value: number | boolean) => (typeof value === 'boolean' ? (value ? 'так' : 'ні') : String(value));
 

@@ -54,6 +54,13 @@ export function assessFit(body: Measurements, chart: SizeChart): SizeFit {
   };
 }
 
+/** Найближчий розмір, навіть якщо мірки поза таблицею: костюм однаково шиємо за мірками. */
+export function closestSize(body: Measurements, charts: SizeChart[]): Size {
+  const penaltyOf = (chart: SizeChart) =>
+    deviations(body, chart).reduce((sum, { name, value }) => sum + RULES[name].weight * Math.abs(value), 0);
+  return charts.reduce((best, chart) => (penaltyOf(chart) < penaltyOf(best) ? chart : best)).size;
+}
+
 export const deviations = (body: Measurements, chart: SizeChart) =>
   NAMES.map((name) => ({ name, value: deviation(body[name], chart[`${name}Min`], chart[`${name}Max`]) })).filter(
     ({ value }) => value !== 0,

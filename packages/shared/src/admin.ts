@@ -159,6 +159,12 @@ export type ThemeInput = z.infer<typeof themeInputSchema>;
 export type ComponentInput = z.infer<typeof componentInputSchema>;
 export type RuleInput = z.infer<typeof ruleInputSchema>;
 export type Discount = z.infer<typeof discountSchema>;
+
+/** Діє знижка за найдовший строк, якого досягла оренда. */
+export function discountPercentFor(days: number, discounts: Discount[]): number {
+  const reached = discounts.filter(({ fromDays }) => days >= fromDays);
+  return reached.sort((a, b) => b.fromDays - a.fromDays)[0]?.percent ?? 0;
+}
 export type References = z.infer<typeof referencesSchema>;
 export type ItemInput = z.infer<typeof itemInputSchema>;
 export type NewItem = z.infer<typeof newItemSchema>;

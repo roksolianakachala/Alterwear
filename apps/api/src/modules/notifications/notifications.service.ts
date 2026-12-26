@@ -4,7 +4,16 @@ import { sql, type SQL } from 'drizzle-orm';
 import type { Database, DatabaseExecutor } from '../../db/client.js';
 import { DB } from '../../db/database.module.js';
 import { Mailer, type Mail } from './mailer.js';
-import { messageFor, reminderFor, type BookingFacts, type Message, type OutboxEvent, type ReminderKind } from './messages.js';
+import {
+  messageFor,
+  reminderFor,
+  tailoringMessageFor,
+  type BookingFacts,
+  type Message,
+  type OutboxEvent,
+  type ReminderKind,
+  type TailoringFacts,
+} from './messages.js';
 
 const LIST_SIZE = 50;
 const BATCH_SIZE = 50;
@@ -145,14 +154,29 @@ export class NotificationsService {
     const { rows } = await tx.execute<OutboxEvent>(sql`
       select type, payload from outbox_events where id = ${id} and processed_at is null for update skip locked`);
     if (!rows[0]) return;
+    const { bookingId, tailoringId, status } = rows[0].payload;
+    if (tailoringId !== undefined) {
+      const { rows: orders } = await tx.execute<TailoringFacts>(sql`
+        select t.id::int as "id", t.customer_id as "customerId", coalesce(p.full_name, p.email) as "customer", t.title as "title",
+          to_char(t.start_date, 'YYYY-MM-DD') as "startDate", t.sewing_fee as "sewingFee", t.note as "note",
+          t.costume_id::int as "costumeId"
+        from tailoring_orders t join profiles p on p.id = t.customer_id where t.id = ${tailoringId}`);
+      const message = orders[0] && tailoringMessageFor(status ?? '', orders[0]);
+      if (message) await this.send(tx, orders[0]!, message, `event:${id}`);
+    }
     const { rows: bookings } = await tx.execute<BookingFacts>(sql`
-      select ${bookingFacts} where b.id = ${rows[0].payload.bookingId}`);
+      select ${bookingFacts} where b.id = ${bookingId ?? null}`);
     const message = bookings[0] && messageFor(rows[0], bookings[0]);
     if (message) await this.send(tx, bookings[0]!, message, `event:${id}`);
     await tx.execute(sql`update outbox_events set processed_at = now() where id = ${id}`);
   }
 
-  private async send(tx: DatabaseExecutor, booking: BookingFacts, { to, title, body, link }: Message, dedupeKey: string) {
+  private async send(
+    tx: DatabaseExecutor,
+    booking: Pick<BookingFacts, 'id' | 'customerId'>,
+    { to, title, body, link }: Message,
+    dedupeKey: string,
+  ) {
     const isClient = to === 'client';
     await tx.execute(sql`
       insert into notifications (profile_id, dedupe_key, title, body, link)

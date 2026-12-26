@@ -8,10 +8,15 @@ import { PostgresBookingTransaction, runTransaction } from '../booking/infrastru
 import { replaceAutomatically } from '../compatibility/replacements.js';
 import { itemIsOverdue } from '../inventory/infrastructure/availability.sql.js';
 import { loadRules } from '../rules/rules.store.js';
+import { TailoringService } from '../tailoring/tailoring.service.js';
 import { AutomationService } from './automation.service.js';
 import { raiseException, resolveExceptions } from './exceptions.js';
 
 const today = sql`(now() at time zone 'Europe/Kyiv')::date`;
+/** Прокат ще не дошив костюм, тож клієнт не міг його забрати. */
+const isBeingSewn = sql`exists (
+  select 1 from tailoring_orders t where t.booking_id = b.id and t.status in ('accepted', 'sewing', 'fitting')
+)`;
 const itemIsUsable = sql`i.condition = 'available' and not ${itemIsOverdue}`;
 
 /**
@@ -26,6 +31,7 @@ export class WorkflowService {
     @Inject(DB) private readonly db: Database,
     @Inject(BookingService) private readonly bookings: BookingService,
     @Inject(AutomationService) private readonly automation: AutomationService,
+    @Inject(TailoringService) private readonly tailoring: TailoringService,
   ) {}
 
   async run(): Promise<void> {
@@ -39,11 +45,15 @@ export class WorkflowService {
     }
     await this.escalateSilence(rules);
     await this.detectOverdue();
+    await this.tailoring.run(rules);
+    for (const id of await this.find(sql`b.status = 'confirmed' and b.start_date <= ${today} + 1 and ${isBeingSewn}`)) {
+      await this.attempt(id, () => this.raise({ kind: 'sewing', bookingId: id, text: 'Скоро видача, а костюм ще не дошито' }));
+    }
   }
 
   /** Клієнт не прийшов до кінця строку. */
   private async closeNoShows({ closeNoShow }: RentalRules) {
-    for (const id of await this.find(sql`b.status in ('pending', 'confirmed') and b.end_date < ${today}`)) {
+    for (const id of await this.find(sql`b.status in ('pending', 'confirmed') and b.end_date < ${today} and not ${isBeingSewn}`)) {
       await this.attempt(id, () =>
         closeNoShow
           ? this.bookings.closeNoShow(id)

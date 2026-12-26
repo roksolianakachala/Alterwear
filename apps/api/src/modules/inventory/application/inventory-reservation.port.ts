@@ -31,6 +31,6 @@ export interface InventoryReservationPort {
   lockKit(request: KitRequest): Promise<KitItem[] | null>;
   /** Перша дата початку, з якої комплект вільний на стільки ж днів. */
   findNearestStart(request: KitRequest): Promise<string | null>;
-  allocate(bookingId: number, items: KitItem[], from: string, to: string): Promise<void>;
+  allocate(bookingId: number, items: Pick<KitItem, 'id'>[], from: string, to: string): Promise<void>;
   release(bookingId: number): Promise<void>;
 }

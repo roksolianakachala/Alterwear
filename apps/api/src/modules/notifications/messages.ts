@@ -13,7 +13,8 @@ export type Message = { to: 'client' | 'managers'; title: string; body: string; 
 export type OutboxEvent = {
   type: string;
   payload: {
-    bookingId: number;
+    bookingId?: number;
+    tailoringId?: number;
     status?: string;
     previous?: string;
     changedBy?: string | null;
@@ -95,6 +96,62 @@ export function messageFor({ type, payload }: OutboxEvent, booking: BookingFacts
         answer.trim() || `Прокат відхилив прохання щодо костюма «${costume}».`,
       );
     }
+    default:
+      return null;
+  }
+}
+
+export type TailoringFacts = {
+  id: number;
+  customerId: string;
+  customer: string;
+  title: string;
+  startDate: string;
+  sewingFee: number;
+  note: string | null;
+  costumeId: number | null;
+};
+
+/** Що сказати про новий стан замовлення на пошиття. */
+export function tailoringMessageFor(status: string, order: TailoringFacts): Message | null {
+  const { title, startDate, sewingFee, note } = order;
+  const client = (heading: string, body: string): Message => ({
+    to: 'client',
+    title: heading,
+    body: note && status !== 'published' ? `${body} ${note}` : body,
+    link: `/orders/${order.id}`,
+  });
+  switch (status) {
+    case 'review':
+      return {
+        to: 'managers',
+        title: 'Нова заявка на пошиття',
+        body: `${order.customer}, «${title}», потрібно ${dayText(startDate)}.`,
+        link: `/manager/orders/${order.id}`,
+      };
+    case 'offered':
+      return client(
+        'Майстер відповів на заявку',
+        `«${title}»: пошиття ${moneyText(sewingFee)}, видача ${dayText(startDate)}. Погодьтеся або відмовтеся.`,
+      );
+    case 'accepted':
+      return client(
+        'Пошиття прийнято',
+        `«${title}» буде готовий до ${dayText(startDate)}. Почнемо шити після передоплати ${moneyText(sewingFee)}. Адреса: ${PICKUP_ADDRESS}.`,
+      );
+    case 'sewing':
+      return client('Почали шити', `«${title}» уже в роботі.`);
+    case 'fitting':
+      return client('Запрошуємо на примірку', `«${title}» можна приміряти. Адреса: ${PICKUP_ADDRESS}.`);
+    case 'ready':
+      return client('Костюм готовий', `«${title}» чекатиме на вас ${dayText(startDate)}.`);
+    case 'declined':
+      return client('Пошити костюм не вийде', `Прокат не зможе пошити «${title}».`);
+    case 'published':
+      return {
+        ...client('Ваш костюм у каталозі', `«${title}», який пошили за вашим задумом, тепер можуть орендувати й інші.`),
+        link: `/costumes/${order.costumeId}`,
+      };
     default:
       return null;
   }

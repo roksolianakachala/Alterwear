@@ -1,6 +1,6 @@
 import type { Discount, Match, MatchingRequest, Measurements } from '@alterwear/shared';
-import { rentalDays } from '@alterwear/shared';
-import { calculatePrice, discountPercentFor } from '../../booking/domain/pricing.js';
+import { discountPercentFor, rentalDays } from '@alterwear/shared';
+import { calculatePrice } from '../../booking/domain/pricing.js';
 import type { KitItem } from '../../inventory/application/inventory-reservation.port.js';
 import { solveKit } from '../../inventory/domain/kit-solver.js';
 import { deviations, fitPenalty, type MeasurementName, type SizeChart } from './fit.js';
