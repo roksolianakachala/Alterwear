@@ -482,25 +482,23 @@
   }
 }
 /*
- * Штора збоку від сторінки: займає лише порожнє поле, тому на вузькому екрані її немає.
- * Рухаємо тільки transform, це робить відеокарта, а не процесор.
+ * Штора збоку від сторінки, підв'язана шнуром на 46% висоти. Угорі ледь заходить за край вмісту, але лежить позаду нього.
+ * На вузькому екрані порожніх полів немає: там штори маленькі, під шапкою (stage-curtains). Розміри шнура в em.
+ * Рухаємо тільки transform і opacity, це робить відеокарта, а не процесор.
  */
 @utility drape {
   position: fixed;
   inset-block: 0;
   z-index: -1;
-  display: none;
-  width: calc(50% - 40rem);
+  width: calc(50% - 40rem + 1.25rem);
   pointer-events: none;
-  --deep: #26050b;
-  --cloth: #6b1123;
-  --sheen: #a3283f;
-  --cast: #0008;
+  --deep: #26040b;
+  --cloth: #7b1528;
+  --sheen: #b02b45;
   [data-theme='light'] & {
-    --deep: #8f3a4d;
-    --cloth: #b85a6d;
-    --sheen: #e2a0ac;
-    --cast: #7b152826;
+    --deep: #4a0b19;
+    --cloth: #8f1c33;
+    --sheen: #c4465f;
   }
   &[data-side='left'] {
     left: 0;
@@ -508,37 +506,165 @@
   &[data-side='right'] {
     right: 0;
     scale: -1 1;
+    --late: -2.3s;
   }
-  @media screen and (min-width: 86rem) {
-    display: block;
-  }
-  & > span {
+  & svg {
     position: absolute;
-    top: -1%;
-    left: calc(var(--fold) * 20% - 2%);
-    width: 24%;
-    height: 102%;
-    transform-origin: top;
-    background:
-      linear-gradient(#0006, #0000 22% 70%, #0005),
-      linear-gradient(90deg, var(--deep), var(--cloth) 22%, var(--sheen) 46%, var(--cloth) 66%, var(--deep));
-    @media (prefers-reduced-motion: no-preference) {
-      animation: sway 5.5s calc(var(--fold) * -1.3s) ease-in-out infinite alternate;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    & * {
+      animation: none !important;
     }
   }
-  /* Золота тасьма по краю тканини. */
-  & > span:last-child {
-    width: 20%;
-    border-right: 0.3rem solid #c8953f;
-    box-shadow: 0.4rem 0 1.2rem var(--cast);
+}
+/* Уся штора гойдається від карниза. Запас ліворуч, щоб край екрана не оголився. */
+@utility drape-cloth {
+  position: absolute;
+  inset: 0 0 0 -1rem;
+  transform-origin: top;
+  animation: drape-sway 6s var(--late, 0s) ease-in-out infinite alternate;
+}
+/* Нижче шнура тканина вільна й рухається більше. */
+@utility drape-skirt {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 46%;
+  animation: drape-skirt 4.7s var(--late, 0s) ease-in-out infinite alternate;
+}
+@utility drape-ripple {
+  opacity: 0;
+  animation: drape-ripple 5.3s var(--late, 0s) ease-in-out infinite alternate;
+}
+@utility drape-cord {
+  position: absolute;
+  top: calc(46% - 1.3em);
+  left: 0;
+  width: 47%;
+  height: 2.5em;
+  transform-origin: left;
+  animation: drape-cord 3.9s var(--late, 0s) ease-in-out infinite alternate;
+  & g path {
+    stroke-width: 0.44em;
+  }
+  & g .drape-strand-edge {
+    stroke-width: 0.56em;
   }
 }
-@keyframes sway {
+@utility drape-tassel {
+  position: absolute;
+  top: 1.4em;
+  right: 0.15em;
+  width: 1.9em;
+  aspect-ratio: 40 / 144;
+  transform-origin: 50% 2%;
+  animation: drape-tassel 2.6s var(--late, 0s) ease-in-out infinite alternate;
+  & + & {
+    right: 1.15em;
+    aspect-ratio: 40 / 118;
+    animation-duration: 2.1s;
+    animation-delay: calc(var(--late, 0s) - 0.8s);
+  }
+}
+@utility drape-knot {
+  position: absolute;
+  top: 0.85em;
+  right: 0.75em;
+  width: 1.5em;
+  height: 1.15em;
+  border: 1px solid #5f3a0c;
+  border-radius: 45%;
+  background: repeating-linear-gradient(115deg, #fbe3a0 0 2px, #d9a344 3px 5px, #96631b 6px 7px);
+}
+/* Коротка драпіровка вгорі, на всю ширину. */
+@utility drape-valance {
+  height: 0.8rem;
+  pointer-events: none;
+  --deep: #26040b;
+  --cloth: #7b1528;
+  --sheen: #b02b45;
+  [data-theme='light'] & {
+    --deep: #4a0b19;
+    --cloth: #8f1c33;
+    --sheen: #c4465f;
+  }
+  background:
+    linear-gradient(#0005, #0000 60%),
+    repeating-linear-gradient(
+      90deg,
+      var(--deep),
+      var(--cloth) 0.5rem,
+      var(--sheen) 0.9rem,
+      var(--cloth) 1.3rem,
+      var(--deep) 1.7rem
+    );
+  mask: radial-gradient(0.95rem 0.8rem at 50% 0, #000 96%, #0000) 0 0 / 1.7rem 100% repeat-x;
+}
+@utility stage-curtains {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 4.5rem;
+  padding: 0.9rem 5.5rem 0;
+  text-align: center;
+  @media (min-width: 40rem) and (min-height: 30rem) {
+    height: 6rem;
+  }
+  @media (min-width: 86rem) {
+    display: none;
+  }
+  & .drape {
+    position: absolute;
+    inset-block: 0 auto;
+    z-index: 0;
+    width: 5rem;
+    height: 5.75rem;
+    font-size: 0.4rem;
+    @media (min-width: 40rem) and (min-height: 30rem) {
+      width: 9rem;
+      height: 7rem;
+      font-size: 0.55rem;
+    }
+  }
+}
+@keyframes drape-sway {
   from {
-    transform: translateX(-3%) skewX(0.35deg) scaleX(0.94);
+    transform: skewX(0.25deg) scaleX(0.985);
   }
   to {
-    transform: translateX(4%) skewX(-0.45deg) scaleX(1.1);
+    transform: skewX(-0.5deg) scaleX(1.015);
+  }
+}
+@keyframes drape-skirt {
+  from {
+    transform: skewX(0.7deg) scaleX(0.97);
+  }
+  to {
+    transform: skewX(-1.6deg) scaleX(1.05);
+  }
+}
+@keyframes drape-ripple {
+  to {
+    opacity: 1;
+  }
+}
+@keyframes drape-cord {
+  from {
+    transform: rotate(-1.2deg);
+  }
+  to {
+    transform: rotate(2.2deg);
+  }
+}
+@keyframes drape-tassel {
+  from {
+    transform: rotate(11deg);
+  }
+  to {
+    transform: rotate(-9deg);
   }
 }
 @utility curtain-half {

@@ -7,7 +7,7 @@ import { supabase } from '@/shared/api/supabase';
 import { useSpotlight } from '@/shared/lib/use-spotlight';
 import { buttonClass } from '@/shared/ui/button';
 import { LanguageSwitch } from './language-switch';
-import { SideCurtains } from './side-curtains';
+import { SideCurtains, StageCurtains } from './side-curtains';
 import { ThemeSwitch } from './theme-switch';
 
 // На телефоні й планшеті це рядки меню, на ноутбуці написи в шапці.
@@ -114,6 +114,7 @@ export function Layout() {
             </nav>
           </div>
         </header>
+        <StageCurtains isHome={isHome} />
         <main id="main" className="mx-auto w-full max-w-7xl flex-1 px-4 pb-20 sm:px-6">
           <Outlet />
         </main>
