@@ -1,4 +1,12 @@
-import { componentInputSchema, ruleInputSchema, themeInputSchema, type References } from '@alterwear/shared';
+import {
+  componentInputSchema,
+  ruleInputSchema,
+  SLOT_NAMES,
+  SLOTS,
+  themeInputSchema,
+  type References,
+  type Slot,
+} from '@alterwear/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { referencesOptions, useAdminChange } from '@/entities/admin/admin-queries';
@@ -114,7 +122,8 @@ function Components({ components }: { components: References['components'] }) {
 
 function ComponentForm({ component, onClose }: { component?: References['components'][number]; onClose: () => void }) {
   const [name, setName] = useState(component?.name ?? '');
-  const check = useFormCheck(componentInputSchema, { name });
+  const [slot, setSlot] = useState<Slot | null>(component?.slot ?? null);
+  const check = useFormCheck(componentInputSchema, { name, slot });
   const save = useAdminChange(onClose);
   const submit = (event: FormEvent<HTMLFormElement>) => {
     const body = check.submit(event);
@@ -136,6 +145,20 @@ function ComponentForm({ component, onClose }: { component?: References['compone
         value={name}
         onChange={(event) => setName(event.target.value)}
       />
+      <SelectField
+        label="Місце в конструкторі"
+        name="slot"
+        error={check.errors.slot}
+        value={slot ?? ''}
+        onChange={(value) => setSlot(SLOT_NAMES.find((item) => item === value) ?? null)}
+      >
+        <option value="">Не показувати</option>
+        {SLOT_NAMES.map((item) => (
+          <option key={item} value={item}>
+            {SLOTS[item]}
+          </option>
+        ))}
+      </SelectField>
       <FormButtons error={save.error?.message} isPending={save.isPending} onClose={onClose} />
     </form>
   );

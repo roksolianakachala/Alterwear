@@ -7,6 +7,7 @@ import { inventoryOptions, managerKey } from '@/entities/booking/manager-queries
 import { useProfile } from '@/entities/session/session';
 import { ItemForm } from '@/features/admin/item-form';
 import { api } from '@/shared/api/http';
+import { formatPrice } from '@/shared/lib/format';
 import { usePageTitle } from '@/shared/lib/use-page-title';
 import { useUrlState } from '@/shared/lib/use-url-state';
 import { Button, buttonClass } from '@/shared/ui/button';
@@ -110,6 +111,9 @@ function ItemRow({ item, isAdmin }: { item: InventoryItem; isAdmin: boolean }) {
       <div>
         <p className="font-semibold">{item.name}</p>
         <p className="text-sm text-muted">{describeItem(item)}</p>
+        <p className="text-sm text-muted">
+          {formatPrice(item.dailyPrice)} за добу, застава {formatPrice(item.deposit)}
+        </p>
       </div>
       <div>
         <p className={`font-semibold ${states[item.state].className}`}>{states[item.state].label}</p>

@@ -17,6 +17,7 @@ export function ItemForm({ item, onClose }: { item?: InventoryItem; onClose: () 
     color: item?.color ?? '',
     size: item?.size ?? '',
     dailyPrice: item?.dailyPrice ?? NaN,
+    deposit: item?.deposit ?? NaN,
   });
   const check = useFormCheck(item ? itemInputSchema : newItemSchema, {
     ...values,
@@ -91,6 +92,14 @@ export function ItemForm({ item, onClose }: { item?: InventoryItem; onClose: () 
         error={errors.dailyPrice}
         value={values.dailyPrice}
         onChange={(dailyPrice) => set({ dailyPrice })}
+      />
+      <MoneyField
+        label="Застава за річ, грн"
+        hint="Діє у власних образах. Готовий костюм має свою."
+        name="deposit"
+        error={errors.deposit}
+        value={values.deposit}
+        onChange={(deposit) => set({ deposit })}
       />
       {save.isError && (
         <p role="alert" className="text-accent sm:col-span-2">
