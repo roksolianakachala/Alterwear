@@ -4,7 +4,7 @@ import { useRef } from 'react';
 import { useNavigate } from 'react-router';
 import { api, ApiError } from '@/shared/api/http';
 
-type BookingInput = Pick<BookingRequest, 'costumeId' | 'from' | 'to'> & Partial<BookingRequest>;
+type BookingInput = Pick<BookingRequest, 'from' | 'to'> & Partial<BookingRequest>;
 
 /** Резервує комплект і відкриває сторінку броні. */
 export function useHold() {

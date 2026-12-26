@@ -1,268 +1,248 @@
-import { lookRequestSchema, SIZES, type Audience, type LookChoice } from '@alterwear/shared';
+import { PICKUP_ADDRESS, rentalPeriodIssues, kyivDate, type MixPart } from '@alterwear/shared';
 import { useQuery } from '@tanstack/react-query';
-import { lazy, Suspense } from 'react';
-import { useLocation, useNavigate, useSearchParams } from 'react-router';
-import { modelOf, usePictureOf } from '@/entities/costume/models';
-import { SizeChips } from '@/entities/costume/size-chips';
-import { catalogOptions } from '@/entities/costume/queries';
-import { decodeChoices, encodeChoices, lookOptions } from '@/entities/look/looks';
+import { lazy, Suspense, useState } from 'react';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router';
+import { mixCalendarOptions, mixCheckOptions } from '@/entities/look/looks';
 import { useRules } from '@/entities/rules/rules';
 import { useSession } from '@/entities/session/session';
-import { AvailabilityPanel } from '@/features/booking/availability-panel';
+import { PeriodPanel, PeriodResult } from '@/features/booking/availability-panel';
 import { PriceSummary } from '@/features/booking/price-summary';
 import { useHold } from '@/features/booking/use-hold';
-import { PartPicker } from '@/features/booking/part-picker';
 import { SaveLook } from '@/features/look-builder/save-look';
-import { plural } from '@/shared/lib/format';
+import { MixItems } from '@/features/mix/mix-items';
+import { costumesOf, useMix, type Mix } from '@/features/mix/use-mix';
+import { WardrobePicker } from '@/features/mix/wardrobe-picker';
+import { formatPrice, plural } from '@/shared/lib/format';
 import { usePageTitle } from '@/shared/lib/use-page-title';
 import { AudienceChoice } from '@/shared/ui/audience-choice';
 import { Button } from '@/shared/ui/button';
 import { inputClass } from '@/shared/ui/field';
 import { Message } from '@/shared/ui/message';
 
-const CostumeModel = lazy(() => import('@/widgets/showroom/costume-model'));
-const labelClass = 'mb-1.5 block text-sm font-semibold';
+const MixModel = lazy(() => import('@/widgets/showroom/mix-model'));
+const modelClass = 'aspect-5/6 max-h-[70svh] w-full';
 
-/** Весь вибір живе в адресі: образ можна надіслати посиланням, і він не губиться під час входу. */
 export function ConstructorPage() {
-  const pictureOf = usePictureOf();
   usePageTitle('Конструктор образів');
-  const [params, setParams] = useSearchParams();
-  const { status } = useSession();
-  const location = useLocation();
-  const navigate = useNavigate();
-  const hold = useHold();
-  const { holdMinutes } = useRules();
-  const adults = useQuery(catalogOptions('audience=adult&pageSize=48'));
-  const children = useQuery(catalogOptions('audience=child&pageSize=48'));
-  const catalog = adults.isError ? adults : children;
+  const { search } = useLocation();
+  const mix = useMix();
+  const { audience, wardrobe, chosen, missing } = mix;
 
-  const everything = [...(adults.data?.items ?? []), ...(children.data?.items ?? [])].filter((item) => item.sizes.length > 0);
-  const requested = everything.find((item) => item.id === Number(params.get('costume')));
-  const audience: Audience = requested?.audience ?? 'adult';
-  const costumes = everything.filter((item) => item.audience === audience);
-  const costume = requested ?? costumes[0];
-  const size = SIZES.find((item) => item === params.get('size') && costume?.sizes.includes(item)) ?? costume?.sizes[0];
-  const from = params.get('from') ?? '';
-  const to = params.get('to') ?? '';
-  const choices = decodeChoices(params.get('parts') ?? '');
-
-  const parsed = lookRequestSchema.safeParse({
-    costumeId: costume?.id,
-    size,
-    from: from || undefined,
-    to: to || undefined,
-    choices,
-  });
-  const request = parsed.success ? parsed.data : null;
-  const composed = useQuery(lookOptions(request));
-
-  const update = (changes: Record<string, string>) => {
-    hold.reset();
-    setParams(
-      (current) => {
-        const next = new URLSearchParams(current);
-        for (const [key, value] of Object.entries(changes)) {
-          if (value) next.set(key, value);
-          else next.delete(key);
-        }
-        return next;
-      },
-      { replace: true, preventScrollReset: true },
-    );
-  };
-  const setChoices = (next: LookChoice[]) => update({ parts: encodeChoices(next) });
-
-  if (catalog.isError) {
-    return (
-      <Message title="Конструктор не завантажився" action={<Button onClick={() => catalog.refetch()}>Спробувати ще раз</Button>}>
-        {catalog.error.message}
-      </Message>
-    );
+  // Раніше конструктор змінював один костюм. Тепер це робить сторінка костюма, і старі посилання ведуть туди.
+  const params = new URLSearchParams(search);
+  const oldCostume = params.get('costume');
+  if (oldCostume) {
+    params.delete('costume');
+    return <Navigate replace to={`/costumes/${encodeURIComponent(oldCostume)}?${params}`} />;
   }
-  if (!adults.data || !children.data) {
-    return (
-      <div role="status" aria-label="Завантажуємо конструктор" className="mt-6 h-[36rem] animate-pulse rounded-3xl bg-line" />
-    );
-  }
-  if (!costume || !size) return <Message title="Зараз немає жодного повного комплекту" />;
-
-  /** Той самий костюм для іншого віку, а якщо його немає, то перший із доступних. */
-  const setAudience = (next: Audience) => {
-    const others = everything.filter((item) => item.audience === next);
-    const other = others.find((item) => item.id === costume.pairId) ?? others[0];
-    if (other) update({ costume: String(other.id), size: '', parts: '' });
-  };
-
-  const { data } = composed;
-  const problems = data?.problems ?? [];
-  // Колір, якого гість не вибирав, підбирає сервер.
-  const colorOf = (componentId: number) =>
-    (
-      choices.find((choice) => choice.componentId === componentId) ??
-      data?.look?.choices.find(
-        (choice) =>
-          choice.componentId === componentId && data.parts.some((part) => part.componentId === componentId && part.isRequired),
-      )
-    )?.color;
-  const colors = new Map(
-    data?.parts.flatMap(({ componentId, name }) => {
-      const color = colorOf(componentId);
-      return color ? [[name, color] as const] : [];
-    }),
-  );
-
-  const book = () => {
-    if (status !== 'signed-in') navigate(`/login?next=${encodeURIComponent(location.pathname + location.search)}`);
-    else if (data?.look) hold.mutate({ costumeId: costume.id, from, to, items: data.look.items.map((item) => item.id) });
-  };
-
-  const model = modelOf(costume.imageUrl);
-  const picture = costume.imageUrl && (
-    <div className={`relative aspect-5/6 max-h-[70svh] w-full overflow-hidden rounded-3xl ${model ? 'bg-ground' : 'stage'}`}>
-      <img
-        src={pictureOf(costume.imageUrl)}
-        alt={costume.title}
-        className="absolute left-1/2 h-full max-w-none -translate-x-1/2"
-      />
-    </div>
-  );
 
   return (
     <div className="mt-6">
       <h1 className="text-5xl sm:text-6xl">Конструктор образів</h1>
       <p className="mt-3 mb-8 max-w-2xl text-lg text-muted">
-        Візьміть костюм за основу й зберіть його по-своєму. Ми одразу скажемо, що пасує, що вільне і скільки це коштує.
+        Складіть образ, якого немає в каталозі: камзол пірата, корона королеви й плащ доміно. Кожна річ має свою ціну, а ми
+        перевіримо, щоб усі були вільні разом.
       </p>
-      <div className="grid items-start gap-8 lg:grid-cols-2 lg:gap-14">
-        <div className="lg:sticky lg:top-[calc(var(--header)+1rem)]">
-          {model ? (
-            <Suspense fallback={picture}>
-              <CostumeModel key={costume.id} source={model} audience={audience} colors={colors}>
-                {picture}
-              </CostumeModel>
+      <AudienceChoice legend="Для кого образ" value={audience} onChange={mix.setAudience} />
+      {!audience ? (
+        <p className="mt-4 text-muted">Дитячі й дорослі речі мають різні розміри, тому починаємо з цього.</p>
+      ) : wardrobe.isError ? (
+        <Message title="Гардероб не завантажився" action={<Button onClick={() => wardrobe.refetch()}>Спробувати ще раз</Button>}>
+          {wardrobe.error.message}
+        </Message>
+      ) : !wardrobe.data ? (
+        <div role="status" aria-label="Завантажуємо гардероб" className="mt-8 h-[36rem] animate-pulse rounded-3xl bg-line" />
+      ) : (
+        <div className="mt-8 grid items-start gap-8 lg:grid-cols-2 lg:gap-14">
+          <div className="min-w-0 lg:sticky lg:top-[calc(var(--header)+1rem)]">
+            <Suspense fallback={<div className={`rounded-3xl bg-ground ${modelClass}`} />}>
+              <MixModel
+                audience={audience}
+                parts={chosen.map(({ part, item }) => ({ slug: item.slug, name: item.name, color: part.color }))}
+                className={modelClass}
+              />
             </Suspense>
-          ) : (
-            picture
-          )}
-          {!model && <p className="mt-3 text-sm text-muted">На малюнку базовий вигляд. Вибрані кольори перелічено поруч.</p>}
-        </div>
-
-        <div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <AudienceChoice value={audience} onChange={setAudience} className="sm:col-span-2" />
-            <label className="sm:col-span-2">
-              <span className={labelClass}>Основа</span>
-              <select
-                className={inputClass}
-                value={costume.id}
-                onChange={(event) => update({ costume: event.target.value, parts: '' })}
-              >
-                {costumes.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.title}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <fieldset className="sm:col-span-2">
-              <legend className={labelClass}>Розмір</legend>
-              <SizeChips sizes={costume.sizes} value={size} onPick={(item) => update({ size: item })} />
-            </fieldset>
           </div>
-
-          <div className="mt-7">
-            {data?.parts.map((part) => (
-              <PartPicker
-                key={part.componentId}
-                part={part}
-                value={colorOf(part.componentId)}
-                onChange={(color) =>
-                  setChoices([
-                    ...choices.filter((choice) => choice.componentId !== part.componentId),
-                    ...(color ? [{ componentId: part.componentId, color }] : []),
-                  ])
-                }
-              />
-            ))}
-          </div>
-
-          <fieldset className="mb-7 border-t border-line pt-5">
-            <legend className="float-left w-full font-semibold">Дати</legend>
-            <div className="clear-both">
-              <AvailabilityPanel
-                key={costume.id}
-                costumeId={costume.id}
-                size={size}
-                choices={choices}
-                from={from}
-                to={to}
-                onDates={(start, end) => update({ from: start, to: end })}
-                onVariant={(variant) => update({ size: variant.size, parts: encodeChoices(variant.choices) })}
-              />
-            </div>
-          </fieldset>
-
-          <section aria-live="polite" className="panel p-5 empty:hidden sm:p-7">
-            {composed.isError && <p className="text-accent">{composed.error.message}</p>}
-            {/* Коли дати вибрано, причини й варіанти показує календар. */}
-            {problems.length > 0 && !(from && to) && (
-              <div className="mb-5 rounded-2xl bg-accent/15 p-4">
-                <p className="font-semibold">Цей образ зібрати не вийде</p>
-                <ul className="mt-1">
-                  {problems.map((problem) => (
-                    <li key={problem}>{problem}</li>
-                  ))}
-                </ul>
-                {data?.look ? (
-                  <>
-                    <p className="mt-3">
-                      Найближчий варіант: {data.look.items.map((item) => `${item.name.toLowerCase()} (${item.color})`).join(', ')}
-                    </p>
-                    <Button className="mt-3" onClick={() => setChoices(data.look!.choices)}>
-                      Взяти цей варіант
-                    </Button>
-                  </>
-                ) : (
-                  <p className="mt-3">Іншого варіанта на ці дати немає. Спробуйте інший розмір.</p>
-                )}
-              </div>
+          <div className="min-w-0">
+            {missing > 0 && (
+              <p role="status" className="mb-6 rounded-2xl bg-accent/15 p-4">
+                {plural(missing, 'річ', 'речі', 'речей')} з цього образу зараз немає в прокаті. Виберіть щось замість.
+              </p>
             )}
-            {data?.look && problems.length === 0 && (
+            <Start mix={mix} />
+            <WardrobePicker wardrobe={wardrobe.data} chosen={chosen} onTake={mix.take} onDrop={mix.drop} />
+            {chosen.length > 0 && (
               <>
-                <PriceSummary price={data.look.price} />
-                {from && to ? (
-                  <Button
-                    className="mt-5 w-full"
-                    disabled={hold.isPending || composed.isPlaceholderData || !request}
-                    onClick={book}
-                  >
-                    {hold.isPending
-                      ? 'Резервуємо…'
-                      : status === 'signed-in'
-                        ? `Зарезервувати на ${plural(holdMinutes, 'хвилину', 'хвилини', 'хвилин')}`
-                        : 'Увійти й забронювати'}
-                  </Button>
-                ) : (
-                  <p className="mt-4 text-muted">
-                    Це ціна за одну добу. Вкажіть дати, щоб перевірити, чи все вільне, і забронювати.
-                  </p>
-                )}
-                {hold.isError && (
-                  <p role="alert" className="mt-3 text-accent">
-                    {hold.error.message}
-                  </p>
-                )}
-                <SaveLook
-                  key={location.search}
-                  title={costume.title}
-                  look={{ costumeId: costume.id, size, choices: data.look.choices }}
-                />
+                {/* Поки гість гортає гардероб, ціна образу й шлях до броні завжди під рукою. */}
+                <a
+                  href="#look"
+                  className="sticky bottom-3 z-10 mt-5 flex min-h-12 items-center justify-between gap-4 rounded-2xl border border-gold bg-surface px-5 py-2 font-semibold shadow-2xl"
+                >
+                  <span>
+                    {plural(chosen.length, 'річ', 'речі', 'речей')},{' '}
+                    {formatPrice(chosen.reduce((sum, { dailyPrice }) => sum + dailyPrice, 0))} за добу
+                  </span>
+                  <span className="shrink-0 text-accent">До образу й дат</span>
+                </a>
+                <Order mix={mix} />
               </>
             )}
-          </section>
+          </div>
         </div>
-      </div>
+      )}
     </div>
+  );
+}
+
+/** Порожній манекен або речі готового костюма, які потім можна міняти. */
+function Start({ mix: { wardrobe, chosen, setParts, startFrom } }: { mix: Mix }) {
+  return (
+    <div className="mb-8 flex flex-wrap items-end gap-3">
+      <label className="min-w-0 flex-1 basis-64">
+        <span className="mb-1.5 block text-sm font-semibold">Почати з готового костюма</span>
+        <select className={inputClass} value="" onChange={(event) => startFrom(Number(event.target.value))}>
+          <option value="">Виберіть костюм</option>
+          {costumesOf(wardrobe.data ?? []).map(({ id, title }) => (
+            <option key={id} value={id}>
+              {title}
+            </option>
+          ))}
+        </select>
+      </label>
+      {chosen.length > 0 && (
+        <Button variant="secondary" onClick={() => setParts([], { name: '' })}>
+          Зняти все
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/** Вибрані речі, спільний календар, ціна кожної речі й бронь. */
+function Order({ mix }: { mix: Mix }) {
+  const { chosen, parts, from, to, isReady } = mix;
+  const { status } = useSession();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const rules = useRules();
+  const hold = useHold();
+  const [isBooking, setIsBooking] = useState(false);
+  const hasPeriod = Boolean(from && to) && rentalPeriodIssues(from, to, kyivDate(), rules).length === 0;
+  const query = useQuery({ ...mixCheckOptions({ parts, ...(hasPeriod && { from, to }) }), enabled: isReady });
+  // Поки рахується нове, старі ціни показуємо лише для того самого набору речей.
+  const isSame =
+    query.data?.parts.map(({ componentId }) => componentId).join() === parts.map(({ componentId }) => componentId).join();
+  const check = isSame ? query.data : undefined;
+  const title =
+    mix.name ||
+    chosen
+      .slice(0, 3)
+      .map(({ item }) => item.name)
+      .join(', ')
+      .slice(0, 60);
+
+  const change = (action: () => void) => {
+    hold.reset();
+    setIsBooking(false);
+    action();
+  };
+  const setParts = (next: MixPart[]) => change(() => mix.setParts(next));
+  const book = () => {
+    if (status !== 'signed-in') {
+      navigate(`/login?next=${encodeURIComponent(location.pathname + location.search)}`);
+    } else if (check?.items) {
+      setIsBooking(true);
+      hold.mutate({ lookName: title, from, to, items: check.items.map(({ id }) => id) });
+    }
+  };
+
+  return (
+    <section id="look" className="mt-10 panel p-5 sm:p-7">
+      <h2 className="text-3xl">Ваш образ</h2>
+      <div className="mt-4">
+        <MixItems
+          chosen={chosen}
+          check={hasPeriod ? check : undefined}
+          onChange={(part) => change(() => mix.change(part))}
+          onDrop={(componentId) => change(() => mix.drop(componentId))}
+        />
+      </div>
+      {check && check.clashes.length > 0 && (
+        <div role="alert" className="mt-5 rounded-2xl bg-accent/15 p-4">
+          <p className="font-semibold">Ці речі разом не вдягнути</p>
+          <ul className="mt-1">
+            {check.clashes.map((clash) => (
+              <li key={clash}>{clash}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {check && check.tips.length > 0 && (
+        <div className="mt-5 rounded-2xl bg-line p-4">
+          <p className="font-semibold">Порада стиліста, бронювати вона не заважає</p>
+          <ul className="mt-1">
+            {check.tips.map((tip) => (
+              <li key={tip}>{tip}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <fieldset className="mt-7 min-w-0">
+        <legend className="mb-1 font-semibold">Дати, коли всі речі вільні разом</legend>
+        <PeriodPanel
+          from={from}
+          to={to}
+          onDates={(start, end) => change(() => mix.update({ from: start, to: end }))}
+          calendarOf={(range) => mixCalendarOptions({ parts, ...range })}
+          checkOf={(period) => mixCheckOptions({ parts, ...period })}
+        >
+          {(result, onMove) => (
+            <PeriodResult
+              result={result}
+              period={{ from, to }}
+              onMove={onMove}
+              onVariant={(variant) => setParts(variant.parts)}
+            />
+          )}
+        </PeriodPanel>
+      </fieldset>
+
+      <div aria-live="polite" className="mt-7">
+        {query.isError && <p className="text-accent">{query.error.message}</p>}
+        {check && (!hasPeriod || check.items) && check.clashes.length === 0 && (
+          <>
+            <PriceSummary price={check.price} items={check.parts} />
+            {hasPeriod ? (
+              <>
+                <Button className="mt-5 w-full" disabled={hold.isPending || query.isPlaceholderData} onClick={book}>
+                  {hold.isPending
+                    ? 'Резервуємо…'
+                    : status === 'signed-in'
+                      ? `Зарезервувати на ${plural(rules.holdMinutes, 'хвилину', 'хвилини', 'хвилин')}`
+                      : 'Увійти й забронювати'}
+                </Button>
+                <p className="mt-3 text-center text-sm text-muted">Оплата й видача в прокаті: {PICKUP_ADDRESS}.</p>
+              </>
+            ) : (
+              <p className="mt-4 text-muted">Це ціна за одну добу. Виберіть дати, щоб забронювати.</p>
+            )}
+          </>
+        )}
+        {isBooking && hold.isError && (
+          <p role="alert" className="mt-3 text-accent">
+            {hold.error.message}
+          </p>
+        )}
+      </div>
+      {check && check.clashes.length === 0 && <SaveLook key={JSON.stringify(parts)} title={title} look={{ parts }} />}
+      <p className="mt-6 text-muted">
+        Щоб змінити лише колір готового костюма, відкрийте{' '}
+        <Link to="/catalog" className="font-semibold text-ink underline">
+          його сторінку в каталозі
+        </Link>
+        .
+      </p>
+    </section>
   );
 }

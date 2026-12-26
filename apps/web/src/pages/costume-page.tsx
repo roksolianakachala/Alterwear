@@ -4,9 +4,10 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { FavoriteButton } from '@/entities/costume/favorite-button';
 import { costumeOptions } from '@/entities/costume/queries';
 import { RatingLine } from '@/entities/costume/rating';
-import { decodeChoices, encodeChoices } from '@/entities/look/looks';
+import { decodeChoices, encodeChoices, mixLink } from '@/entities/look/looks';
 import { BookingForm } from '@/features/booking/booking-form';
 import { useCostumeLook } from '@/features/booking/use-costume-look';
+import { SaveLook } from '@/features/look-builder/save-look';
 import { CostumeReviews } from '@/features/reviews/costume-reviews';
 import { SmartFit } from '@/features/smart-fit/smart-fit';
 import { ApiError } from '@/shared/api/http';
@@ -77,6 +78,8 @@ export function CostumePage() {
     void navigate(`/costumes/${id}?${search}`, { replace: true, preventScrollReset: true });
   };
 
+  const { size, from, to } = look;
+  const choices = look.request ? look.composed.data?.look?.choices : undefined;
   const colors = new Map(
     costume.components.flatMap(({ id, name, required }) => {
       const color = look.colorOf(id) ?? (required ? '' : undefined);
@@ -131,6 +134,26 @@ export function CostumePage() {
           </dl>
 
           <BookingForm key={costume.id} costume={costume} audience={audience} onAudience={chooseAudience} look={look} />
+
+          {size && choices && (
+            <section className="mt-8 border-t border-line pt-6">
+              <h2 className="text-3xl">Додати речі з інших костюмів</h2>
+              <p className="mt-2 max-w-prose text-muted">
+                Візьміть цей комплект за основу й додайте чужий плащ, корону чи посох. Там кожна річ має свою ціну й заставу.
+              </p>
+              <Link
+                to={mixLink(
+                  costume.audience,
+                  choices.map((choice) => ({ ...choice, size })),
+                  { ...(from && { from }), ...(to && { to }) },
+                )}
+                className={`mt-4 ${buttonClass('secondary')}`}
+              >
+                Відкрити в конструкторі
+              </Link>
+              <SaveLook key={JSON.stringify(choices)} title={costume.title} look={{ costumeId: costume.id, size, choices }} />
+            </section>
+          )}
 
           {audience && (
             <SmartFit

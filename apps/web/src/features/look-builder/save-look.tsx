@@ -8,7 +8,10 @@ import { api } from '@/shared/api/http';
 import { Button } from '@/shared/ui/button';
 import { inputClass } from '@/shared/ui/field';
 
-export function SaveLook({ look, title }: { look: Omit<SavedLookRequest, 'name'>; title: string }) {
+/** Без назви: її вводять тут. */
+type Unnamed<T> = T extends unknown ? Omit<T, 'name'> : never;
+
+export function SaveLook({ look, title }: { look: Unnamed<SavedLookRequest>; title: string }) {
   const { status, userId } = useSession();
   const { pathname, search } = useLocation();
   const queryClient = useQueryClient();

@@ -8,7 +8,7 @@ import {
   type PeriodCheck,
   type Size,
 } from '@alterwear/shared';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, type UseQueryOptions } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { AvailabilityCalendar, lastDayOf, monthOf } from '@/entities/booking/availability-calendar';
@@ -33,7 +33,30 @@ const partColors = { free: 'text-good', alternative: 'text-warn', busy: 'text-ba
 const actionClass = 'min-h-11 rounded-lg border border-line px-4 py-2 text-left font-semibold transition hover:border-ink';
 
 /** Календар доступності комплекту, стан кожної деталі та поради, якщо вибраний період зайнятий. */
-export function AvailabilityPanel({ costumeId, size, choices, from, to, onDates, onVariant }: Props) {
+export const AvailabilityPanel = ({ costumeId, size, choices, from, to, onDates, onVariant }: Props) => (
+  <PeriodPanel
+    from={from}
+    to={to}
+    onDates={onDates}
+    calendarOf={(range) => availabilityOptions(costumeId, { size, choices, ...range })}
+    checkOf={(period) => periodCheckOptions({ costumeId, size, choices, ...period })}
+  >
+    {(result, onMove) => <PeriodResult size={size} result={result} period={{ from, to }} onMove={onMove} onVariant={onVariant} />}
+  </PeriodPanel>
+);
+
+type Range = { from: string; to: string; start?: string };
+// Ключі запитів різні, а панелі потрібні лише дані.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Query<T> = UseQueryOptions<T, Error, T, any>;
+type PanelProps<Result> = Pick<Props, 'from' | 'to' | 'onDates'> & {
+  calendarOf: (range: Range) => Query<Availability>;
+  checkOf: (period: { from: string; to: string }) => Query<Result>;
+  children: (result: Result, onMove: (day: string) => void) => ReactNode;
+};
+
+/** Календар, у якому вибирають день видачі й день повернення, а під ним стан вибраного періоду. */
+export function PeriodPanel<Result>({ from, to, onDates, calendarOf, checkOf, children }: PanelProps<Result>) {
   const rules = useRules();
   const today = kyivDate();
   const [month, setMonth] = useState(() => monthOf(from > today ? from : today));
@@ -42,9 +65,9 @@ export function AvailabilityPanel({ costumeId, size, choices, from, to, onDates,
   const start = hasPeriod && from === to && from >= today ? from : undefined;
 
   const issue = hasPeriod ? rentalPeriodIssues(from, to, today, rules)[0]?.message : undefined;
-  const calendar = useQuery(availabilityOptions(costumeId, { size, choices, from: month, to: lastDayOf(month), start }));
+  const calendar = useQuery(calendarOf({ from: month, to: lastDayOf(month), start }));
   const check = useQuery({
-    ...periodCheckOptions({ costumeId, size, from, to, choices }),
+    ...checkOf({ from, to }),
     enabled: hasPeriod && !issue,
   });
   const result = hasPeriod && !issue ? check.data : undefined;
@@ -96,9 +119,7 @@ export function AvailabilityPanel({ costumeId, size, choices, from, to, onDates,
         ) : check.isError && hasPeriod ? (
           <p className="text-accent">{check.error.message}</p>
         ) : result ? (
-          <div className={check.isPlaceholderData ? 'opacity-60' : ''}>
-            <PeriodResult size={size} result={result} period={{ from, to }} onMove={moveTo} onVariant={onVariant} />
-          </div>
+          <div className={check.isPlaceholderData ? 'opacity-60' : ''}>{children(result, moveTo)}</div>
         ) : hasPeriod ? (
           <p className="text-muted">Перевіряємо кожну річ…</p>
         ) : (
@@ -140,23 +161,33 @@ const titles = {
   alternative: 'Вільно, але з іншою комплектацією',
   busy: 'На ці дати комплект зайнятий',
 };
-
-type ResultProps = {
-  size: Size;
-  result: PeriodCheck;
-  period: { from: string; to: string };
-  onMove: (day: string) => void;
-  onVariant: (variant: Variant) => void;
+const ownTitles = {
+  free: 'Усі речі вільні разом',
+  alternative: 'Разом усі речі на ці дати не взяти',
+  busy: 'Разом усі речі на ці дати не взяти',
 };
 
-function PeriodResult({ size, result, period, onMove, onVariant }: ResultProps) {
+/** Річ, стан якої видно під календарем. */
+type CheckedPart = Pick<PeriodCheck['parts'][number], 'componentId' | 'name' | 'status' | 'note'>;
+type AnyVariant = { changes: string[]; price: { total: number }; size?: Size };
+type ResultProps<V> = {
+  /** Порожньо у власному образі: там розмір має кожна річ. */
+  size?: Size;
+  result: Pick<PeriodCheck, 'status' | 'nearest'> &
+    Partial<Pick<PeriodCheck, 'reasons' | 'costumes'>> & { parts: CheckedPart[]; variants: V[] };
+  period: { from: string; to: string };
+  onMove: (day: string) => void;
+  onVariant: (variant: V) => void;
+};
+
+export function PeriodResult<V extends AnyVariant>({ size, result, period, onMove, onVariant }: ResultProps<V>) {
   const pictureOf = usePictureOf();
-  const { status, parts, reasons, nearest, variants, costumes } = result;
+  const { status, parts, reasons = [], nearest, variants, costumes = [] } = result;
   const length = rentalDays(period.from, period.to);
   const isExplained = parts.some((part) => part.status === status);
   return (
     <>
-      <p className={`text-lg font-semibold ${partColors[status]}`}>{titles[status]}</p>
+      <p className={`text-lg font-semibold ${partColors[status]}`}>{(size ? titles : ownTitles)[status]}</p>
       <ul className="mt-1 divide-y divide-line">
         {parts.map((part) => (
           <li key={part.componentId} className="flex flex-wrap justify-between gap-x-4 py-2">
@@ -169,10 +200,10 @@ function PeriodResult({ size, result, period, onMove, onVariant }: ResultProps) 
       {!isExplained && reasons.map((reason) => <p key={reason}>{reason}</p>)}
 
       {variants.length > 0 && (
-        <Advice title="Інші комплекти на ці дати">
+        <Advice title={size ? 'Інші комплекти на ці дати' : 'Що взяти замість зайнятого'}>
           {variants.map((variant) => (
             <button
-              key={`${variant.size}-${variant.changes.join()}`}
+              key={`${variant.size ?? ''}-${variant.changes.join()}`}
               type="button"
               className={`${actionClass} w-full`}
               onClick={() => onVariant(variant)}
@@ -197,7 +228,7 @@ function PeriodResult({ size, result, period, onMove, onVariant }: ResultProps) 
           {costumes.map((costume) => (
             <Link
               key={costume.id}
-              to={`/costumes/${costume.id}?${new URLSearchParams({ size, ...period })}`}
+              to={`/costumes/${costume.id}?${new URLSearchParams({ ...(size && { size }), ...period })}`}
               className={`${actionClass} flex w-full items-center gap-3`}
             >
               {costume.imageUrl && (
