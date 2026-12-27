@@ -1,6 +1,7 @@
 import { applyMigrations } from './apply-migrations.js';
 import { createDatabase } from './client.js';
 import { databaseUrl } from './env.js';
+import { keepServerAwake } from './keep-awake.js';
 import * as t from './schema.js';
 import { seedChildren, seedDatabase, seedFamilies, seedSeasonal } from './seed-database.js';
 
@@ -17,6 +18,9 @@ try {
       await seedSeasonal(tx);
       await seedFamilies(tx);
     });
+  // Цю адресу Render задає сам, тож деінде розклад не вмикається.
+  const serverUrl = process.env.RENDER_EXTERNAL_URL;
+  if (serverUrl && (await keepServerAwake(db, serverUrl))) console.log('Розклад, що будить сервер, увімкнено');
   console.log(isEmpty ? 'Базу створено й наповнено' : 'Базу оновлено');
 } finally {
   await pool.end();

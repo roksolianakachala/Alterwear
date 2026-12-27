@@ -77,6 +77,7 @@ pnpm db:admin name@example.com
 - **Сервер:** Render, налаштування в `render.yaml`. Перед запуском сервер сам оновлює таблиці, а порожню базу наповнює каталогом.
 - **Сайт:** Vercel, налаштування в `vercel.json`.
 - **База та вхід:** Supabase, підключення через Session pooler.
+- **Щоб сервер не засинав:** база кожні 10 хвилин звертається до `/health/ready` за розкладом `alterwear-keep-awake` (pg_cron і pg_net). Його вмикає сам сервер під час запуску на Render. Вимкнути можна в SQL Editor: `select cron.unschedule('alterwear-keep-awake');`, а щоб він не повернувся, приберіть виклик `keepServerAwake` з `prepare-cloud.ts`.
 
 | Де | Змінна | Значення |
 | --- | --- | --- |
