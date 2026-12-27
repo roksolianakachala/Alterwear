@@ -1,0 +1,15 @@
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+*.log
+
+# Секрети: у git потрапляють лише .env.example
+.env
+.env.*
+!.env.example
+
+# Дані локальної бази
+.local-db*/
+
+.DS_Store

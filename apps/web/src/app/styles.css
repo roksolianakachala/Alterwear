@@ -1,0 +1,834 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/lora/wght-italic.css';
+@import '@fontsource/great-vibes';
+
+@theme {
+  --font-sans: 'Lora Variable', Georgia, serif;
+  --font-display: 'Great Vibes', 'Segoe Script', cursive;
+
+  /* Темна тема. Світла й темні острівці на ній описані нижче. */
+  --color-ink: #f6efe6;
+  --color-muted: #b3a5a0;
+  --color-line: #43302f;
+  --color-ground: #0d0909;
+  --color-surface: #1b1212;
+  --color-accent: #ff9440;
+  --color-accent-light: #ffb072;
+  /* Тонкі облямівки. */
+  --color-gold: #a97a37;
+  /* Оксамит завіси. Однаковий удень і ввечері, текст на ньому завжди кремовий. */
+  --color-velvet: #7b1528;
+  --color-cream: #fbefe2;
+  /* Стан: гаразд, увага, проблема. */
+  --color-good: #4bd8a4;
+  --color-warn: #f6e08a;
+  --color-bad: #ffb0a8;
+
+  --animate-reveal: reveal 1.4s ease-out;
+  @keyframes reveal {
+    from {
+      opacity: 0;
+    }
+  }
+
+  --radius-xl: 0.7rem;
+  --radius-2xl: 0.9rem;
+  --radius-3xl: 1.25rem;
+}
+
+/* Текст і костюм поруч: ноутбук, планшет або телефон, повернутий боком. */
+@custom-variant wide (@media (min-aspect-ratio: 1/1) and (min-width: 40rem));
+
+@layer base {
+  :root {
+    --header: 4.75rem;
+  }
+  /* Тему можна задати й частині сторінки: 3D-сцена завжди темна. */
+  [data-theme='dark'] {
+    --glow: #ff944024;
+    --shade: #0000;
+    color-scheme: dark;
+    color: var(--color-ink);
+    --color-ink: #f6efe6;
+    --color-muted: #b3a5a0;
+    --color-line: #43302f;
+    --color-ground: #0d0909;
+    --color-surface: #1b1212;
+    --color-accent: #ff9440;
+    --color-accent-light: #ffb072;
+    --color-gold: #a97a37;
+    --color-good: #4bd8a4;
+    --color-warn: #f6e08a;
+    --color-bad: #ffb0a8;
+  }
+  [data-theme='light'] {
+    --glow: #fff;
+    --shade: #7b152812;
+    color-scheme: light;
+    color: var(--color-ink);
+    --color-ink: #2c161a;
+    --color-muted: #705a5c;
+    --color-line: #e2cfcd;
+    --color-ground: #f7efed;
+    --color-surface: #fffbfa;
+    --color-accent: #96203a;
+    --color-accent-light: #7b1528;
+    --color-gold: #b07c2c;
+    --color-good: #0b6b4a;
+    --color-warn: #7a5200;
+    --color-bad: #a3241c;
+  }
+  /* На великих моніторах увесь інтерфейс трохи більший. */
+  @media (min-width: 110rem) {
+    :root {
+      font-size: 112.5%;
+    }
+  }
+  @media (min-width: 150rem) {
+    :root {
+      font-size: 137.5%;
+    }
+  }
+  body {
+    @apply bg-ground font-sans text-ink italic antialiased print:bg-white print:bg-none;
+    /* Удень світло падає з вікна гримерки, увечері зверху світить софіт. */
+    background-image: radial-gradient(70rem 34rem at 50% -10rem, var(--glow), transparent);
+    background-repeat: no-repeat;
+    font-synthesis: none;
+  }
+  .font-display {
+    @apply not-italic;
+  }
+  h1,
+  h2 {
+    @apply font-display not-italic leading-[1.1] font-normal text-balance;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-accent;
+  }
+  html {
+    /* Шапка лишається вгорі, тому прокручуємо з запасом. */
+    scroll-padding-top: var(--header);
+    scrollbar-color: var(--color-gold) var(--color-ground);
+  }
+  button:not(:disabled) {
+    @apply cursor-pointer;
+  }
+}
+
+/* Слово пишеться зліва направо, наче пером. Довші слова пишуться довше. */
+@property --pen {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 120%;
+}
+@utility pen {
+  display: inline-block;
+  /* Маска обрізає по рамці, тому лишаємо місце для розчерків. */
+  padding: 0.3em 0.35em;
+  margin: -0.3em -0.35em;
+  mask-image: linear-gradient(100deg, #000 calc(var(--pen) - 12%), transparent var(--pen));
+  @media (prefers-reduced-motion: no-preference) {
+    animation: write var(--pen-time) var(--pen-delay) cubic-bezier(0.4, 0.1, 0.6, 0.9) backwards;
+  }
+}
+@keyframes write {
+  from {
+    --pen: 0%;
+  }
+}
+
+/* На телефоні край рядка вкладок тане: видно, що далі є ще. */
+@utility tabs-fade {
+  @media (width < 40rem) {
+    padding-inline: 1.5rem;
+    mask-image: linear-gradient(90deg, transparent, #000 2rem calc(100% - 2rem), transparent);
+  }
+}
+
+/* Тло під костюмом: темна сцена з плямою світла за ним, а вдень світла стіна гримерки. */
+@utility stage {
+  background: radial-gradient(ellipse 62% 48% at 50% 52%, #6b4a33, #2c211b 62%, #1a1614);
+  color: var(--color-ink);
+  [data-theme='light'] & {
+    background: radial-gradient(ellipse 62% 48% at 50% 52%, #fffaf6, #f0dcd6 70%, #e7cbc4);
+  }
+}
+
+/* Де курсор над елементом. Значення ставить useSpotlight. */
+@property --x {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: -640px;
+}
+@property --y {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: -640px;
+}
+@property --fill {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 0%;
+}
+
+/* Панель: за курсором рухається світло, найяскравіше на рамці. За мотивами Magic Card з Magic UI (MIT). */
+@utility panel {
+  position: relative;
+  isolation: isolate;
+  border: 1px solid transparent;
+  border-radius: var(--radius-3xl);
+  background:
+    linear-gradient(var(--color-surface) 0 0) padding-box,
+    radial-gradient(16rem circle at var(--x) var(--y), var(--color-accent), var(--color-line) 100%) border-box;
+  box-shadow: 0 1.25rem 2.5rem -1.5rem var(--shade);
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: radial-gradient(22rem circle at var(--x) var(--y), --alpha(var(--color-accent) / 9%), transparent);
+    pointer-events: none;
+  }
+  /* Кабінет прокату спокійніший: лише рамка. */
+  [data-calm] &::before {
+    display: none;
+  }
+}
+
+/* Кнопка-квиток: з боків вирізи, як на театральному квитку. */
+@utility ticket {
+  --cut: 0.42rem;
+  position: relative;
+  isolation: isolate;
+  border-radius: 0.7rem;
+  transition:
+    color 0.3s,
+    translate 0.2s,
+    opacity 0.2s;
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    clip-path: polygon(
+      -2px -2px,
+      calc(100% + 2px) -2px,
+      calc(100% + 2px) calc(50% - var(--cut)),
+      100% calc(50% - var(--cut)),
+      calc(100% - var(--cut) * 0.259) calc(50% - var(--cut) * 0.966),
+      calc(100% - var(--cut) * 0.5) calc(50% - var(--cut) * 0.866),
+      calc(100% - var(--cut) * 0.707) calc(50% - var(--cut) * 0.707),
+      calc(100% - var(--cut) * 0.866) calc(50% - var(--cut) * 0.5),
+      calc(100% - var(--cut) * 0.966) calc(50% - var(--cut) * 0.259),
+      calc(100% - var(--cut)) 50%,
+      calc(100% - var(--cut) * 0.966) calc(50% + var(--cut) * 0.259),
+      calc(100% - var(--cut) * 0.866) calc(50% + var(--cut) * 0.5),
+      calc(100% - var(--cut) * 0.707) calc(50% + var(--cut) * 0.707),
+      calc(100% - var(--cut) * 0.5) calc(50% + var(--cut) * 0.866),
+      calc(100% - var(--cut) * 0.259) calc(50% + var(--cut) * 0.966),
+      100% calc(50% + var(--cut)),
+      calc(100% + 2px) calc(50% + var(--cut)),
+      calc(100% + 2px) calc(100% + 2px),
+      -2px calc(100% + 2px),
+      -2px calc(50% + var(--cut)),
+      0% calc(50% + var(--cut)),
+      calc(var(--cut) * 0.259) calc(50% + var(--cut) * 0.966),
+      calc(var(--cut) * 0.5) calc(50% + var(--cut) * 0.866),
+      calc(var(--cut) * 0.707) calc(50% + var(--cut) * 0.707),
+      calc(var(--cut) * 0.866) calc(50% + var(--cut) * 0.5),
+      calc(var(--cut) * 0.966) calc(50% + var(--cut) * 0.259),
+      var(--cut) 50%,
+      calc(var(--cut) * 0.966) calc(50% - var(--cut) * 0.259),
+      calc(var(--cut) * 0.866) calc(50% - var(--cut) * 0.5),
+      calc(var(--cut) * 0.707) calc(50% - var(--cut) * 0.707),
+      calc(var(--cut) * 0.5) calc(50% - var(--cut) * 0.866),
+      calc(var(--cut) * 0.259) calc(50% - var(--cut) * 0.966),
+      0% calc(50% - var(--cut)),
+      -2px calc(50% - var(--cut))
+    );
+  }
+  &:active:not(:disabled) {
+    translate: 0 1px;
+  }
+}
+/* Блік пробігає, коли наводять курсор. За мотивами Shimmer Button з Magic UI (MIT). */
+@utility ticket-primary {
+  color: var(--color-ground);
+  &::before {
+    background: linear-gradient(180deg, color-mix(in oklab, var(--color-accent), #fff 14%), var(--color-accent) 55%);
+    box-shadow: none;
+  }
+  &::after {
+    background: linear-gradient(105deg, transparent 40%, #ffffff8c 50%, transparent 60%) 130% 0 / 260% 100% no-repeat;
+  }
+  &:hover:not(:disabled)::after {
+    background-position: -60% 0;
+    transition: background-position 0.8s ease-out;
+  }
+}
+/* Оксамит заливає кнопку від місця, де торкнувся курсор. */
+@utility ticket-secondary {
+  &::after {
+    --fill: 0%;
+    --notch: #0000 var(--cut), var(--color-gold) calc(var(--cut) + 0.4px) calc(var(--cut) + 1px), #0000 calc(var(--cut) + 1.5px);
+    border: 1px solid var(--color-gold);
+    background:
+      radial-gradient(circle at 0 50%, var(--notch)) border-box,
+      radial-gradient(circle at 100% 50%, var(--notch)) border-box,
+      radial-gradient(circle at var(--x) var(--y), var(--color-velvet) var(--fill), var(--color-surface) calc(var(--fill) + 0.5%))
+        border-box;
+    transition: --fill 0.45s ease-out;
+  }
+  @media (hover: hover) {
+    &:hover:not(:disabled) {
+      color: var(--color-cream);
+      &::after {
+        --fill: 120%;
+      }
+    }
+  }
+}
+
+/* Палітра як відріз атласу: відтінки вбік, світлота вниз, поверх ледь видно складки. */
+@utility palette {
+  background:
+    repeating-linear-gradient(90deg, #0000 0 0.9rem, #0000001a 1.5rem, #ffffff24 1.9rem, #0000 2.5rem),
+    linear-gradient(#ffffffd6, #fff0 51.2%, #0000 51.2%, #000c),
+    linear-gradient(
+      90deg,
+      hsl(0 72% 50%),
+      hsl(60 72% 50%),
+      hsl(120 72% 50%),
+      hsl(180 72% 50%),
+      hsl(240 72% 50%),
+      hsl(300 72% 50%),
+      hsl(360 72% 50%)
+    );
+  box-shadow: inset 0 0.5rem 0.6rem -0.4rem #0006;
+}
+@utility palette-grey {
+  background: linear-gradient(90deg, #0000001a, #ffffff24 45%, #0000001a), linear-gradient(#ebebeb, #1a1a1a);
+  box-shadow: inset 0 0.5rem 0.6rem -0.4rem #0006;
+}
+
+/* Клаптик тканини з відблиском. Напис на темнішій смузі знизу, щоб читався на будь-якому кольорі. */
+@utility cloth {
+  border-radius: 0.8rem;
+  color: #fff;
+  text-shadow: 0 1px 3px #000a;
+  background:
+    linear-gradient(#0000 20%, #0009), linear-gradient(112deg, #0003, #ffffff45 28%, #0000 46%, #0003 66%, #ffffff2e 84%, #0002),
+    var(--cloth);
+  transition:
+    box-shadow 0.25s,
+    translate 0.25s;
+  &:hover {
+    translate: 0 -2px;
+    box-shadow: 0 0.6rem 1rem -0.6rem var(--shade);
+  }
+  &[aria-pressed='true'] {
+    box-shadow:
+      0 0 0 2px var(--color-surface),
+      0 0 0 4px var(--color-accent);
+  }
+}
+
+/* Повзунок: золотий шнур, а на ньому оксамитова намистина. */
+@utility rail {
+  display: block;
+  width: 100%;
+  height: 2.75rem;
+  appearance: none;
+  background: linear-gradient(90deg, var(--color-accent) var(--done), var(--color-line) var(--done)) center / 100% 4px no-repeat;
+  cursor: pointer;
+  &::-webkit-slider-thumb {
+    appearance: none;
+    width: 1.6rem;
+    height: 1.6rem;
+    border: 3px solid #e5b256;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #c23a55, var(--color-velvet) 60%);
+    box-shadow: 0 0.2rem 0.6rem #0006;
+  }
+  &::-moz-range-thumb {
+    width: 1.3rem;
+    height: 1.3rem;
+    border: 3px solid #e5b256;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #c23a55, var(--color-velvet) 60%);
+  }
+}
+
+/* Табличка з увігнутими кутами й золотою облямівкою, як на дверях театральної ложі. Спільна для полів і кнопок вибору. */
+@utility plaque {
+  --cut: 0.5rem;
+  --edge: var(--color-gold);
+  --face: var(--color-surface);
+  --bend: #0000 var(--cut), var(--edge) calc(var(--cut) + 0.4px) calc(var(--cut) + 1px), #0000 calc(var(--cut) + 1.5px);
+  border: 1px solid var(--edge);
+  background:
+    radial-gradient(circle at 0 0, var(--bend)) border-box,
+    radial-gradient(circle at 100% 0, var(--bend)) border-box,
+    radial-gradient(circle at 0 100%, var(--bend)) border-box,
+    radial-gradient(circle at 100% 100%, var(--bend)) border-box,
+    var(--glow-spot, linear-gradient(#0000 0 0)) border-box,
+    var(--face);
+  /*
+   * Увігнуті кути вирізає контур, а не маска: маску браузер округлює до цілих пікселів екрана, і після прокрутки
+   * за масштабу 125 % вона зрізала нижню лінію рамки. Контур виходить за край на 2px, тож рівних сторін не торкається.
+   */
+  clip-path: polygon(
+    -2px var(--cut),
+    0% var(--cut),
+    calc(var(--cut) * 0.259) calc(var(--cut) * 0.966),
+    calc(var(--cut) * 0.5) calc(var(--cut) * 0.866),
+    calc(var(--cut) * 0.707) calc(var(--cut) * 0.707),
+    calc(var(--cut) * 0.866) calc(var(--cut) * 0.5),
+    calc(var(--cut) * 0.966) calc(var(--cut) * 0.259),
+    var(--cut) 0%,
+    var(--cut) -2px,
+    calc(100% - var(--cut)) -2px,
+    calc(100% - var(--cut)) 0%,
+    calc(100% - var(--cut) * 0.966) calc(var(--cut) * 0.259),
+    calc(100% - var(--cut) * 0.866) calc(var(--cut) * 0.5),
+    calc(100% - var(--cut) * 0.707) calc(var(--cut) * 0.707),
+    calc(100% - var(--cut) * 0.5) calc(var(--cut) * 0.866),
+    calc(100% - var(--cut) * 0.259) calc(var(--cut) * 0.966),
+    100% var(--cut),
+    calc(100% + 2px) var(--cut),
+    calc(100% + 2px) calc(100% - var(--cut)),
+    100% calc(100% - var(--cut)),
+    calc(100% - var(--cut) * 0.259) calc(100% - var(--cut) * 0.966),
+    calc(100% - var(--cut) * 0.5) calc(100% - var(--cut) * 0.866),
+    calc(100% - var(--cut) * 0.707) calc(100% - var(--cut) * 0.707),
+    calc(100% - var(--cut) * 0.866) calc(100% - var(--cut) * 0.5),
+    calc(100% - var(--cut) * 0.966) calc(100% - var(--cut) * 0.259),
+    calc(100% - var(--cut)) 100%,
+    calc(100% - var(--cut)) calc(100% + 2px),
+    var(--cut) calc(100% + 2px),
+    var(--cut) 100%,
+    calc(var(--cut) * 0.966) calc(100% - var(--cut) * 0.259),
+    calc(var(--cut) * 0.866) calc(100% - var(--cut) * 0.5),
+    calc(var(--cut) * 0.707) calc(100% - var(--cut) * 0.707),
+    calc(var(--cut) * 0.5) calc(100% - var(--cut) * 0.866),
+    calc(var(--cut) * 0.259) calc(100% - var(--cut) * 0.966),
+    0% calc(100% - var(--cut)),
+    -2px calc(100% - var(--cut))
+  );
+  /* Контур зрізав би обводку ззовні, тому фокус показуємо всередині. */
+  &:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: -5px;
+  }
+  /* Кабінет прокату спокійніший. */
+  [data-calm] & {
+    --cut: 0.35rem;
+    --edge: color-mix(in oklab, var(--color-gold) 85%, var(--color-line));
+  }
+}
+
+/* Кнопка вибору: під курсором світить софіт, вибране вкрите оксамитом зі складками. */
+@utility chip {
+  @apply plaque;
+  font-weight: 600;
+  transition:
+    color 0.25s,
+    opacity 0.25s;
+  &:hover:not(:disabled) {
+    --glow-spot: radial-gradient(5rem circle at var(--x) var(--y), --alpha(var(--color-gold) / 45%), #0000);
+    --edge: var(--color-accent);
+  }
+  &[aria-pressed='true'] {
+    --edge: #e0ac55;
+    --face:
+      linear-gradient(#ffffff1f, #0000 45%, #0003),
+      repeating-linear-gradient(90deg, #5a0e1d 0, #8f1c34 0.75rem, #a32540 0.95rem, #7b1528 1.3rem, #5a0e1d 1.9rem);
+    color: var(--color-cream);
+  }
+  [data-calm] &[aria-pressed='true'] {
+    --edge: var(--color-velvet);
+    --face: linear-gradient(var(--color-velvet) 0 0);
+  }
+}
+
+/* Кругла кнопка поверх костюма: медальйон у золотій оправі. */
+@utility medal {
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--color-gold);
+  border-radius: 50%;
+  background: --alpha(var(--color-surface) / 82%);
+  box-shadow:
+    inset 0 0 0 2px var(--color-surface),
+    inset 0 0 0 2.5px --alpha(var(--color-gold) / 55%);
+  transition:
+    color 0.25s,
+    background-color 0.25s,
+    opacity 0.25s;
+  &:hover:not(:disabled) {
+    color: var(--color-accent);
+  }
+  &[aria-pressed='true'] {
+    background: var(--color-velvet);
+    color: #f3cf7e;
+    box-shadow:
+      inset 0 0 0 2px var(--color-velvet),
+      inset 0 0 0 2.5px #e0ac5599;
+  }
+}
+
+/* Відкрита сторінка в меню освітлена знизу, як рампою. */
+@utility lamp {
+  position: relative;
+  &::after {
+    content: '';
+    position: absolute;
+    inset: auto 22% 0;
+    height: 3px;
+    border-radius: 3px 3px 0 0;
+    background: var(--color-accent);
+    box-shadow:
+      0 0 0.7rem 1px --alpha(var(--color-accent) / 60%),
+      0 -0.5rem 1.3rem 0.25rem --alpha(var(--color-accent) / 28%);
+    opacity: 0;
+    scale: 0.3 1;
+    transition:
+      opacity 0.25s,
+      scale 0.25s;
+  }
+  &:hover::after {
+    opacity: 0.55;
+    scale: 1;
+  }
+  &[aria-current='page']::after {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+/* Шапка: угорі сторінки прозора, а над прокрученим вмістом напівпрозора, із золотим карнизом. */
+@utility cornice {
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background:
+      linear-gradient(90deg, #0000, #c98f3a 12% 88%, #0000) bottom / 100% 1px no-repeat,
+      --alpha(var(--color-ground) / 86%);
+    backdrop-filter: blur(10px);
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  &[data-scrolled]::before {
+    opacity: 1;
+  }
+}
+
+/* Складки оксамитової завіси. */
+@utility curtain {
+  background-color: #5a0e1d;
+  background-image:
+    linear-gradient(#0000 55%, #0007),
+    repeating-linear-gradient(90deg, #0000 0 1.1rem, #0004 1.9rem, #0000 2.6rem 4.3rem, #0003 4.8rem, #0000 5.2rem),
+    repeating-linear-gradient(90deg, #35060f 0, #8a1a30 1.3rem, #b02b45 1.7rem, #7b1528 2.3rem, #35060f 3.4rem);
+}
+@keyframes curtain {
+  from {
+    transform: scaleX(1);
+  }
+}
+/*
+ * Штора збоку від сторінки, підв'язана шнуром на 46% висоти. Угорі ледь заходить за край вмісту, але лежить позаду нього.
+ * На вузькому екрані порожніх полів немає: там штори маленькі, під шапкою (stage-curtains). Розміри шнура в em.
+ * Рухаємо тільки transform і opacity, це робить відеокарта, а не процесор.
+ */
+@utility drape {
+  position: fixed;
+  inset-block: 0;
+  z-index: -1;
+  width: calc(50% - 40rem + 1.25rem);
+  pointer-events: none;
+  --deep: #26040b;
+  --cloth: #7b1528;
+  --sheen: #b02b45;
+  [data-theme='light'] & {
+    --deep: #4a0b19;
+    --cloth: #8f1c33;
+    --sheen: #c4465f;
+  }
+  &[data-side='left'] {
+    left: 0;
+  }
+  &[data-side='right'] {
+    right: 0;
+    scale: -1 1;
+    --late: -2.3s;
+  }
+  & svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    & * {
+      animation: none !important;
+    }
+  }
+}
+/* Уся штора гойдається від карниза. Запас ліворуч, щоб край екрана не оголився. */
+@utility drape-cloth {
+  position: absolute;
+  inset: 0 0 0 -1rem;
+  transform-origin: top;
+  animation: drape-sway 6s var(--late, 0s) ease-in-out infinite alternate;
+}
+/* Нижче шнура тканина вільна й рухається більше. */
+@utility drape-skirt {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 46%;
+  animation: drape-skirt 4.7s var(--late, 0s) ease-in-out infinite alternate;
+}
+@utility drape-ripple {
+  opacity: 0;
+  animation: drape-ripple 5.3s var(--late, 0s) ease-in-out infinite alternate;
+}
+@utility drape-cord {
+  position: absolute;
+  top: calc(46% - 1.3em);
+  left: 0;
+  width: 47%;
+  height: 2.5em;
+  transform-origin: left;
+  animation: drape-cord 3.9s var(--late, 0s) ease-in-out infinite alternate;
+  & g path {
+    stroke-width: 0.44em;
+  }
+  & g .drape-strand-edge {
+    stroke-width: 0.56em;
+  }
+}
+@utility drape-tassel {
+  position: absolute;
+  top: 1.4em;
+  right: 0.15em;
+  width: 1.9em;
+  aspect-ratio: 40 / 144;
+  transform-origin: 50% 2%;
+  animation: drape-tassel 2.6s var(--late, 0s) ease-in-out infinite alternate;
+  & + & {
+    right: 1.15em;
+    aspect-ratio: 40 / 118;
+    animation-duration: 2.1s;
+    animation-delay: calc(var(--late, 0s) - 0.8s);
+  }
+}
+@utility drape-knot {
+  position: absolute;
+  top: 0.85em;
+  right: 0.75em;
+  width: 1.5em;
+  height: 1.15em;
+  border: 1px solid #5f3a0c;
+  border-radius: 45%;
+  background: repeating-linear-gradient(115deg, #fbe3a0 0 2px, #d9a344 3px 5px, #96631b 6px 7px);
+}
+/* Коротка драпіровка вгорі, на всю ширину. */
+@utility drape-valance {
+  height: 0.8rem;
+  pointer-events: none;
+  --deep: #26040b;
+  --cloth: #7b1528;
+  --sheen: #b02b45;
+  [data-theme='light'] & {
+    --deep: #4a0b19;
+    --cloth: #8f1c33;
+    --sheen: #c4465f;
+  }
+  background:
+    linear-gradient(#0005, #0000 60%),
+    repeating-linear-gradient(
+      90deg,
+      var(--deep),
+      var(--cloth) 0.5rem,
+      var(--sheen) 0.9rem,
+      var(--cloth) 1.3rem,
+      var(--deep) 1.7rem
+    );
+  mask: radial-gradient(0.95rem 0.8rem at 50% 0, #000 96%, #0000) 0 0 / 1.7rem 100% repeat-x;
+}
+@utility stage-curtains {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 4.5rem;
+  padding: 0.9rem 5.5rem 0;
+  text-align: center;
+  @media (min-width: 40rem) and (min-height: 30rem) {
+    height: 6rem;
+  }
+  @media (min-width: 86rem) {
+    display: none;
+  }
+  & .drape {
+    position: absolute;
+    inset-block: 0 auto;
+    z-index: 0;
+    width: 5rem;
+    height: 5.75rem;
+    font-size: 0.4rem;
+    @media (min-width: 40rem) and (min-height: 30rem) {
+      width: 9rem;
+      height: 7rem;
+      font-size: 0.55rem;
+    }
+  }
+}
+@keyframes drape-sway {
+  from {
+    transform: skewX(0.25deg) scaleX(0.985);
+  }
+  to {
+    transform: skewX(-0.5deg) scaleX(1.015);
+  }
+}
+@keyframes drape-skirt {
+  from {
+    transform: skewX(0.7deg) scaleX(0.97);
+  }
+  to {
+    transform: skewX(-1.6deg) scaleX(1.05);
+  }
+}
+@keyframes drape-ripple {
+  to {
+    opacity: 1;
+  }
+}
+@keyframes drape-cord {
+  from {
+    transform: rotate(-1.2deg);
+  }
+  to {
+    transform: rotate(2.2deg);
+  }
+}
+@keyframes drape-tassel {
+  from {
+    transform: rotate(11deg);
+  }
+  to {
+    transform: rotate(-9deg);
+  }
+}
+@utility curtain-half {
+  position: absolute;
+  inset-block: 0;
+  width: 51%;
+  box-shadow: 0 0 3rem #000c;
+  transform: scaleX(var(--gathered));
+  @media (prefers-reduced-motion: no-preference) {
+    animation: curtain 2.4s 0.9s cubic-bezier(0.7, 0, 0.2, 1) backwards;
+  }
+}
+
+/* Картка костюма ледь повертається за курсором. --tilt-x і --tilt-y від -1 до 1. */
+@utility tilt {
+  transform: perspective(50rem) rotateX(calc(var(--tilt-y, 0) * -5deg)) rotateY(calc(var(--tilt-x, 0) * 7deg));
+  transition: transform 0.25s ease-out;
+  @media (prefers-reduced-motion: reduce) {
+    transform: none;
+  }
+}
+/* Бирка з ціною: паперова, з отвором, гойдається на шпильці. */
+@utility tag {
+  transform-origin: 0.8rem 50%;
+  rotate: -5deg;
+  padding: 0.3rem 0.8rem 0.3rem 1.65rem;
+  color: #2c161a;
+  background: #f4e4cf;
+  [data-theme='light'] & {
+    color: var(--color-cream);
+    background: var(--color-accent);
+  }
+  clip-path: polygon(0.7rem 0, 100% 0, 100% 100%, 0.7rem 100%, 0 70%, 0 30%);
+  mask: radial-gradient(circle at 0.9rem 50%, transparent 0.21rem, #000 calc(0.21rem + 0.5px));
+}
+@keyframes swing {
+  25% {
+    rotate: 7deg;
+  }
+  55% {
+    rotate: -10deg;
+  }
+  80% {
+    rotate: -2deg;
+  }
+}
+
+/* Стрічка, що пливе без кінця. За мотивами Marquee з Magic UI (MIT). */
+@keyframes drift {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+/* Нова тема розходиться колом від кнопки. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+/* Список у кольорах сайту там, де браузер це вміє. В інших лишається звичайний. */
+@supports (appearance: base-select) {
+  select:not([multiple]),
+  ::picker(select) {
+    appearance: base-select;
+  }
+  select:not([multiple]) {
+    align-items: center;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  ::picker(select) {
+    margin-block: 0.35rem;
+    max-height: 22rem;
+    padding: 0.35rem;
+    border: 1px solid var(--color-line);
+    border-radius: 0.9rem;
+    background: var(--color-surface);
+    color: var(--color-ink);
+    box-shadow: 0 1.5rem 3rem -1rem #0009;
+  }
+  select::picker-icon {
+    color: var(--color-accent);
+    transition: rotate 0.2s;
+  }
+  select:open::picker-icon {
+    rotate: 180deg;
+  }
+  option {
+    padding: 0.55rem 0.7rem;
+    border-radius: 0.55rem;
+  }
+  option:hover,
+  option:focus-visible {
+    background: --alpha(var(--color-accent) / 14%);
+    outline: none;
+  }
+  option:checked {
+    background: var(--color-velvet);
+    color: var(--color-cream);
+  }
+  option::checkmark {
+    display: none;
+  }
+}
