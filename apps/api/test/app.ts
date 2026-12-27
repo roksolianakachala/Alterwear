@@ -25,7 +25,7 @@ export type TestApp = {
 };
 
 /** Кожен файл тестів має свою копію заповненої бази, тому порядок запуску файлів нічого не змінює. */
-async function copyDatabase(): Promise<string> {
+export async function copyDatabase(): Promise<string> {
   const url = new URL(inject('databaseUrl'));
   const source = url.pathname.slice(1);
   const name = `test_${randomUUID().replaceAll('-', '')}`;
